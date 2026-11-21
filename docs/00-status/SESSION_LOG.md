@@ -334,7 +334,7 @@
 - **为什么**：30 分钟日志 `paused=True` 仅 1 次、`paused=False` 879 次——摘掉 IsPaused 分支不损失任何真实覆盖，却彻底放行手动暂停。
 - **验证**：`build_deploy.ps1` 编译 **0 错 0 警**，DLL 已重新部署（70144B，时间戳 13:08:07）。修复时游戏已关闭；旧验收脚本仍在空跑等待连接（需用户停掉）。
 - **下一步（用户实机验收）**：重启游戏加载新 DLL → 进 1-1 + F4 布场 → 连 TCP 进入 TrainingMode → 按 Esc 应能正常暂停（日志不再出现 `watchdog unpause paused=True`）；再跑 30 分钟验收确认 watchdog 从 501 降到 ≈0 且 4 项保持绿。
-- **遗留**：尚未 commit；`HarmonyProjectiles=false`（未改动）。
+- **遗留**：`HarmonyProjectiles=false`（未改动）；本轮已 commit（`8ba3c34`）。
 
 ## 2026-11-21 S2.5-P0 第二步：实机回归 bug 2——训练态失焦弹出暂停（ADR-029c）
 
@@ -348,4 +348,13 @@
   - ADR-029c 状态 建议采纳→已采纳；STATE/NEXT/GLOSSARY 同步。
 - **验证**：`build_deploy.ps1` 编译 **0 错 0 警**，部署时游戏占用 DLL→用户关游戏后重新部署成功（70656B，与构建一致）。
 - **下一步（用户实机验收）**：重启游戏加载新 DLL → 手动进 1-1 + F4 布场 → 连 TCP 进入 TrainingMode → 验证：失焦不再弹暂停（`ts=1`/`paused=False`/obs 持续）、手动 Esc 仍能暂停、日志出现 `focus-pause patch installed`；再跑 30min 验收确认 watchdog 从 501 降到 ≈0。
-- **遗留**：尚未 commit；`HarmonyProjectiles=false`（未改动）。
+- **遗留**：`HarmonyProjectiles=false`（未改动）；本轮已 commit（`8ba3c34`）。
+
+## 2026-11-21 30min 验收启动 + 验收脚本文案失配修正
+
+- **用户确认三项实机验证通过**（失焦不暂停 / Esc 正常暂停 / 补丁日志出现），已把 console 分支全部改动 commit（`8ba3c34`，工作区干净）。
+- **30min 验收已启动**（15:46:11，PID 15324，预计 16:16 结束）。实时日志实证：补丁已加载（`focus-pause patch installed`）、MODE `tcp-connect→ON`；补丁生效后 38 条 diag 全 `ts=1.00 paused=False focus=False fg=WorkBuddy`（**失焦不暂停已验证**）；9 次 `watchdog unfreeze` 全紧跟 `changing health to`/`death guard reset`，属受击/死亡归零被清的预期行为，非旧版固定 3.6s 拉锯。
+- **发现验收脚本失效**：`scripts/p0_acceptance.py` grep 旧文案 `"watchdog unpause"`，而 ADR-029b 已改日志为 `"watchdog unfreeze"` → `watchdog_unpause` 会显示 0（假绿），真实 unfreeze 统计不到；且 `watchdog_quiet<10` 阈值与 `paused_true==0`（无宽限）为旧口径，会误判。
+- **改了什么**（`scripts/p0_acceptance.py`）：分别统计 `watchdog_unpause`（旧 ForceUnpause 回归信号，判定必须为 0）与 `watchdog_unfreeze`（预期行为，仅记录不设阈值）；`not_paused` 排除连接后前 3 秒过渡暂停（`paused_true_transient`）；判定项 `watchdog_quiet` 更名 `watchdog_no_unpause`；进度打印与结果 JSON 同步。`py_compile` 通过。
+- **处理**：运行中的进程加载旧脚本，本轮结束后的 JSON 不可直接采信；已挂后台任务等脚本结束，届时按修正口径重新统计日志给出真实判定（本轮日志基准行 32926）。
+- **下一步**：脚本结束后核对真实判定 → 通过后 commit 脚本修正 → P0 收尾、进 P1 遥测。

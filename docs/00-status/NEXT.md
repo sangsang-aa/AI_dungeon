@@ -76,7 +76,8 @@ Windowed = true             # 本次由 false 改为 true
 - [ ] P 键可在游戏内切换 TrainingMode，日志明确打印 `[MODE] on/off`；默认 false 时 watchdog 不运行、diag 不刷屏、无动作注入（TCP 仅常驻监听等待连接）。
 - [ ] TCP 连接自动置 on、断开自动置 off；`EtgGymEnv` 连上后无需手动按键即可训练。
 - [ ] TrainingMode=on + 受击/死亡：`BraveTime.ClearAllMultipliers()` 后 `ts=1` 稳定，obs 持续，不再每 3.6 秒抖动。
-- [ ] 30 分钟后台验收：`artifacts/p0_acceptance.json` 的 `watchdog_unpause` 从 501 降到 ≈0（阈值 <10），其余 4 项保持绿。
+- [ ] 30 分钟后台验收：`artifacts/p0_acceptance.json` 的 `watchdog_unpause` = 0（旧 ForceUnpause 回归信号，`watchdog_no_unpause` 判定），其余 4 项保持绿。`watchdog_unfreeze`（受击/死亡清乘数）仅作观测记录、**不设阈值**——其频率随挨打次数变化，不是每秒拉锯 bug。
+  - 验收脚本 `p0_acceptance.py` 已修正（2026-11-21）：区分 `unpause`/`unfreeze` 两种文案并分别统计；`not_paused` 排除连接后前 3 秒的过渡暂停（`paused_true_transient`）。**注意**：旧口径的 `watchdog_quiet<10` 和 `paused_true==0`（无宽限）已废弃，旧 JSON 的这两项判定不可直接采信。
 - [ ] **手动 Esc 暂停在任何模式下都正常**（补丁只拦失焦路径，不拦手动 Esc）；关闭 TrainingMode 后完全恢复原版游戏行为。
 - [ ] **训练模式 ON + 失焦**：不再弹出暂停菜单，日志无 `paused=True`，`ts=1` 稳定、obs 持续（ADR-029c 的 `FocusPausePatch` 生效）。
 - [ ] 日志出现 `[MODE] focus-pause patch installed`，且无非训练态误拦（`return true` 零副作用）。

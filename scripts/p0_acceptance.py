@@ -5,7 +5,8 @@ tailing the BepInEx log to collect background-training evidence:
 
   - obs throughput (obs/sec) and reconnects
   - [diag] timeScale / IsPaused / focus distribution during the test
-  - watchdog unpause count (should stay near zero, no per-second spam)
+  - watchdog denominator: old `unpause` (regression, must be 0) vs new `unfreeze`
+    (expected damage/death time-freeze clear; rate tracks hits, not a spam bug)
   - foreground title variety (proves focus was actually moved off the game)
 
 During the run, manually click VS Code (or any other window) so the game loses
@@ -79,10 +80,12 @@ def main() -> int:
         log_offset = args.log.stat().st_size
 
     stats = {
-        "watchdog_unpause": 0,
+        "watchdog_unpause": 0,   # ADR-029b: legacy ForceUnpause of a real pause — regression, must be 0
+        "watchdog_unfreeze": 0,  # ADR-029b: ClearAllMultipliers on damage/death — expected
         "diag_ts_lines": 0,
         "ts_not_1": 0,
         "paused_true": 0,
+        "paused_true_transient": 0,  # first 3s after connect, before patch/mode settles
         "focus_false": 0,
         "foreground_titles": Counter(),
     }
@@ -91,8 +94,13 @@ def main() -> int:
         nonlocal log_offset
         lines, log_offset = read_new_lines(args.log, log_offset)
         for line in lines:
+            # Distinguish the two watchdog paths: `unpause` means a genuine pause was
+            # force-cleared (the bug ADR-029b fixed); `unfreeze` means a BraveTime 0f
+            # multiplier from damage/death was cleared (normal training behavior).
             if "[BOOT] watchdog unpause" in line:
                 stats["watchdog_unpause"] += 1
+            if "[BOOT] watchdog unfreeze" in line:
+                stats["watchdog_unfreeze"] += 1
             if "[diag]" not in line or "ts=" not in line:
                 continue
             stats["diag_ts_lines"] += 1
@@ -103,7 +111,12 @@ def main() -> int:
             if m_ts and abs(float(m_ts.group(1)) - 1.0) > 0.01:
                 stats["ts_not_1"] += 1
             if m_paused and m_paused.group(1) == "True":
-                stats["paused_true"] += 1
+                # Grace window: connection moment can still show a pause from before
+                # TrainingMode/patch took effect (fg=Powershell starting the script).
+                if time.perf_counter() - start <= 3.0:
+                    stats["paused_true_transient"] += 1
+                else:
+                    stats["paused_true"] += 1
             if m_focus and m_focus.group(1) == "False":
                 stats["focus_false"] += 1
             if m_fg:
@@ -155,7 +168,7 @@ def main() -> int:
                     f"t={now - start:6.1f}s obs={obs_count} "
                     f"rate={obs_count / (now - start):5.1f}/s "
                     f"reconn={reconnects} stalls={stalls} "
-                    f"watchdog={stats['watchdog_unpause']}"
+                    f"unpause={stats['watchdog_unpause']} unfreeze={stats['watchdog_unfreeze']}"
                 )
     except KeyboardInterrupt:
         print("interrupted")
@@ -172,16 +185,21 @@ def main() -> int:
         "recv_stalls": stalls,
         "last_obs_seq": last_obs_seq,
         "watchdog_unpause": stats["watchdog_unpause"],
+        "watchdog_unfreeze": stats["watchdog_unfreeze"],
         "diag_ts_lines": stats["diag_ts_lines"],
         "ts_not_1": stats["ts_not_1"],
         "paused_true": stats["paused_true"],
+        "paused_true_transient": stats["paused_true_transient"],
         "focus_false": stats["focus_false"],
         "foreground_titles": dict(stats["foreground_titles"].most_common(8)),
         "verdict": {
             "obs_flowing": obs_count > 0 and reconnects == 0,
             "timescale_stable": stats["ts_not_1"] == 0,
             "not_paused": stats["paused_true"] == 0,
-            "watchdog_quiet": stats["watchdog_unpause"] < 10,
+            # `unpause` = a genuine pause was force-cleared (regression, must be 0).
+            # `unfreeze` = damage/death 0f multiplier cleared (expected; no threshold —
+            # its rate tracks how often the player gets hit, not a per-second spam bug).
+            "watchdog_no_unpause": stats["watchdog_unpause"] == 0,
             "focus_moved_off_game": len(stats["foreground_titles"]) > 0
             and any(
                 "Gungeon" not in title for title in stats["foreground_titles"]
