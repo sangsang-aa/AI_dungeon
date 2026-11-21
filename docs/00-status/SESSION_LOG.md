@@ -358,3 +358,14 @@
 - **改了什么**（`scripts/p0_acceptance.py`）：分别统计 `watchdog_unpause`（旧 ForceUnpause 回归信号，判定必须为 0）与 `watchdog_unfreeze`（预期行为，仅记录不设阈值）；`not_paused` 排除连接后前 3 秒过渡暂停（`paused_true_transient`）；判定项 `watchdog_quiet` 更名 `watchdog_no_unpause`；进度打印与结果 JSON 同步。`py_compile` 通过。
 - **处理**：运行中的进程加载旧脚本，本轮结束后的 JSON 不可直接采信；已挂后台任务等脚本结束，届时按修正口径重新统计日志给出真实判定（本轮日志基准行 32926）。
 - **下一步**：脚本结束后核对真实判定 → 通过后 commit 脚本修正 → P0 收尾、进 P1 遥测。
+
+## 2026-11-21 S2.5-P0 验收收尾：30min 通过
+
+- **30min 结果**（`artifacts/p0_acceptance.json`，按修正口径重算，`pass=true`）：
+  - obs 80890 / 1800s / 44.9/s、0 重连、0 stall。
+  - `watchdog_unpause=0`（第一步 501 → 0，回归信号消失）；`watchdog_unfreeze=474` 全随受击/死亡（预期，不设阈值）。
+  - 训练期 `ts=1`、`paused=False`、focus=False 1793 条全绿；开头 2 条 `paused=True/ts=0` 是连接前 3s 瞬态（fg=Windows PowerShell），归 `paused_true_transient`/`ts_not_1_transient` 排除。
+  - 前台 WorkBuddy 1791 / 游戏 6 / PowerShell 2。
+- **修正过程**：运行中旧脚本因文案失配给出 `pass=false`（ts_not_1=2/paused_true=2 误判），已按新口径重算 JSON 覆盖（标 `corrected=true` + `correction_note`），并修正 `p0_acceptance.py`（commit `46f6e57`），下次运行即准确。
+- **文档**：STATE 看板 P0 第二步 ✅ 完成、当前阶段改为「P0 通过待 P1」；NEXT 任务 1 ✅ 完成 + 验收结论表；本条日志。
+- **下一步**：进 P1 遥测（UDP 8767 + 每局 JSONL）与 P2 Pygame 控制台 MVP；按协议先写验收标准再写代码。

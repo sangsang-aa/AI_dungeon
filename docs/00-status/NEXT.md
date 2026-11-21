@@ -3,8 +3,8 @@
 > 最多 3 个任务。按顺序做，完成一个再开下一个。
 > 每个任务必须先写验收标准，再写代码。
 
-- **更新时间**：2026-11-20
-- **当前阶段**：S2.5 控制台 + 后台训练
+- **更新时间**：2026-11-21
+- **当前阶段**：S2.5 控制台 + 后台训练（P0 通过，下一步 P1）
 - **总目标**：在进入 S3 PPO 前，先做到“后台训练不暂停 + 本地 Pygame 控制台可看地图/指标/难度”。
 
 ---
@@ -20,8 +20,8 @@
 
 ## 任务 1：S2.5-P0 后台训练
 
-**状态**：❌ 第一步配置方案实测未通过 → 进入第二步 Harmony 补丁  
-**详细方案**：`docs/20-tasks/S2.5-console.md` 第 3 节；ADR-026
+**状态**：✅ 完成（2026-11-21 30 分钟验收通过）  
+**详细方案**：`docs/20-tasks/S2.5-console.md` 第 3 节；ADR-029/029b/029c
 
 **目标**
 关掉“抢焦点”的行为，让训练在游戏失焦/后台时继续跑。
@@ -83,7 +83,21 @@ Windowed = true             # 本次由 false 改为 true
 - [ ] 日志出现 `[MODE] focus-pause patch installed`，且无非训练态误拦（`return true` 零副作用）。
 - [ ] `build_deploy.ps1` 构建通过、部署到游戏目录，日志无编译/加载错误。
 
-**预计**：1–2 天
+**验收结论（2026-11-21，30 分钟实机，`pass=true`）**
+
+`artifacts/p0_acceptance.json`（修正口径）：
+
+| 判定 | 结果 | 实测 |
+|---|---|---|
+| `obs_flowing` | ✅ | 80890 obs / 1800s / 44.9 obs/s / 0 重连 / 0 stall |
+| `timescale_stable` | ✅ | 训练期 `ts=1` 全程；2 条 `ts=0` 在连接前 3s 过渡（`ts_not_1_transient=2`），已排除 |
+| `not_paused` | ✅ | 训练期 `paused=False`；2 条 `paused=True` 同为连接瞬态（`paused_true_transient=2`） |
+| `watchdog_no_unpause` | ✅ | `watchdog_unpause=0`（旧 ForceUnpause 回归信号消失，对比第一步 501 次） |
+| `focus_moved_off_game` | ✅ | WorkBuddy 1791 / 游戏 6 / PowerShell 2；`focus_false=1793` |
+
+补充：`watchdog_unfreeze=474`（≈15.8/min）全部紧跟 `changing health to`/`death guard reset`——受击/死亡注册的 0 乘数被 `ClearAllMultipliers` 清掉，属预期行为，**不设阈值不判失败**（区别于第一步的固定 3.6s 失焦拉锯）。用户另已实机确认失焦不弹暂停、手动 Esc 仍正常暂停。
+
+**预计**：已完成
 
 ---
 

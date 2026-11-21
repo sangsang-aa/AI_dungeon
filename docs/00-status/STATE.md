@@ -4,7 +4,7 @@
 > 每次会话结束更新；新会话先读它，不要靠聊天记录回忆。
 
 - **更新时间**：2026-11-21
-- **当前阶段**：S2.5 RL 控制台 + 后台训练（P0 第二步失焦补丁已部署，待实机验收）
+- **当前阶段**：S2.5 RL 控制台 + 后台训练（**P0 30 分钟验收通过**，待进 P1 遥测）
 - **一句话**：S2 完成；S3 前先做后台训练 + 本地 Pygame 控制台（点阵地图 / 指标 / 难度），再进 PPO。
 
 ---
@@ -31,8 +31,8 @@
 | S2-A C# 观测 v2 | ✅ 完成 | version=2；墙缓存 172 cells；active 敌弹 items；JSON 2.4KB；`death_count` |
 | S2-B Python grid/scalars/rays | ✅ 完成 | `obs.py` + `env.py`；grid 7×64×64 / scalars 20 / rays 32；实机通过 |
 | S2-C reward v1 + 随机基线 | ✅ 完成 | 10 局：mean_reward=51.44 / survival=20.11s / deaths=10/10；v2 600s/26962 obs/0 重连；`artifacts/s2_baseline_random.json` |
-| S2.5-P0 配置方案（第一步） | ❌ 实测未通过 | 30min/78165 obs/0 重连；`ts=1` `paused=False` obs 全过；但 watchdog **501 次**（≈3.6s 一次，抖动）；`artifacts/p0_acceptance.json` `pass=false`（4/5） |
-| S2.5-P0 运行时 TrainingMode + watchdog 修正（第二步） | 🟡 已实现待验收 | ADR-029/029b/029c：TrainingMode 运行时开关（P 键/TCP 连接自动/cfg，默认 off）；watchdog 用 `BraveTime.ClearAllMultipliers()` 根治 879 次 `paused=False` 抖动、提前 `if (gm.IsPaused) return` 放行手动 Esc；ADR-029c Harmony 前缀拦 `GameManager.OnApplicationFocus(false)` 根治训练态失焦暂停（手动 Esc 走另一条路不受影响）；编译 0 错 0 警、DLL 已部署 70656B；待 30min 实机验收 |
+| S2.5-P0 配置方案（第一步） | ❌ 实测未通过 | 30min/78165 obs/0 重连；`ts=1` `paused=False` obs 全过；但 watchdog **501 次**（≈3.6s 一次，抖动）；`pass=false`（4/5）；已由第二步取代 |
+| S2.5-P0 运行时 TrainingMode + watchdog 修正（第二步） | ✅ 完成（30min 验收通过） | ADR-029/029b/029c：TrainingMode 运行时开关（P 键/TCP 自动/cfg，默认 off）；watchdog `BraveTime.ClearAllMultipliers()` + 放行手动 Esc；Harmony 前缀拦失焦暂停。**验收**：80890 obs/1800s/44.9/s、0 重连 0 stall、watchdog_unpause=0、训练期 `ts=1 paused=False`、失焦 1793 条全绿；474 次 unfreeze 全随受击（预期，不设阈值）；2 条瞬态 paused 为连接前 3s，已排除。`artifacts/p0_acceptance.json` `pass=true`（修正口径） |
 | S2.5-P1 遥测 + 录制 | ⬜ 未开始 | UDP 8767 + 每局 JSONL |
 | S2.5-P2 Pygame 控制台 MVP | ⬜ 未开始 | 点阵地图 + 基础指标 |
 | S2.5-P3 难度面板 | ⬜ 未开始 | 危险度 / entropy / value |
