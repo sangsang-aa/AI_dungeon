@@ -231,7 +231,62 @@ cd D:\AI_dungen
 | `obs_flowing` | obs 持续、reconnect=0 |
 | `timescale_stable` | 全程 `timeScale=1` |
 | `not_paused` | 全程 `IsPaused=false` |
-| `watchdog_quiet` | watchdog unpause < 10（无每秒刷屏） |
+| `watchdog_no_unpause` | `watchdog_unpause=0`（旧 ForceUnpause 回归信号） |
 | `focus_moved_off_game` | 日志出现非游戏窗口在前台 |
 
 人工补验（脚本无法自动判定）：手动 `Esc` 暂停在非训练模式下正常；不再调用 `SetForegroundWindow`（代码侧 `KeepGameFocused=false` 已保证 `TickFocusKeeper` 早退）。
+
+> `watchdog_unfreeze`（受击/死亡清 BraveTime 乘数）是预期行为，只记录、不设阈值。
+
+---
+
+## 13. S2.5-P1 遥测/录制验证
+
+> 前置：`p1_live.py` 需要游戏已进 1-1、TCP server 在跑，且没有其他客户端占用 8765。
+
+```powershell
+cd D:\AI_dungen
+
+# 隔离验证：不需要游戏
+.\.venv\Scripts\python.exe .\scripts\p1_smoke.py --steps 200
+
+# 实机 30 秒随机循环
+.\.venv\Scripts\python.exe .\scripts\p1_live.py --duration 30
+```
+
+期望：
+
+| 项 | 期望 |
+|---|---|
+| `p1_smoke` | `pass=true`；UDP 200/200；recorder 200 行 |
+| `p1_live` | `obs_count>0`、`reconnects=0`、UDP 近 100% 到达、JSONL 行数一致、3 帧位置精确 |
+| 开销 | disabled <1µs/步；enabled <1ms/步 |
+
+> 两个脚本支持 `--out artifacts/p1_*.json`，把证据落盘。
+
+---
+
+## 14. S2.5-P1.5 遥测集成层验证
+
+```powershell
+cd D:\AI_dungen
+
+# 隔离验证（不需要游戏）：3 局 × 50 步，验证 wrapper + reset/episode + flush
+.\.venv\Scripts\python.exe .\scripts\p1_wrap_test.py --out artifacts/p1_wrap.json
+
+# 原 P1 冒烟（回归）
+.\.venv\Scripts\python.exe .\scripts\p1_smoke.py --out artifacts/p1_smoke.json
+
+# 实机 30s（游戏已在 1-1 布场、无其他客户端占用 8765）
+.\.venv\Scripts\python.exe .\scripts\p1_live_wrap.py --duration 30 --out artifacts/p1_live_wrap.json
+```
+
+期望：
+
+| 项 | 期望 |
+|---|---|
+| `p1_wrap_test` | `pass=true`；UDP 3 reset（episode 1/2/3）+ 150 step；JSONL 3 文件各 50 行；强杀不 close 仍保留 ≥41 行；动作原样透传 |
+| `p1_smoke` | `pass=true`；payload 2035B；UDP 200/200；0.17ms/步 |
+| `p1_live_wrap` | `pass=true`；reset 事件 episode=1；step 流动；>10 obs/s；0 重连 |
+
+> P1.5 范围：**只验集成胶水**；2D 动作语义（`DemoAActionWrapper`）留 S3。顺序固定 `TelemetryWrapper(DemoAActionWrapper(EtgGymEnv))`。

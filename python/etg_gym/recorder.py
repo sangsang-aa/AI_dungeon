@@ -61,6 +61,7 @@ class SessionRecorder:
         enabled: bool = False,
         root: Path | str | None = None,
         meta: dict[str, Any] | None = None,
+        flush_every: int = 100,
     ) -> None:
         self.enabled = bool(enabled)
         self.root = Path(root) if root is not None else DEFAULT_SESSIONS_ROOT
@@ -69,17 +70,21 @@ class SessionRecorder:
         self._handle = None
         self.episode_index = 0
         self.steps_written = 0
+        self.flush_every = max(0, int(flush_every))
+        self._since_flush = 0
         self._meta = dict(meta or {})
 
     def start_session(self) -> Path | None:
         """Create a new session dir + meta.json. No-op when disabled."""
         if not self.enabled:
             return None
-        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        # Microseconds avoid same-second session collisions (ADR-030).
+        stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
         self.session_dir = self.root / stamp
         self.session_dir.mkdir(parents=True, exist_ok=True)
         self.episode_index = 0
         self.steps_written = 0
+        self._since_flush = 0
         meta = {
             "start_time": datetime.now().isoformat(timespec="seconds"),
             "start_unix": round(time.time(), 3),
@@ -112,14 +117,23 @@ class SessionRecorder:
         action: Any = None,
         reward: float = 0.0,
         info: dict[str, Any] | None = None,
+        episode: int = 0,
+        msg_type: str = "step",
     ) -> bool:
-        """Append one step line. Returns True if written; no-op when disabled."""
+        """Append one JSONL line; auto-flush every ``flush_every`` steps.
+
+        Returns True if written; no-op when disabled. Periodic flush means a
+        hard kill loses at most ``flush_every - 1`` steps at the tail.
+        """
         if not self.enabled or self._handle is None:
             return False
         try:
-            payload = pack_step(raw, action, reward, info)
+            payload = pack_step(raw, action, reward, info, episode, msg_type)
             self._handle.write(json.dumps(payload, separators=(",", ":")) + "\n")
             self.steps_written += 1
+            self._since_flush += 1
+            if self.flush_every > 0 and self._since_flush >= self.flush_every:
+                self.flush()
             return True
         except (OSError, TypeError, ValueError):
             return False
@@ -128,6 +142,7 @@ class SessionRecorder:
         if self._handle is not None:
             try:
                 self._handle.flush()
+                self._since_flush = 0
             except OSError:
                 pass
 

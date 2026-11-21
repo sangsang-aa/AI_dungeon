@@ -62,6 +62,8 @@ def main() -> int:
     ap.add_argument("--port", type=int, default=8767)
     ap.add_argument("--steps", type=int, default=200)
     ap.add_argument("--timeout", type=float, default=5.0)
+    ap.add_argument("--out", type=Path, default=None,
+                    help="Write result JSON here (e.g. artifacts/p1_smoke.json)")
     args = ap.parse_args()
 
     raw = load_raw(SAMPLE_OBS)
@@ -71,9 +73,12 @@ def main() -> int:
     # --- 1. payload schema ------------------------------------------------
     payload = pack_step(raw, action=[3, 7, 0, 1, 0, 0], reward=0.06,
                         info={"episode_reason": "running", "death_count": 0})
-    required = {"type", "seq", "t", "player", "room", "enemies",
-                "projectiles", "action", "reward", "info"}
-    schema_ok = required.issubset(payload.keys()) and payload["type"] == "step"
+    required = {"schema", "type", "episode", "seq", "t", "player", "room",
+                "enemies", "projectiles", "action", "reward", "info"}
+    schema_ok = (required.issubset(payload.keys())
+                 and payload["type"] == "step"
+                 and payload["schema"] == "etggym.step.v1"
+                 and payload["episode"] == 0)
     size = len(json.dumps(payload, separators=(",", ":")).encode("utf-8"))
     results["payload"] = {"schema_ok": schema_ok, "bytes": size,
                           "enemies": len(payload["enemies"]),
@@ -176,7 +181,13 @@ def main() -> int:
     results["recorder_disabled_noop"] = (off_write is False)
     ok &= results["recorder_disabled_noop"]
 
-    print(json.dumps({"pass": bool(ok), "results": results}, indent=2, ensure_ascii=False))
+    final = {"pass": bool(ok), "results": results}
+    text = json.dumps(final, indent=2, ensure_ascii=False)
+    print(text)
+    if args.out is not None:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(text, encoding="utf-8")
+        print(f"[out] wrote {args.out}")
     return 0 if ok else 1
 
 

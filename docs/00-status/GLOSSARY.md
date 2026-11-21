@@ -127,3 +127,8 @@
 | TrainingMode | 插件的运行时训练开关，决定是否启用 watchdog / TCP 注入 | 默认 false；P 键切换 / TCP 连接自动置 on / cfg `TrainingModeOnStart`；关闭时纯游玩零干扰 |
 | watchdog unfreeze | 修正后的 watchdog 行为：只清 timescale 乘数、放行真实暂停 | `if (gm.IsPaused) return` 后只处理 `ts<=0.001f`；日志 `watchdog unfreeze paused=False`（ADR-029b）；不再有 `ForceUnpause`，手动 Esc 永不被吃 |
 | FocusPausePatch | 拦 `GameManager.OnApplicationFocus(bool)` 的 Harmony 前缀 | 仅训练态失焦（`TrainingEnabled && !focusStatus`）时跳过 `Pause()` 并保留 `m_applicationHasFocus`；手动 Esc 走输入系统不经过此方法故不受影响（ADR-029c） |
+| `last_raw_obs` | `EtgGymEnv` 的公开只读属性 | 返回最近一帧 C# raw dict，供遥测/录制使用 |
+| TelemetryWrapper | 遥测/录制的唯一集成点 | `TelemetryWrapper(DemoAActionWrapper(EtgGymEnv))` |
+| reset event | 一局开始的遥测事件 | `type="reset"`，控制台据此清空地图/指标 |
+| episode index | 第几局 | 遥测 payload 的 `episode`，reset 时 +1 |
+| flush_every | 录制每 N 步落盘一次 | 默认 100，防止崩溃丢尾部 |

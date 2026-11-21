@@ -10,12 +10,15 @@ Design (S2.5-P1):
 
 Wire format: one JSON object per datagram, UTF-8, no newline required.
 
-S3 integration (no rework): in the training loop, after env.step(),
+S3 integration (no rework): use ``TelemetryWrapper`` (wrappers.py), the single
+ADR-030 integration point. Raw obs comes from the public ``env.last_raw_obs``.
+Direct calls still work:
 
-    telemetry.send_step(raw_obs, action, reward, info)
+    telemetry.send_reset(raw_obs, info, episode=1)
+    telemetry.send_step(raw_obs, action, reward, info, episode=1)
 
-``raw_obs`` is the C# dict available as ``env._last_obs`` (or returned by a
-future raw-obs accessor). Access is duck-typed, so a plain dict also works.
+Both payloads carry ``schema`` / ``type`` / ``episode`` so the console can
+clear its map on ``reset`` and split metrics by episode. Access is duck-typed.
 """
 
 from __future__ import annotations
@@ -27,6 +30,7 @@ from typing import Any
 
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8767
+SCHEMA = "etggym.step.v1"
 
 
 def pack_step(
@@ -34,12 +38,18 @@ def pack_step(
     action: Any = None,
     reward: float = 0.0,
     info: dict[str, Any] | None = None,
+    episode: int = 0,
+    msg_type: str = "step",
 ) -> dict[str, Any]:
-    """Build the compact step payload from a C# v2 observation dict.
+    """Build the compact payload from a C# v2 observation dict.
 
     Only fields the console needs for the dot map and basic metrics are kept;
     walls are room-relative 1m cells (small) and are included so P2 can draw
     the room outline without the 7x64x64 grid.
+
+    ``msg_type`` is ``"step"`` (default) or ``"reset"``; P1 callers that omit
+    the new args keep the exact same step payload plus the additive fields
+    ``schema`` / ``episode``.
     """
     player = raw.get("player") or {}
     room = raw.get("room") or {}
@@ -65,7 +75,9 @@ def pack_step(
             action_list = []
 
     return {
-        "type": "step",
+        "schema": SCHEMA,
+        "type": msg_type,
+        "episode": int(episode),
         "seq": int(raw.get("seq", -1)),
         "t": round(float(raw.get("time", 0.0)), 3),
         "player": {
@@ -119,23 +131,11 @@ class Telemetry:
             # No timeout: sendto on a local UDP socket is non-blocking in practice.
             self._sock = sock
 
-    def send_step(
-        self,
-        raw: dict[str, Any],
-        action: Any = None,
-        reward: float = 0.0,
-        info: dict[str, Any] | None = None,
-    ) -> bool:
-        """Serialize and send one step. Returns True if a datagram was sent.
-
-        Disabled mode returns False immediately with zero serialization cost.
-        UDP send failures (e.g. no listener, transient errors) are swallowed:
-        the console is optional and must never break training.
-        """
+    def _emit(self, payload: dict[str, Any]) -> bool:
+        """Serialize + send one payload, swallowing all errors (fire-and-forget)."""
         if not self.enabled:
             return False
         try:
-            payload = pack_step(raw, action, reward, info)
             data = json.dumps(payload, separators=(",", ":")).encode("utf-8")
             self._ensure_sock()
             assert self._sock is not None
@@ -143,9 +143,38 @@ class Telemetry:
             self.sent += 1
             return True
         except Exception:
-            # Fire-and-forget: never let telemetry affect the training loop.
+            # The console is optional: never let telemetry affect training.
             self.failed += 1
             return False
+
+    def send_step(
+        self,
+        raw: dict[str, Any],
+        action: Any = None,
+        reward: float = 0.0,
+        info: dict[str, Any] | None = None,
+        episode: int = 0,
+    ) -> bool:
+        """Send one step datagram. Disabled mode is a true zero-cost no-op."""
+        if not self.enabled:
+            return False
+        return self._emit(pack_step(raw, action, reward, info, episode, "step"))
+
+    def send_reset(
+        self,
+        raw: dict[str, Any],
+        info: dict[str, Any] | None = None,
+        episode: int = 0,
+    ) -> bool:
+        """Send one reset datagram so the console can clear the map/episode.
+
+        Carries the same compact snapshot as a step so P2 can draw the initial
+        room; ``action`` is empty and ``reward`` is 0. Fire-and-forget like
+        ``send_step``.
+        """
+        if not self.enabled:
+            return False
+        return self._emit(pack_step(raw, None, 0.0, info, episode, "reset"))
 
     def close(self) -> None:
         if self._sock is not None:

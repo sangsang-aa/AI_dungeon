@@ -4,8 +4,8 @@
 > 每次会话结束更新；新会话先读它，不要靠聊天记录回忆。
 
 - **更新时间**：2026-11-21
-- **当前阶段**：S2.5 RL 控制台 + 后台训练（**P0、P1 均通过**，待进 P2 控制台 MVP）
-- **一句话**：S2 完成；S3 前先做后台训练 + 本地 Pygame 控制台（点阵地图 / 指标 / 难度），再进 PPO。
+- **当前阶段**：S2.5 P1.5 集成层已实现，隔离验证通过，待实机 30s
+- **一句话**：P0 后台训练 + P1 遥测/录制通过；P1.5 已补 `TelemetryWrapper` / reset / episode / flush（隔离全绿），实机验证待游戏开后跑，再进 P2 控制台。
 
 ---
 
@@ -33,8 +33,9 @@
 | S2-C reward v1 + 随机基线 | ✅ 完成 | 10 局：mean_reward=51.44 / survival=20.11s / deaths=10/10；v2 600s/26962 obs/0 重连；`artifacts/s2_baseline_random.json` |
 | S2.5-P0 配置方案（第一步） | ❌ 实测未通过 | 30min/78165 obs/0 重连；`ts=1` `paused=False` obs 全过；但 watchdog **501 次**（≈3.6s 一次，抖动）；`pass=false`（4/5）；已由第二步取代 |
 | S2.5-P0 运行时 TrainingMode + watchdog 修正（第二步） | ✅ 完成（30min 验收通过） | ADR-029/029b/029c：TrainingMode 运行时开关（P 键/TCP 自动/cfg，默认 off）；watchdog `BraveTime.ClearAllMultipliers()` + 放行手动 Esc；Harmony 前缀拦失焦暂停。**验收**：80890 obs/1800s/44.9/s、0 重连 0 stall、watchdog_unpause=0、训练期 `ts=1 paused=False`、失焦 1793 条全绿；474 次 unfreeze 全随受击（预期，不设阈值）；2 条瞬态 paused 为连接前 3s，已排除。`artifacts/p0_acceptance.json` `pass=true`（修正口径） |
-| S2.5-P1 遥测 + 录制 | ✅ 完成 | `telemetry.py`(UDP 8767 精简 2KB/步, no-op 未连接) + `recorder.py`(每局 JSONL + meta)；单元 `p1_smoke.py` 全绿(0.196ms/步)；实机 `p1_live.py` 30s/1378 obs/0 丢包/位置 3 帧精确匹配 |
-| S2.5-P2 Pygame 控制台 MVP | ⬜ 未开始 | 点阵地图 + 基础指标 |
+| S2.5-P1 遥测 + 录制 | ✅ 完成（复核通过） | `telemetry.py`(UDP 8767 精简 2KB/步, no-op 未连接) + `recorder.py`(每局 JSONL + meta)；复核 `p1_smoke` 200/200、1997B、0.1301ms/步；实机 `p1_live` 30s/1378 obs/0 丢包/位置 3 帧精确匹配；缺口见 P1.5 |
+| S2.5-P1.5 遥测集成层 | 🟡 已实现，隔离通过 / 待实机 | ADR-030：`env.last_raw_obs` + `wrappers.py::TelemetryWrapper` + payload `schema/type/episode` + `flush_every` + 微秒目录 + `--out`；`p1_wrap_test` 3 局×50 步=3 reset+150 step、episode 1/2/3、JSONL 强杀保留、动作透传、禁用零开销；`p1_smoke` 复跑 2035B/200/200/0 丢包；实机 `p1_live_wrap.py` 待游戏开后跑 |
+| S2.5-P2 Pygame 控制台 MVP | ⬜ 未开始 | 点阵地图 + 基础指标；从 walls+entities 本地重建 |
 | S2.5-P3 难度面板 | ⬜ 未开始 | 危险度 / entropy / value |
 | S2.5-P4 启停 + 回放 | ⬜ 未开始 | Start/Stop + JSONL 回放 |
 | S3-A 决策频率 15Hz + dt reward + 2D 动作 | ⏸ 等 S2.5 | 见 `docs/20-tasks/S3-ppo.md` |

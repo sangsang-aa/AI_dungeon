@@ -65,6 +65,15 @@ class EtgGymEnv(gym.Env):
         self._start_death_count = 0
         self._last_obs: dict[str, Any] | None = None
 
+    @property
+    def last_raw_obs(self) -> dict[str, Any] | None:
+        """Last C# v2 observation dict (public, read-only).
+
+        ADR-030: the telemetry wrapper reads through this accessor instead of
+        the private ``_last_obs``. Returns None before the first reset/step.
+        """
+        return self._last_obs
+
     # ------------------------------------------------------------------
     # Gym API
     # ------------------------------------------------------------------

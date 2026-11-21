@@ -381,3 +381,40 @@
 - **验证**：三脚本 `py_compile` 通过；smoke：payload 1997B、UDP 200/200、录制 200 行回读一致、开销达标；**实机 live 30s**：1378 obs / 0 重连 / UDP 1378 收 1378（0 丢包）/ JSONL 1378 行一致 / 抽 3 帧 player x/y 与 obs 精确一致 → `pass=true`。
 - **文档**：STATE P1 ✅ + 阶段改为待 P2；NEXT 任务 2 ✅ + 验收结论表、任务 3 拆为 P2。
 - **下一步**：进 P2 Pygame 控制台 MVP（点阵地图 + 实时指标），按协议先写验收标准。
+
+---
+
+## 2026-11-21 S2.5-P1 复核 + P1.5 计划
+
+- **做了什么**：复核 P1 代码与结果，复跑隔离测试，整理集成缺口；更新 `NEXT` / `S2.5-console` / `STATE` / `DECISIONS` / `GLOSSARY`。
+- **复核结果**（`p1_smoke.py` 复跑）：
+  - `pass=true`；payload 1997B，3 敌 / 2 弹；
+  - disabled 0.071µs/步；enabled 0.1301ms/步；
+  - UDP 200/200、0 丢包；recorder 2 局 / 200 行 / 400,200B；
+  - 实机证据（上一条日志）：1378/1378、0 丢包、3 帧位置精确。
+- **结论**：P1 模块功能通过，但**未接进 `EtgGymEnv`**；这是 P1.5 要补的胶水，不是 P1 失败。
+- **4 个缺口**：
+  1. `env.py` 未调用 telemetry/recorder；S3 只能用私有 `_last_obs` 手动接。
+  2. 没有 `reset` 事件 / `episode` 编号；控制台无法按局清零。
+  3. 录制只在 close 时 flush；崩溃丢尾部；验证结果未落盘。
+  4. 动作语义未固定：S3 的 2D 动作会被映射成 6D，遥测应记录 2D。
+- **决策**：ADR-030，用 `TelemetryWrapper` 作为唯一集成点；顺序 `TelemetryWrapper(DemoAActionWrapper(EtgGymEnv))`。
+- **下一步**：P1.5（0.5–1 天）：`last_raw_obs` + wrapper + reset/episode + flush_every + `--out`。
+
+---
+
+## 2026-11-21 S2.5-P1.5 遥测集成层实现（隔离通过，待实机）
+
+- **用户范围决策**：本轮**只验集成胶水**——实机只验 reset 事件正确 + 速率；2D 动作语义全留 S3，本轮不创建 `DemoAActionWrapper`。`TelemetryWrapper` 做成动作透明（记录并透传收到的原样动作）。
+- **改了什么**：
+  - `env.py`：新增公开只读属性 `last_raw_obs`（ADR-030，替代私有 `_last_obs`）。
+  - `telemetry.py`：payload 增加 `schema=etggym.step.v1` / `type=reset|step` / `episode`；新增 `send_reset`（发初始快照，action 空/reward 0）；`send_step` 加 `episode`；公共 `_emit` 保持 fire-and-forget（禁用零开销、无监听不抛异常）。
+  - `recorder.py`：`flush_every=100`（每 N 步 flush）+ 微秒 session 目录（防同秒碰撞）；`write_step` 加 `episode`/`msg_type` 参数。
+  - 新建 `wrappers.py::TelemetryWrapper`：唯一集成点；reset 时 episode+1 + `on_episode_start` + `send_reset`（reset 只走 UDP，JSONL 只存 step，便于 P4 回放）；step 时 `send_step` + `write_step`；`close` 先 flush 尾部。
+  - 脚本：`p1_smoke.py`/`p1_live.py` 加 `--out`；新建 `p1_wrap_test.py`（假环境 3 局×50 步）、`p1_live_wrap.py`（实机 wrapper 驱动）。
+- **验证**：5 文件 `py_compile` 通过。
+  - `p1_wrap_test --out artifacts/p1_wrap.json`：**pass=true**；UDP 153 发 153 收（3 reset episode 1/2/3 + 150 step）、schema 全对、动作原样透传、episode 字段正确、JSONL 3 文件各 50 行（强杀不 close 仍保留 50 行 ≥ 下限 41）、禁用零开销。
+  - `p1_smoke --out artifacts/p1_smoke.json`：P1 原功能未破坏，payload 2035B、UDP 200/200、0 丢包、0.17ms/步、禁用 0.071µs/步。
+- **实机待跑**：游戏未运行（8765 无监听）；`p1_live_wrap.py --duration 30 --out artifacts/p1_live_wrap.json` 待用户在 1-1 布场后执行。验收：reset 事件 episode=1 + step 流动 + >10 obs/s + 0 重连。
+- **下一步**：实机通过后收尾 P1.5、进 P2 控制台 MVP。
+- **遗留**：尚未 commit（待实机通过后连同文档一并提交）；`DemoAActionWrapper` 与 2D 遥测留 S3。

@@ -59,6 +59,8 @@ def main() -> int:
     ap.add_argument("--udp-port", type=int, default=8767)
     ap.add_argument("--duration", type=float, default=30.0)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--out", type=Path, default=None,
+                    help="Write result JSON here (e.g. artifacts/p1_live.json)")
     args = ap.parse_args()
 
     random.seed(args.seed)
@@ -101,8 +103,8 @@ def main() -> int:
                     move=action[0], aim=action[1], shoot=action[2],
                     roll=action[3], reload_=action[4], interact=action[5],
                 )
-                tel.send_step(raw, action=action, reward=0.0)
-                rec.write_step(raw, action=action, reward=0.0)
+                tel.send_step(raw, action=action, reward=0.0, episode=1)
+                rec.write_step(raw, action=action, reward=0.0, episode=1)
                 seq = int(raw.get("seq", -1))
                 p = raw.get("player") or {}
                 sent_obs[seq] = (round(float(p.get("x", 0)), 3),
@@ -146,7 +148,12 @@ def main() -> int:
             and tel.sent == count and len(udp_packets) >= count * 0.9
             and result["jsonl_match"] and result["positions_match"]
         )
-        print(json.dumps(result, indent=2, ensure_ascii=False))
+        text = json.dumps(result, indent=2, ensure_ascii=False)
+        print(text)
+        if args.out is not None:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            args.out.write_text(text, encoding="utf-8")
+            print(f"[out] wrote {args.out}")
         return 0 if result["pass"] else 1
 
 

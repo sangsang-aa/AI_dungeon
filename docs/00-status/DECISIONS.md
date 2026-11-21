@@ -469,3 +469,26 @@
 - **替代（已否决）**：
   - watchdog 里用 `Application.isFocused` 区分（否决：focus 变化与 Pause 时序不一定同步，手动暂停时也可能失焦，误判风险高）。
   - `PreventPausing=true`（ADR-015 已否决：锁瞄准/射击）。
+
+---
+
+## ADR-030 用 `TelemetryWrapper` 作为唯一遥测集成点
+
+- **日期**：2026-11-21
+- **状态**：已采纳（S2.5-P1.5）
+- **背景**：
+  - P1 的 `Telemetry` / `SessionRecorder` 是独立模块，设计上不依赖 PPO，这是对的。
+  - 但 `EtgGymEnv` 没有调用它们；S3 只能用私有 `_last_obs` 手动接，且控制台拿不到 `reset` 事件和 episode 编号。
+  - 动作语义未固定：S3 会用 `DemoAActionWrapper` 把 2D 映射成 6D，遥测应记录 2D。
+- **决定**：
+  1. `EtgGymEnv` 暴露公开只读属性 `last_raw_obs`。
+  2. 新增 `python/etg_gym/wrappers.py::TelemetryWrapper`，作为唯一集成点。
+  3. 顺序固定：`TelemetryWrapper(DemoAActionWrapper(EtgGymEnv))`，遥测记录 **2D 动作**。
+  4. payload 增加 `schema`、`type=reset|step`、`episode`；`reset()` 发 reset 事件。
+  5. `SessionRecorder` 增加 `flush_every=100`；session 目录加微秒。
+  6. `p1_smoke` / `p1_live` 增加 `--out`，把证据写到 `artifacts/`。
+- **理由**：保持 P1 与算法解耦；只加一层胶水，P2/S3 共用；控制台能可靠地按局清零。
+- **后果**：S3 训练脚本只需套两层 wrapper；遥测未连接时仍是 no-op；P2 必须处理 reset 事件。
+- **替代**：
+  - 在 `EtgGymEnv.step()` 里直接调 telemetry（否决：环境耦合控制台）。
+  - 继续用 `env._last_obs`（否决：私有字段脆弱）。
