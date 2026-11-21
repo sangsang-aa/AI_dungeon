@@ -1,7 +1,7 @@
 # S1-A 固定房间 + 固定出生点 + 3 个 Bullet Kin
 
 > 状态：✅ 完成（固定 seed 方案；F4 在真实选人界面自动选 Pilot 仍未单独验证，手动选 Pilot 已验证）
-> 上游：`docs/NEXT.md` 任务 1、`docs/s1-plan.md` 验收 A
+> 上游：`docs/00-status/NEXT.md` 任务 1、`docs/20-tasks/S1-plan.md` 验收 A
 > 本任务不接 TCP、不做软重置、不做训练。
 
 ## 目标
@@ -32,7 +32,7 @@
 - [x] 连续执行 20 次“进入固定房间 + 生成 3 敌人”，敌人数量/位置/房间状态一致（`cycles=20/20`，`roomAll=3/0`）。
 - [x] 重启游戏后，固定 seed `20261108` 下房间 `base/dims`、玩家/敌人 local 完全一致（两轮实测）。
 - [x] 固定 seed 下可复现；未调用 `QuickRestart`。
-- [x] 不写坏存档；测试后存档可读取（已另存 `backup/saves_rainbow_off_20261108_162816.zip`）。
+- [x] 不写坏存档；测试后存档可读取（当前唯一备份 `backup/saves_current.zip`，旧备份已删除）。
 - [ ] 证据：`BepInEx/LogOutput.log` 日志片段（必要时截图）。
 
 ## 已核实 API

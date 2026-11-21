@@ -1,0 +1,319 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Threading;
+using BepInEx.Logging;
+
+namespace EtgGym.Net
+{
+    public struct TcpAction
+    {
+        public int Move;
+        public int Aim;
+        public int Shoot;
+        public int Roll;
+        public int Reload;
+        public int Interact;
+        public int Reset;
+        public int Seq;
+        public long ClientTimeMs;
+        public long RecvTicks;
+        public double ParseMs;
+    }
+
+    /// <summary>
+    /// Minimal newline-delimited JSON TCP server for the local Python client.
+    /// Networking runs on background threads; Unity reads/writes via the public methods.
+    /// </summary>
+    public sealed class TcpServer
+    {
+        public const int DefaultPort = 8765;
+
+        private readonly int _port;
+        private readonly object _actionLock = new object();
+        private TcpListener _listener;
+        private Thread _listenThread;
+        private volatile bool _running;
+        private ClientSession _session;
+        private TcpAction _action;
+        private bool _hasAction;
+
+        public TcpServer(int port)
+        {
+            _port = port;
+        }
+
+        public bool HasClient
+        {
+            get
+            {
+                ClientSession session = _session;
+                return session != null && session.Active;
+            }
+        }
+
+        public void Start()
+        {
+            if (_running) return;
+            _running = true;
+            _listenThread = new Thread(ListenLoop);
+            _listenThread.IsBackground = true;
+            _listenThread.Name = "EtgGym-TcpListen";
+            _listenThread.Start();
+            Log("[S1-C] TCP server starting on 127.0.0.1:" + _port);
+        }
+
+        public void Stop()
+        {
+            _running = false;
+            try
+            {
+                if (_listener != null) _listener.Stop();
+            }
+            catch
+            {
+            }
+
+            ClientSession session = _session;
+            if (session != null) session.Stop();
+            _session = null;
+        }
+
+        public void PublishObservation(string json)
+        {
+            ClientSession session = _session;
+            if (session != null) session.Enqueue(json);
+        }
+
+        public bool TryGetAction(out TcpAction action)
+        {
+            lock (_actionLock)
+            {
+                action = _action;
+                return _hasAction;
+            }
+        }
+
+        private void ListenLoop()
+        {
+            try
+            {
+                _listener = new TcpListener(IPAddress.Loopback, _port);
+                _listener.Start();
+                Log("[S1-C] TCP listening on 127.0.0.1:" + _port);
+                while (_running)
+                {
+                    TcpClient client = _listener.AcceptTcpClient();
+                    client.NoDelay = true;
+
+                    ClientSession old = _session;
+                    if (old != null) old.Stop();
+
+                    ClientSession session = new ClientSession(client, this);
+                    _session = session;
+                    session.Start();
+                    Log("[S1-C] TCP client connected");
+                }
+            }
+            catch (Exception ex)
+            {
+                if (_running) Log("[S1-C] TCP listener stopped: " + ex.Message);
+            }
+        }
+
+        internal void OnActionLine(string line)
+        {
+            if (string.IsNullOrEmpty(line)) return;
+            long parseStartTicks = DateTime.UtcNow.Ticks;
+
+            TcpAction action = new TcpAction();
+            action.Move = Clamp(JsonInt(line, "move", 0), 0, 8);
+            action.Aim = Clamp(JsonInt(line, "aim", 0), 0, 15);
+            action.Shoot = Clamp(JsonInt(line, "shoot", 0), 0, 1);
+            action.Roll = Clamp(JsonInt(line, "roll", 0), 0, 1);
+            action.Reload = Clamp(JsonInt(line, "reload", 0), 0, 1);
+            action.Interact = Clamp(JsonInt(line, "interact", 0), 0, 1);
+            action.Reset = Clamp(JsonInt(line, "reset", 0), 0, 1);
+            action.Seq = JsonInt(line, "seq", 0);
+            action.ClientTimeMs = JsonLong(line, "client_time", 0);
+            action.ParseMs = (DateTime.UtcNow.Ticks - parseStartTicks) / 10000.0;
+            action.RecvTicks = DateTime.UtcNow.Ticks;
+
+            lock (_actionLock)
+            {
+                _action = action;
+                _hasAction = true;
+            }
+        }
+
+        private void OnClientClosed(ClientSession session)
+        {
+            if (_session == session) _session = null;
+            lock (_actionLock)
+            {
+                _hasAction = false;
+            }
+            Log("[S1-C] TCP client disconnected");
+        }
+
+        private static int Clamp(int value, int min, int max)
+        {
+            if (value < min) return min;
+            if (value > max) return max;
+            return value;
+        }
+
+        private static int JsonInt(string json, string key, int defaultValue)
+        {
+            long value = JsonLong(json, key, defaultValue);
+            if (value < int.MinValue) return int.MinValue;
+            if (value > int.MaxValue) return int.MaxValue;
+            return (int)value;
+        }
+
+        private static long JsonLong(string json, string key, long defaultValue)
+        {
+            string token = "\"" + key + "\"";
+            int index = json.IndexOf(token, StringComparison.Ordinal);
+            if (index < 0) return defaultValue;
+            int colon = json.IndexOf(':', index + token.Length);
+            if (colon < 0) return defaultValue;
+
+            int start = colon + 1;
+            while (start < json.Length && (char.IsWhiteSpace(json[start]) || json[start] == '"')) start++;
+            int end = start;
+            while (end < json.Length && (char.IsDigit(json[end]) || json[end] == '-' || json[end] == '+')) end++;
+            if (end <= start) return defaultValue;
+
+            long value;
+            if (long.TryParse(json.Substring(start, end - start), NumberStyles.Integer, CultureInfo.InvariantCulture, out value))
+            {
+                return value;
+            }
+            return defaultValue;
+        }
+
+        private static void Log(string message)
+        {
+            ManualLogSource log = EtgGymPlugin.LogSource;
+            if (log != null) log.LogInfo(message);
+        }
+
+        private sealed class ClientSession
+        {
+            private readonly TcpClient _client;
+            private readonly NetworkStream _stream;
+            private readonly TcpServer _server;
+            private readonly object _sendLock = new object();
+            private readonly Queue<string> _sendQueue = new Queue<string>();
+            private readonly AutoResetEvent _sendSignal = new AutoResetEvent(false);
+            private Thread _readerThread;
+            private Thread _writerThread;
+            private volatile bool _active;
+
+            public ClientSession(TcpClient client, TcpServer server)
+            {
+                _client = client;
+                _stream = client.GetStream();
+                _server = server;
+            }
+
+            public bool Active
+            {
+                get { return _active; }
+            }
+
+            public void Start()
+            {
+                _active = true;
+                _readerThread = new Thread(ReadLoop);
+                _readerThread.IsBackground = true;
+                _readerThread.Name = "EtgGym-TcpRead";
+                _readerThread.Start();
+
+                _writerThread = new Thread(WriteLoop);
+                _writerThread.IsBackground = true;
+                _writerThread.Name = "EtgGym-TcpWrite";
+                _writerThread.Start();
+            }
+
+            public void Enqueue(string json)
+            {
+                if (!_active) return;
+                lock (_sendLock)
+                {
+                    // Drop old observations if the client is slow; keep the latest.
+                    while (_sendQueue.Count >= 120) _sendQueue.Dequeue();
+                    _sendQueue.Enqueue(json);
+                }
+                _sendSignal.Set();
+            }
+
+            public void Stop()
+            {
+                if (!_active) return;
+                _active = false;
+                try { _sendSignal.Set(); } catch { }
+                try { _client.Close(); } catch { }
+                _server.OnClientClosed(this);
+            }
+
+            private void ReadLoop()
+            {
+                try
+                {
+                    using (StreamReader reader = new StreamReader(_stream, Encoding.UTF8))
+                    {
+                        string line;
+                        while (_active && (line = reader.ReadLine()) != null)
+                        {
+                            _server.OnActionLine(line);
+                        }
+                    }
+                }
+                catch
+                {
+                }
+                finally
+                {
+                    Stop();
+                }
+            }
+
+            private void WriteLoop()
+            {
+                try
+                {
+                    while (_active)
+                    {
+                        _sendSignal.WaitOne(100);
+                        while (_active)
+                        {
+                            string message = null;
+                            lock (_sendLock)
+                            {
+                                if (_sendQueue.Count > 0) message = _sendQueue.Dequeue();
+                            }
+                            if (message == null) break;
+
+                            byte[] bytes = Encoding.UTF8.GetBytes(message + "\n");
+                            _stream.Write(bytes, 0, bytes.Length);
+                            _stream.Flush();
+                        }
+                    }
+                }
+                catch
+                {
+                }
+                finally
+                {
+                    Stop();
+                }
+            }
+        }
+    }
+}

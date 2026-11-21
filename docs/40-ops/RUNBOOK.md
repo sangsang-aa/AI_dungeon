@@ -19,7 +19,7 @@
 | Python | `.venv\Scripts\python.exe`（3.12.16） |
 | PyTorch | 2.11.0+cu128 |
 | SB3 / Gymnasium | 2.9.2 / 1.4.0 |
-| 存档备份 | `backup/saves_20261108_101346.zip` |
+| 当前存档备份 | `backup/saves_current.zip` |
 
 ---
 
@@ -50,7 +50,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_deploy.ps1 -
 
 - **直接从 Steam 启动**，不要走 Thunderstore Mod Manager（避免 profile 与根目录双份 BepInEx）。
 - 不要同时开 BepInEx 控制台（会抢焦点导致暂停）。
-- 训练时保持游戏前台。
+- **S2.5-P0 起改为后台训练**：游戏窗口化后失焦也要继续跑逻辑，不再需要保持前台、不再启动 `keep_etg_focus.ps1`。靠 `PauseWatchdog=true` 恢复偶发暂停；若仍频繁暂停，按 ADR-026 上 Harmony `BackgroundMode` 补丁。
+- 旧脚本 `scripts/keep_etg_focus.ps1` 仅为历史备用，**训练时不要运行**（它会每秒抢焦点，正是 P0 要消除的行为）。
 
 ---
 
@@ -132,9 +133,10 @@ TensorBoard：
 
 ## 7. 存档
 
-- 备份：`backup/saves_20261108_101346.zip`
+- 备份：`backup/saves_current.zip`
 - 存档目录：`%USERPROFILE%\AppData\LocalLow\Dodge Roll\Enter the Gungeon`
-- 恢复前先关闭游戏，再解压覆盖。
+- 旧备份已删除，只保留这一份当前存档。
+- 恢复前先关闭游戏，再解压覆盖；恢复后先确认语言/分辨率。
 - **训练禁用 `QuickRestart`**（可能写坏存档）。
 
 ---
@@ -161,7 +163,7 @@ git commit -m "docs: add project memory files"
 | 角色不动 | 是否失焦暂停（`Time.timeScale=0`）；是否在 `Preload`/加载场景 |
 | 按键没反应 | 先点一下游戏窗口；F12 被 Steam 截图占用 |
 | 训练中突然停住 | 看门狗未启用；`PreventPausing` 未设置 |
-| 存档异常 | 恢复 `backup/saves_20261108_101346.zip`；不要再调用 `QuickRestart` |
+| 存档异常 | 恢复 `backup/saves_current.zip`；不要再调用 `QuickRestart` |
 | `XInputInterface32.dll` 报错 | ETG 自带 x86 插件，**无害** |
 | 插件编译报缺 DLL | 用 `-p:GameDir=...` 指向正确游戏目录 |
 
@@ -175,3 +177,61 @@ cd D:\AI_dungen
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_deploy.ps1 -NoDeploy
 Test-Path "D:\steam\steamapps\common\Enter the Gungeon\BepInEx\plugins\EtgGym\EtgGym.dll"
 ```
+
+---
+
+## 11. S3 训练（待实现）
+
+> 以下命令对应 `docs/20-tasks/S3-ppo.md`；脚本尚未创建，先记录，避免以后猜路径。
+
+```powershell
+cd D:\AI_dungen
+
+# 训练（先 100k 看趋势）
+.\.venv\Scripts\python.exe .\scripts\train_ppo.py --timesteps 100000 --out artifacts/ppo
+
+# 继续到 500k
+.\.venv\Scripts\python.exe .\scripts\train_ppo.py --timesteps 500000 --out artifacts/ppo
+
+# 20 局评估
+.\.venv\Scripts\python.exe .\scripts\eval_ppo.py --model artifacts/ppo/best_model.zip --episodes 20
+
+# TensorBoard
+.\.venv\Scripts\tensorboard.exe --logdir tb
+```
+
+训练前检查：
+
+- 游戏已手动进 1-1，`F4` 已生成 3 敌。
+- 配置（`BepInEx\config\com.etggym.demo.cfg`）：`AutoBoot=false`、`DeathGuard=true`、`EnableTcp=true`、`KeepGameFocused=false`、`PauseWatchdog=true`、`Windowed=true`。
+- **不要**运行 `keep_etg_focus.ps1`；训练可后台运行，焦点切到 VS Code 也不暂停。
+- 先跑 100k；不涨就停，不要直接挂 2M。
+
+---
+
+## 12. S2.5-P0 后台训练验收
+
+> 目的：确认游戏失焦后训练仍继续，不抢焦点、不刷屏 watchdog。
+> 前置：手动进 1-1 + `F4` 生成 3 敌；配置见上节；游戏未运行。
+
+```powershell
+cd D:\AI_dungen
+
+# 30 分钟后台验收：脚本运行时把焦点切到 VS Code，反复开关窗口
+.\.venv\Scripts\python.exe .\scripts\p0_acceptance.py --duration 1800
+
+# 快速烟测（60 秒）
+.\.venv\Scripts\python.exe .\scripts\p0_acceptance.py --duration 60
+```
+
+脚本会边跑边从 `LogOutput.log` 采集证据，结果写入 `artifacts/p0_acceptance.json`，判定项：
+
+| 判定 | 通过条件 |
+|---|---|
+| `obs_flowing` | obs 持续、reconnect=0 |
+| `timescale_stable` | 全程 `timeScale=1` |
+| `not_paused` | 全程 `IsPaused=false` |
+| `watchdog_quiet` | watchdog unpause < 10（无每秒刷屏） |
+| `focus_moved_off_game` | 日志出现非游戏窗口在前台 |
+
+人工补验（脚本无法自动判定）：手动 `Esc` 暂停在非训练模式下正常；不再调用 `SetForegroundWindow`（代码侧 `KeepGameFocused=false` 已保证 `TickFocusKeeper` 早退）。

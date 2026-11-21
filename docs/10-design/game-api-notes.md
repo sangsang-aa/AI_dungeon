@@ -341,7 +341,42 @@ public class HealthHaver : BraveBehaviour
 
 3. 验收：**连续 10 分钟无人值守，`Time.timeScale` 不得为 0**；若发生暂停，watchdog 必须在 1 秒内恢复并留下记录。
 
+### 失焦暂停的确切入口（2026-11-21 `ilspycmd -t GameManager` 反编译实证）
+
+```csharp
+// GameManager.OnApplicationFocus(bool)
+public void OnApplicationFocus(bool focusStatus)
+{
+    if (!Application.isEditor && !MemoryTester.HasInstance)
+    {
+        if (!focusStatus && PrimaryPlayer != null && !PreventPausing && !m_loadingLevel && !m_paused)
+        {
+            Pause();
+            GameStatsManager.Save();
+        }
+        m_applicationHasFocus = focusStatus;   // 必须保留这个赋值
+    }
+}
+```
+
+- **失焦暂停只走 `OnApplicationFocus(false)` → `Pause()`**；`m_applicationHasFocus` 私有字段默认是 true，setter `PreventPausing` 变化时在 `!m_applicationHasFocus && !m_loadingLevel && !m_paused` 下也会调 `Pause()`。
+- **手动 Esc 暂停走输入系统直接调 `Pause()`，不经过 `OnApplicationFocus`**（ADR-029）。
+- 因此根治补丁要拦 `OnApplicationFocus`，**不要拦 `Pause()`**——拦 `Pause()` 会连手动 Esc 一起废掉。
+- 补丁跳过原方法时必须自己保留 `m_applicationHasFocus = focusStatus` 的赋值，否则焦点状态会不一致。
+- `Pause()` → `PauseRaw()` → `BraveTime.RegisterTimeScaleMultiplier(0f, gameObject)`；`ForceUnpause()` → `BraveTime.ClearMultiplier(gameObject)`。
+
 ### 注意
 
 - `Time.timeScale` 是全局的；游戏自身的 `BraveTime`/暂停系统也会改它。
 - 不要用 `QuickRestart` 做重置；它可能写坏 `ActiveA.game`/`SlotA.save`。S1 用“房间软重置”：清敌人、清子弹、复位玩家坐标/血量/状态、重置房间敌人，不重新加载整局。
+
+---
+
+## S2 JSON v2 观测字段（2026-11-09）
+
+- `player`：在 S1 字段上增加 `armor`（`HealthHaver.Armor`）、`blanks`、`coins`（`PlayerConsumables.Currency`）、`keys`（`KeyBullets`）、`curse`（`PlayerStats.StatType.Curse`）、`ammo/max_ammo`、`gun_id`（`Gun.PickupObjectId`）、`speed`、`reloading`、`dodge_cd`（当前 rolling 代理）、`invuln`、`vx/vy`、`is_firing`。
+- `room`：`base_x/base_y/dims_x/dims_y` 来自 `room.area`；`walls` 是相对 base 的 1m 墙 cell 列表（含 2 格 margin，进入房间缓存一次）。
+- `enemies[]`：增加 `vx/vy`（`specRigidbody.Velocity`）和 `radius`（`specRigidbody.UnitDimensions.x/2`）。
+- `projectiles.items[]`：只包含 active 的敌方子弹（`Owner is AIActor`），`vx/vy = Direction * Speed`；过滤 `activeInHierarchy && isActiveAndEnabled`。
+- `events.death_count`：`DeathGuard` 每次拦截 +1，进程内单调递增，不随 SoftReset 清零。
+- Python：`obs.py` 将墙 cell 展开成 0.25m 子格；grid 玩家居中；scalars 20；rays 最近 8 颗敌弹。

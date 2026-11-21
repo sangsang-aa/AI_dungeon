@@ -29,7 +29,7 @@
 | Reward Shaping | 加中间奖励引导学习 | 伤害、击杀、存活分 |
 | Reward Hacking | AI 钻奖励空子 | 贴墙转圈、不打敌人 |
 | Curriculum | 先易后难 | 1 敌人 → 3 敌人 → 随机 |
-| Action Repeat | 同一个动作重复几帧 | 每 4 帧决策一次（约 15Hz） |
+| Action Repeat | 同一个动作保持多久 | S3 起按游戏时间每 1/15 秒决策一次（15Hz） |
 | Vector Env | 同时跑多个环境 | 后期多开游戏实例 |
 | Behavior Cloning (BC) | 用示范数据做监督学习 | 人类 / 规则 bot 录像预训练 |
 | Baseline | 用来对照的简单策略 | 随机动作、规则 bot |
@@ -52,6 +52,11 @@
 | Bullet Kin / BulletMan | 第一层基础敌人 | prefab 名 `BulletMan`，guid `01972dee…dad5` |
 | `RoomHandler` | 房间逻辑（`Dungeonator` 命名空间） | `GetActiveEnemies` / `IsSealed` |
 | Soft Reset | 房间软重置 | 清怪、清弹、复位玩家，不重载整局 |
+| Death Guard | 训练死亡拦截 | 拦截玩家 `HealthHaver.Die`，恢复 1 HP 后执行 Soft Reset，不返回 Breach |
+| `EtgGymEnv` | S1-D Gymnasium 封装 | `python/etg_gym/env.py`；TCP reset/step；MVP Dict obs |
+| grid / scalars / rays | S2 观测 v2 | 7×64×64 / 20 维 / 8 颗最近敌弹×4 |
+| `death_count` | 死亡事件计数 | DeathGuard 每拦截一次 +1；用于 `terminated` |
+| near_miss | 近失弹奖励项 | 当前步未受伤且敌弹 <0.6m，单步封顶 0.2 |
 | IPC | 进程间通信 | C# ↔ Python 的 TCP + JSON |
 | Watchdog | 看门狗 | 检测暂停并在 1 秒内恢复 |
 | `Time.timeScale` | 全局时间缩放 | 0 = 暂停；2 = 2 倍速 |
@@ -74,4 +79,51 @@
 | “模型越大越好” | 不是；小 CNN 足够，瓶颈在环境和奖励 |
 | “loss 下降 = 变强” | 不一定；看 `ep_rew_mean` 和评估结果 |
 | “4x 加速一定更快” | 不一定；可能穿模/卡物理，先验证 2x |
-| “F12 测试瞄准” | F12 被 Steam 截图占用，训练不依赖 F 键 |
+| "F12 测试瞄准" | F12 被 Steam 截图占用，训练不依赖 F 键 |
+
+---
+
+## S2 新增
+
+| 术语 | 一句话 | 在本项目里 |
+|---|---|---|
+| obs v2 | 原始实体观测（玩家/敌人/子弹/墙） | C# 发 JSON，Python 光栅化 |
+| active projectile | 真正在场上的子弹 | `activeInHierarchy && isActiveAndEnabled` |
+| `death_count` | 死亡拦截次数，单调递增 | 判断 episode 终止，不能只看 `hp<=0` |
+| reward v1 | 第一版奖励 | 存活 +0.067/步、伤害 -1、死亡 -10 |
+| baseline | 对照策略 | 随机动作跑 10 局，作为 S3 的参照 |
+
+---
+
+## S3 新增
+
+| 术语 | 一句话 | 在本项目里 |
+|---|---|---|
+| decision interval | 两次决策之间的游戏时间 | 固定 15Hz（1/15 秒） |
+| dt reward | 按时间差给奖励，而不是按 step | `survival = dt * 1.0` |
+| `DemoAActionWrapper` | 把 2 维动作映射到 6 维 | `[move, roll]` → `[move,0,0,roll,0,0]` |
+| `MultiInputPolicy` | SB3 处理 Dict 观测的策略 | grid + scalars + rays |
+| `ep_rew_mean` | 最近若干局的 Episode 奖励均值 | TensorBoard 首要指标 |
+| gamma / horizon | 折扣因子与有效视野 | 15Hz 下 `gamma=0.99` ≈ 6.7 秒 |
+| checkpoint | 训练中途保存的模型 | 每 50k steps 存一次 |
+
+---
+
+## S2.5 新增
+
+| 术语 | 一句话 | 在本项目里 |
+|---|---|---|
+| background mode | 游戏失焦后仍继续跑逻辑 | `KeepGameFocused=false` + watchdog / Harmony |
+| telemetry | 训练进程发给控制台的实时数据 | UDP `127.0.0.1:8767` |
+| recorder | 把每步写进文件 | 每局一个 JSONL |
+| policy probe | 读取策略的 entropy/value/动作概率 | 每 10 步一次 |
+| danger score | 当前局面有多危险 | 子弹距离/数量/HP 的启发式 |
+| uncertainty | 策略有多犹豫 | entropy / 最大 entropy |
+| value estimate | Critic 对未来奖励的估计 | `V(s)` |
+| stop.flag | 控制台请求训练优雅停止的文件 | `artifacts/console/stop.flag` |
+| P0–P4 | S2.5 的五个子阶段 | 后台/遥测/控制台/难度/启停 |
+| watchdog 抖动 | 受击/死亡序列 `RegisterTimeScaleMultiplier(0f)` 把 ts 乘成 0，watchdog 只清 GameManager 自己的乘数→反复拉锯 | P0 实测 30min 501 次，其中 `paused=False` 879 次 / `paused=True` 仅 1 次；根治靠 `BraveTime.ClearAllMultipliers()`（ADR-029） |
+| BraveTime 时间乘数 | 游戏用乘数栈算 `Time.timeScale=∏multipliers` | 受击/过场注册 0 乘数会冻结时间；`ClearMultiplier(source)` 只清单个源，`ClearAllMultipliers()` 全清 |
+| TrainingMode | 插件的运行时训练开关，决定是否启用 watchdog / TCP 注入 | 默认 false；P 键切换 / TCP 连接自动置 on / cfg `TrainingModeOnStart`；关闭时纯游玩零干扰 |
+| watchdog unfreeze | 修正后的 watchdog 行为：只清 timescale 乘数、放行真实暂停 | `if (gm.IsPaused) return` 后只处理 `ts<=0.001f`；日志 `watchdog unfreeze paused=False`（ADR-029b）；不再有 `ForceUnpause`，手动 Esc 永不被吃 |
+| FocusPausePatch | 拦 `GameManager.OnApplicationFocus(bool)` 的 Harmony 前缀 | 仅训练态失焦（`TrainingEnabled && !focusStatus`）时跳过 `Pause()` 并保留 `m_applicationHasFocus`；手动 Esc 走输入系统不经过此方法故不受影响（ADR-029c） |

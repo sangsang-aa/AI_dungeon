@@ -132,10 +132,10 @@ Bullet Kin 的实测标识：
    - `EtgGym.csproj`（net35，引用游戏原版 DLL）
    - `Plugin.cs`
    - 已部署到 `D:\steam\steamapps\common\Enter the Gungeon\BepInEx\plugins\EtgGym\EtgGym.dll`
-2. `docs/game-api-notes.md`：已确认的类/字段/方法签名
-3. `docs/s0-report.md`：本文件
+2. `docs/10-design/game-api-notes.md`：已确认的类/字段/方法签名
+3. `docs/30-reports/S0-report.md`：本文件
 4. `scripts/build_deploy.ps1`：一键构建并部署
-5. `backup/saves_20261108_101346.zip`：S0 开始前的存档备份
+5. `backup/saves_current.zip`：当前存档备份（旧备份已删除）
 
 ## 插件按键
 
@@ -167,8 +167,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_deploy.ps1
 
 1. **主菜单调用 QuickRestart 会导致 NRE + 卡加载**  
    本机复现。**训练中禁用 QuickRestart**；插件已移除 QuickRestart，F1 改为 `LoadCharacterSelect`（正常选人流程）。S1 重置改用房间软重置。
-2. **存档已被恢复**  
-   恢复 QuickRestart 卡死期间写坏的存档后，已用 `backup/saves_20261108_101346.zip` 还原；当前存档为 S0 开始前状态。
+2. **存档备份已整理**  
+   旧的多次恢复备份已删除；当前唯一备份为 `backup/saves_current.zip`。恢复前先确认语言/分辨率。
 3. **失焦自动暂停**  
    游戏失去焦点时 `Time.timeScale=0`，所有输入注入无效。S1 用 watchdog `ForceUnpause()` 处理；**不要设 `PreventPausing=true`**——它会让 `AcceptingNonMotionInput=false`，禁用瞄准/射击（S1-A 已复现）。
 4. **BepInEx 控制台抢焦点**  
@@ -187,4 +187,4 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_deploy.ps1
 - 动作：`MultiDiscrete([9,16,2,2,2,2])`，动作重复 4 帧。
 - Python 3.12 + Gymnasium + SB3 + PyTorch cu128 环境（工作目录已有 `.venv`：Python 3.12.16、torch 2.11.0+cu128、RTX 5060 Ti 可用；S0 未使用）。
 - 2x 时间加速下的稳定性自动断言（碰撞/动画/翻滚距离）。
-- S1 验收标准见 `docs/s1-plan.md`；**新增硬验收：连续 10 分钟无人值守，`Time.timeScale` 不得为 0，暂停后 1 秒内恢复并记录**。
+- S1 验收标准见 `docs/20-tasks/S1-plan.md`；**新增硬验收：连续 10 分钟无人值守，`Time.timeScale` 不得为 0，暂停后 1 秒内恢复并记录**。

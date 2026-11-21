@@ -1,0 +1,184 @@
+# 项目状态（STATE）
+
+> 这是项目的“唯一事实来源”。
+> 每次会话结束更新；新会话先读它，不要靠聊天记录回忆。
+
+- **更新时间**：2026-11-21
+- **当前阶段**：S2.5 RL 控制台 + 后台训练（P0 第二步失焦补丁已部署，待实机验收）
+- **一句话**：S2 完成；S3 前先做后台训练 + 本地 Pygame 控制台（点阵地图 / 指标 / 难度），再进 PPO。
+
+---
+
+## 看板
+
+| 模块 | 状态 | 证据 / 文件 |
+|---|---|---|
+| BepInEx + 插件加载 | ✅ 完成 | `BepInEx/LogOutput.log`，`EtgGym 0.1.0 loaded` |
+| E1 输入注入（移动/翻滚/射击） | ✅ 通过 | 位移 5.563；`ForceStartDodgeRoll=True`；射击 `bullets=1` |
+| E2 瞄准 | ✅ 通过 | `forceAimPoint=(209.13,82.44)`，`unadjustedAimPoint` 稳定 |
+| E3 生/清敌人 | ✅ 通过 | 3 个 `BulletMan(Clone)`，清理后 `roomAll=0` |
+| E4 子弹枚举 | ✅ 通过 | `static=1, harmony=1, find=1`，累计 `added=94/removed=93` |
+| E5 2x 加速 | ✅ 通过 | `timescale=2.0` 跑 60 秒，无穿模/卡动画 |
+| Python 训练环境 | ✅ 完成 | Python 3.12.16，torch 2.11.0+cu128，SB3 2.9.2 |
+| S1-A 固定房间 + 出生点 | ✅ 完成 | 固定 seed `20261108`；20/20；两轮重启 base/local 完全一致 |
+| S1-B 房间软重置 | ✅ 完成 | `T` 20/20；清敌 3→0；子弹 after=0；退出再进成功 |
+| S1-B 死亡拦截（训练） | ✅ 通过 | 10 分钟测试中 39/39 次 `death intercepted` + `reset ok=True`；敌 3/弹 0/HP 3.0 |
+| S1-C TCP + JSON 通信 | ✅ 完成 | 1-1 内 600s/26981 obs/0 重连；断线重连通过；`parse_ms p95=0.000ms`（30s） |
+| S1-C TrainingBoot | ⏸ 延后（ADR-018） | 正常 UI+手动走门：枪/敌弹正常；程序化选人/`StartFirstFloor` 导致 `gunLocal.z≈3`，自动走门被挡；AutoBoot=false |
+| 当前存档备份（中文/1440×1080） | ✅ 已保存 | `backup/saves_current.zip`（旧备份已删除） |
+| S1-D Python `EtgGymEnv` | ✅ 完成 | `python/etg_gym/env.py`；reset/step 实机通过；Dict obs + `MultiDiscrete`；check_env 确定性检查不适用 |
+| S1-E 无人值守 + 看门狗 | ⏸ 延后（Demo A 非阻塞） | TCP 600s + 39 次死亡拦截已覆盖主要稳定性；独立 10 分钟 timeScale 断言留到 S3 |
+| S2-A C# 观测 v2 | ✅ 完成 | version=2；墙缓存 172 cells；active 敌弹 items；JSON 2.4KB；`death_count` |
+| S2-B Python grid/scalars/rays | ✅ 完成 | `obs.py` + `env.py`；grid 7×64×64 / scalars 20 / rays 32；实机通过 |
+| S2-C reward v1 + 随机基线 | ✅ 完成 | 10 局：mean_reward=51.44 / survival=20.11s / deaths=10/10；v2 600s/26962 obs/0 重连；`artifacts/s2_baseline_random.json` |
+| S2.5-P0 配置方案（第一步） | ❌ 实测未通过 | 30min/78165 obs/0 重连；`ts=1` `paused=False` obs 全过；但 watchdog **501 次**（≈3.6s 一次，抖动）；`artifacts/p0_acceptance.json` `pass=false`（4/5） |
+| S2.5-P0 运行时 TrainingMode + watchdog 修正（第二步） | 🟡 已实现待验收 | ADR-029/029b/029c：TrainingMode 运行时开关（P 键/TCP 连接自动/cfg，默认 off）；watchdog 用 `BraveTime.ClearAllMultipliers()` 根治 879 次 `paused=False` 抖动、提前 `if (gm.IsPaused) return` 放行手动 Esc；ADR-029c Harmony 前缀拦 `GameManager.OnApplicationFocus(false)` 根治训练态失焦暂停（手动 Esc 走另一条路不受影响）；编译 0 错 0 警、DLL 已部署 70656B；待 30min 实机验收 |
+| S2.5-P1 遥测 + 录制 | ⬜ 未开始 | UDP 8767 + 每局 JSONL |
+| S2.5-P2 Pygame 控制台 MVP | ⬜ 未开始 | 点阵地图 + 基础指标 |
+| S2.5-P3 难度面板 | ⬜ 未开始 | 危险度 / entropy / value |
+| S2.5-P4 启停 + 回放 | ⬜ 未开始 | Start/Stop + JSONL 回放 |
+| S3-A 决策频率 15Hz + dt reward + 2D 动作 | ⏸ 等 S2.5 | 见 `docs/20-tasks/S3-ppo.md` |
+| S3-B 首次 PPO 500k + 20 局评估 | ⏸ 等 S2.5 | `scripts/train_ppo.py` / `eval_ppo.py` |
+| S3-C 调优 / 课程 | ⏸ 等 S2.5 | 目标 20 局平均存活 >45s |
+
+---
+
+## 已完成（带证据）
+
+### S0：游戏侧可行性
+
+- 报告：`docs/30-reports/S0-report.md`
+- API 笔记：`docs/10-design/game-api-notes.md`
+- 结论：内部 forced-input 路线成立，**不需要 ViGEmBus**。
+
+### S1-C TrainingBoot（阻塞）
+
+- **正常路径已验证**：正常选人 UI + 手动走门进 1-1 → `gunParent=GunAttachPoint`、`gunLocal` 正常、敌人 `state=Normal/engaged=True`、`projTotal=1 active=1`。
+- **自动路径问题**：
+  - 直接 `Foyer.OnSelectedCharacter` / `StartFirstFloorFromFoyer` 会导致 `gunLocal.z≈3.0`。
+  - 直线自动走门会在 Foyer 中途被挡住（本轮停在 `(28.8,37.3)`）。
+- 当前 `AutoBoot=false`；训练启动暂用“手动选 Pilot + 手动走门”。
+- 后续方案：mid-game 快照直接加载，或接入游戏 `Pathfinder` 做真实寻路。
+- 当前存档备份：`backup/saves_current.zip`（中文、1440×1080；旧备份已删除）。
+
+### S1-B 死亡拦截（训练，单次通过）
+
+- Harmony 拦截玩家 `HealthHaver.Die`：恢复 1 HP、跳过死亡流程；下一帧调用 `SoftReset`。
+- 配置：`[Training] DeathGuard = true`（仅训练；正常游玩设 false）。
+- 端到端证据（手动进 1-1 + F4 生成 3 敌，TCP 随机动作 10 分钟）：
+  - `death intercepted` 39 次，`death guard reset ok=True` 39/39。
+  - 每次 `clear enemies before=3 roomAll=0`，`soft reset done ok=True hp=3.0/3.0 prevent=False`。
+  - 重置后 `gunParent=GunAttachPoint`、`gunLocal=(-0.2,0.3,0.0)`，未回 Breach。
+- 已确认：重置后敌人 `engaged=True/state=Normal`，会继续出弹；39 次重置期间 active 子弹持续出现并清零。
+- 贴图/渲染修复：`RepairPlayer` 清 `m_handlingQueuedAnimation`（`ClearDeadFlags`），并清空枪/手 `ToggleGunRenderers/HandRenderers` override；复活后人物与枪贴图正常。
+
+### S1-D Gymnasium 封装（完成）
+
+- `python/etg_gym/env.py`：`EtgGymEnv(gym.Env)`，懒连接 localhost TCP。
+- `reset()`：发送 `reset=1` + `seq`，等待 `reset_ack_seq`，C# 调用 `SoftReset`；失败抛 `RuntimeError`。
+- `step(action)`：发送完整 `MultiDiscrete([9,16,2,2,2,2])`，等待 `last_action_seq` 对应的 obs。
+- obs（MVP）：`player (5,)`、`enemies (3,5)`、`counts (4,)`；`reward=0`。
+- 证据：5s/225 steps；30s/1350 steps；两次 reset 均 `reset_ok=True`；3 敌、HP 重置、`queuedAnim=False`。
+- `check_env` 的 step 确定性断言不适用于实时游戏（`seq/time` 每帧变化）；替代检查为空间 `contains` + 实机 reset/step。
+
+### S2 观测 v2 + Reward v1（完成）
+
+- C# `BuildObservation` version=2：玩家资源/速度/枪、房间墙缓存、敌人速度/半径、active 敌弹 `items`、`events.death_count`。
+- 墙：进入房间采样一次（含 2 格 margin），实测 172 cells；JSON 约 2.4KB/帧。
+- Python `obs.py`：grid 7×64×64（0.25m/格，16m 窗口）、scalars 20、rays 32；`env.py` 改为 Dict obs。
+- Reward v1：存活 + HP 伤害 + 死亡惩罚 + near_miss；`terminated` 用 `death_count`。
+- 证据：10 局 `mean_reward=51.44`、`mean_survival=20.11s`、`deaths=10/10`、`mean_steps=928.1`；`artifacts/s2_baseline_random.json`。
+- 附加修复：`SoftReset` 清枪/手渲染 override，复活后枪贴图恢复；用户确认。
+
+### S1-A 固定房间（完成）
+
+- 固定 seed `20261108`：两轮重启 `base=(11,84) dims=(20,20)`、玩家 local `(9.25,9.13)`、3 敌人 local 完全一致。
+- 20/20 次一致性测试：`cycles=20/20`，`roomAll=3/0`。
+- 事故与修复：运行时换角色导致枪/手错位（ADR-014）；`PreventPausing=true` 导致朝向/射击锁死（ADR-015）。
+- 未验证项：真实选人界面按 F4 自动选 Pilot（手动选 Pilot 已验证）。
+
+### 插件与控制
+
+- 源码：`game/EtgGym/`
+- 部署：`D:\steam\steamapps\common\Enter the Gungeon\BepInEx\plugins\EtgGym\EtgGym.dll`
+- 构建：`scripts/build_deploy.ps1`
+- 按键：F1 运行时换角色已禁用；K/L 修复/恢复；O 保存彩虹关闭；J 20 次一致性测试（仅调试）
+
+### Python 环境
+
+- 位置：`.venv\Scripts\python.exe`
+- 版本：Python 3.12.16 / torch 2.11.0+cu128 / SB3 2.9.2 / Gymnasium 1.4.0 / TensorBoard 2.21.0
+- 自检：`scripts/check_env.py` 输出 `ALL OK`
+- GPU：RTX 5060 Ti，capability `(12, 0)`
+
+### 文档与学习
+
+- 文档导航：`docs/README.md`
+- 学习计划：`D:\VS Code\ETG_selfLearning\docs\01-学习路线.md`（已移出工程）
+- S1 计划：`docs/20-tasks/S1-plan.md`
+- S2 任务：`docs/20-tasks/S2-obs-reward.md`
+- S2.5 控制台：`docs/20-tasks/S2.5-console.md`
+- S3 计划：`docs/20-tasks/S3-ppo.md`
+- 工作协议：`AGENTS.md`
+
+---
+
+## 已知问题 / 坑
+
+| 问题 | 影响 | 处理 |
+|---|---|---|
+| 失焦时 `Time.timeScale=0` | 所有注入失效 | S1 用 `ForceUnpause` watchdog；**禁用 `PreventPausing=true`**（会锁瞄准/射击） |
+| 游戏必须置顶才能训练 | 不能边训练边用电脑 | **S2.5-P0**：关 `KeepGameFocused`、保留 watchdog；不够再 Harmony 补丁（ADR-026） |
+| 控制台窗口会抢焦点 | 可能把训练暂停 | P0 必须先过；控制台放第二块屏或置顶 |
+| `forceAimPoint` 是 `Vector2?` | 写成 `Vector3` 会编译失败 | 统一用 `Vector2` |
+| F12 是 Steam 截图热键 | 调试键被截走 | 训练不依赖 F 键；改用配置/模式开关 |
+| `QuickRestart` 可能写坏存档 | 存档异常 | **训练禁用**；改用房间软重置 |
+| 运行时换角色（ClearPrimaryPlayer/prefab） | 玩家对象/枪挂点/输入损坏 | **禁止**；Pilot 只能在正常选人界面选（ADR-014） |
+| BepInEx 控制台抢焦点 | 游戏暂停 | 关闭控制台，只写文件日志 |
+| 选人界面缺 `select_idle` | 每帧报错、单核 96%、掉帧 | TrainingBoot 自动禁用坏 idle doer，走正常 `Foyer.OnSelectedCharacter` |
+| `XInputInterface32.dll` x86 报错 | 日志噪音 | ETG 自带，**无害**，不要修 |
+| 手动进 1-1 不会自动布场 | 需按一次 F4 | C 方案接受；F4 只做首次 `Setup`，之后死亡拦截/软重置自动生成 3 敌 |
+| `gymnasium.check_env` 的 step 确定性断言失败 | 实时游戏 `seq/time` 每帧变化 | 不作为失败；用空间 `contains` + 实机 reset/step 循环替代 |
+| reward v1 按每 step `0.067`，实机 obs 约 45Hz | 生存奖励约 3/s，偏离“约 15Hz = 1/s” | **S3-A 修**：C# 时间驱动 15Hz + Python 按 `dt` 计奖励（ADR-022/023）；S2 基线只作对照 |
+| Demo A 动作空间是 6 维，含射击 | 探索空间大，且会改变“纯躲避”任务 | S3 用 `DemoAActionWrapper` 压成 `[9,2]`（move+roll，ADR-024） |
+
+---
+
+## 不要做
+
+- 不要用 `QuickRestart` 做重置。
+- 不要引入 ViGEmBus / vgamepad。
+- 不要改回纯像素输入（除非 `DECISIONS.md` 记录原因）。
+- 不要在 Demo A 阶段做射击/清房/导航。
+- 不要把 F 键当训练接口。
+- 不要在暂停状态下判断注入失败。
+
+---
+
+## 关键路径
+
+```text
+游戏可控 ✅
+   ↓
+固定房间 + 固定出生点（S1-A）
+   ↓
+房间软重置（S1-B）
+   ↓
+TCP + JSON 闭环（S1-C）
+   ↓
+Python EtgGymEnv（S1-D）
+   ↓
+观测 + 奖励（S2）
+   ↓
+后台训练 + 本地控制台（S2.5）
+   ↓
+PPO 训练（S3）
+   ↓
+Demo A：存活 60 秒
+```
+
+---
+
+## 下一步
+
+见 `docs/00-status/NEXT.md`。

@@ -1,0 +1,351 @@
+# 会话日志（SESSION_LOG）
+
+> 只追加，不修改历史。
+> 每次会话结束追加一条；没有记录的工作，视为没发生。
+
+## 记录模板
+
+```markdown
+## YYYY-MM-DD 会话主题
+- 做了什么：
+- 为什么：
+- 结果 / 证据：
+- 遗留问题：
+- 下一步：
+```
+
+---
+
+## 2026-11-08 S0：游戏侧可行性验证
+
+- **做了什么**：搭 BepInEx + `EtgGym 0.1.0` 插件，完成 E1–E5 五个实验，重新构建并部署。
+- **为什么**：验证能否在不使用虚拟手柄的情况下稳定控制游戏；这是整个项目的 go/no-go。
+- **结果 / 证据**：
+  - E1 移动位移 5.563；`ForceStartDodgeRoll=True`；射击 `bullets=1`。
+  - E2 `forceAimPoint=(209.13,82.44)`，`unadjustedAimPoint` 稳定。
+  - E3 生成 3 个 `BulletMan(Clone)`，清理后 `roomAll=0`。
+  - E4 `static=1, harmony=1, find=1`，累计 `added=94/removed=93`。
+  - E5 `timescale=2.0` 跑 60 秒，无穿模/卡动画。
+  - 详见 `docs/30-reports/S0-report.md`、`docs/10-design/game-api-notes.md`。
+- **遗留问题**：
+  - 失焦会暂停（`Time.timeScale=0`），S1 必须加看门狗。
+  - `QuickRestart` 可能写坏存档，训练禁用。
+  - F12 与 Steam 截图冲突。
+- **下一步**：S1 固定房间 + 软重置 + TCP。
+
+---
+
+## 2026-11-08 Python 训练环境安装
+
+- **做了什么**：用 uv 安装 Python 3.12.16，在 `D:\AI_dungen\.venv` 建虚拟环境；安装 PyTorch 2.11.0+cu128、SB3 2.9.2、Gymnasium 1.4.0、TensorBoard 2.21.0。
+- **为什么**：为 S2/S3 的训练和 CartPole/LunarLander 学习样例做准备；系统 Python 3.14 不动。
+- **结果 / 证据**：
+  - `scripts/check_env.py` 输出 `ALL OK`。
+  - CUDA 可用，GPU 为 RTX 5060 Ti，capability `(12, 0)`。
+  - `.venv` 约 4.45 GB，已加入 `.gitignore`。
+- **遗留问题**：系统仍默认 Python 3.14；使用时要显式调用 `.venv\Scripts\python.exe`。
+- **下一步**：按 `docs/learning-plan.md` 跑 CartPole。
+
+---
+
+## 2026-11-08 建立项目记忆系统
+
+- **做了什么**：新增 `AGENTS.md`、`docs/00-status/STATE.md`、`docs/00-status/NEXT.md`、`docs/00-status/DECISIONS.md`、`docs/00-status/GLOSSARY.md`、`docs/00-status/SESSION_LOG.md`、`docs/40-ops/RUNBOOK.md`。
+- **为什么**：防止上下文压缩/换会话后丢失进度和决策；让项目可以靠文件恢复。
+- **结果 / 证据**：新会话按 `AGENTS.md` 的开场协议，5 句话复述当前状态即可继续。
+- **遗留问题**：需要每次会话坚持更新，否则文件会过期。
+- **下一步**：S1 任务 1（固定房间 + 出生点）。
+
+---
+
+## 2026-11-08 S1-A：固定房间 + 出生点 + 20 次一致性
+
+- **做了什么**：
+  - 新增 `Arena/ArenaController.cs`：入口房间识别、玩家传送、3 个 Bullet Kin 固定偏移生成、清除、枪/手修复。
+  - `J` 内置 20 次一致性测试；`H` 测试模式（无敌）；`O` 保存彩虹模式关闭。
+- **为什么**：把“固定房间 + 3 敌人”做成可重复的 S1-A 基础。
+- **结果 / 证据**：
+  - `consistency test DONE cycles=20/20`；`roomAll` 生成后 3、清除后 0；玩家/敌人局部坐标 20 次一致。
+  - 彩虹模式：`rainbowRunToggled True -> False IsRainbowRun=False; Save=True`。
+  - 跨重启：固定 seed `20261108`，两轮 `base=(11,84) dims=(20,20)`、玩家/敌人 local 完全一致；Task 1 完成。
+- **事故 / 修复**：
+  - 运行时 `ClearPrimaryPlayer + LoadCharacterSelect` 换 Pilot → 玩家对象/枪挂点损坏、无法射击。已禁用运行时换角色（ADR-014）。
+  - `PreventPausing=true` → `AcceptingNonMotionInput=false`，朝向/射击锁死。已移除全部赋值，改 `ForceUnpause` watchdog（ADR-015）。
+- **遗留问题**：
+  - `Knav3` 枪本身状态正常（ammo/infinite/挂点均正常）；锁定已修复，射击是否恢复待用户最终确认。后续用 Pilot 起始枪做基线。
+- **下一步**：房间软重置。
+
+---
+
+## 2026-11-08 S1-B：房间软重置
+
+- **做了什么**：
+  - 新增 `ArenaController.SoftReset`：清当前房间全部敌人、清全部子弹、回满血、走 `Setup` 复位玩家并重新生成 3 敌人。
+  - `P` 单次软重置；`T` 20 次软重置测试（测试模式无敌）。
+- **为什么**：训练 episode 重置不能用 `QuickRestart`，必须房间内软重置。
+- **结果 / 证据**：
+  - `soft reset test DONE cycles=20/20`；`soft_reset_ok=20`。
+  - 清敌 `3->0`（19 次；首轮 0->0）；`roomAll=3`、`bullets=0`。
+  - 玩家世界坐标 20 次稳定 `(63.25,39.13)`；`clear projectiles after=0` 20 次。
+  - 退出游戏后 Steam 重启成功，存档可读。
+- **关键 API 发现**：`SpawnManager.Despawn` 只回池，不保证调用 `Projectile.OnDespawned`；必须先 `p.OnDespawned()`，否则 `AllProjectiles` 会累积已回池子弹（实测 9 个不消失）。
+- **遗留问题**：无（Task 2 验收通过）。
+- **下一步**：Task 3 TCP + JSON 最小闭环。
+
+---
+
+## 2026-11-08 存档整理与显示设置
+
+- **做了什么**：把当前 live 存档保存为唯一备份 `backup/saves_current.zip`；删除 `backup/` 里所有旧备份/诊断副本。
+- **为什么**：多次恢复不同备份导致语言/分辨率/进度混乱；canonical options 格式曾被游戏删除，回落到英文默认。
+- **结果 / 证据**：
+  - 唯一备份：`backup/saves_current.zip`，含 `SlotA.save`（最新进度）、`SlotA.options`、`steam_autocloud.vdf`。
+  - options：`CHINESE / 1440x1080 / WINDOWED / Pilot`。
+  - 游戏目录自带 `SlotA.backup.*` 未动。
+- **关键结论**：
+  - AutoBoot 程序化 `Foyer.OnSelectedCharacter` 会导致枪 `gunLocal.z≈3.0`；手动选 Pilot 正常。
+  - `BootInvulnerable=true` 会让 AI 不把玩家当目标，敌人不开火；设为 false 后正常。
+  - 当前 `AutoBoot=false`，不再自动程序化选人。
+- **下一步**：修 AutoBoot（正常选人 UI 或 mid-game 快照），再做 10 分钟无人值守。
+
+---
+
+## 2026-11-08 V0/V2/AutoBoot 二分诊断
+
+- **做了什么**：按“只诊断、不改行为”跑 V0a/V0c/V2/AutoBoot；加 focus/render、gunParent/gunLocal、enemy sealed/engaged/state、projTotal/active 诊断。
+- **结果**：
+  - V0a 手动、无 TCP/Harmony/AutoBoot：枪正常，不分离。
+  - V0c 正常房间 BulletKin：`sealed=True, engaged=True, spec=True, shooter=True, state=Normal`，有子弹。
+  - V2 手动 + 我们的 `Setup`：枪正常，`projTotal=2 active=2`。
+  - AutoBoot：正常 UI 选 Pilot 成功；但自己 `StartFirstFloorFromFoyer` 进层后 `gunLocal.z≈2.5~3.0`；直线自动走门在 `(28.8,37.3)` 被挡。
+  - `BootInvulnerable=true` 会让 AI 不把玩家当目标，敌人不开火；false 后正常。
+- **结论**：TCP/Harmony/Setup/传送不是根因；根因是 AutoBoot 的程序化选人/程序化换层 + 直线走门。
+- **当前状态**：`AutoBoot=false`，正常 UI 选 Pilot + 手动走门是可靠路径。
+- **下一步**：实现路径寻路或 mid-game 快照，再恢复 AutoBoot。
+
+---
+
+## 2026-11-08 S1-B 死亡拦截（Demo A 方案 C）
+
+- **做了什么**：
+  - 新增 `[Training] DeathGuard`；Harmony 拦截玩家 `HealthHaver.Die`。
+  - 死亡时恢复 1 HP、阻止死亡流程，下一帧调用 `SoftReset`；清 3 敌、清 active 子弹、回满血、回固定点、重新生成 3 敌。
+  - 验证流程：手动选 Pilot、正常走门进 1-1、按 F4 生成敌人，站着挨打。
+- **为什么**：C 方案需要每局重置，不能让 HP=0 回 Breach；Autoboot/A/B 暂不做。
+- **结果 / 证据**：
+  - `[S1-B] death intercepted; soft reset queued`
+  - `clear enemies before=3 roomAll=0`
+  - `clear projectiles before=4 despawned=0 destroyed=4 after=0`
+  - `soft reset done ok=True` / `death guard reset ok=True`
+  - 未回 Breach；重置后 `gunParent=GunAttachPoint`、`gunLocal=(-0.2,0.2,0.0)`。
+- **当前状态**：`AutoBoot=false`、`DeathGuard=true`、`BootInvulnerable=false`；正常游玩前把 `DeathGuard` 设回 false。
+- **待验证**：连续 10 次死亡拦截；重置后站在出生点时敌人暂未出弹，需移动确认是否为掩体/视线。
+- **下一步**：继续 S1-C TCP/观测；F4 仅做首次 Setup，不自动召唤。
+
+---
+
+## 2026-11-08 S1-C TCP 10 分钟稳定性（1-1）
+
+- **做了什么**：只开 `EnableTcp=true`，保持 `DeathGuard=true`、`AutoBoot=false`；手动选 Pilot/走门/F4 后，在 1-1 固定竞技场跑 `echo_test.py --duration 600 --no-shoot`。
+- **结果 / 证据**：
+  - `obs_count=26981`，`reconnects=0`，`enemies=3` 全程。
+  - 39 次死亡拦截，39/39 `death guard reset ok=True`；每次 `hp=3.0/3.0 prevent=False`，3 敌，active 子弹清零。
+  - TCP 两次连接（5s 烟测 + 600s 测试）均正常断开；`Exception=0`。
+  - `roundtrip p95=22.56ms`；`last_action_latency_ms` p95=22.67ms 含 4 帧等待，`max=8077ms` 是首个 obs 读到上一个 client 的旧 action，不是处理延迟。
+  - 游戏侧 `ts=1.00 paused=False focus=True`；重置后 `gunParent=GunAttachPoint`、`gunLocal=(-0.2,0.3,0.0)`。
+- **噪音**：60 条 `Tried to spawn a BulletMan(Clone) in an invalid location`，来自 Unity 房间原生生成；`roomAll=3`，不影响测试。
+- **断线重连**：连接 → 断开 → 1s 后再连接成功；`obs_seq 27207 → 27208`，两次 `enemies=3`。
+- **结论**：S1-C 10 分钟稳定性与断线重连通过；仅剩 `parse_ms` 延迟口径。
+- **下一步**：补 `parse_ms`，或进入 S1-D Gymnasium 封装。
+---
+
+## 2026-11-08 S1-C parse_ms 收尾
+
+- **做了什么**：`TcpAction` 增加 `ParseMs`；`OnActionLine` 在后台线程测量 JSON 字段解析耗时；obs 增加 `last_action_parse_ms`；`echo_test.py` 汇总 `server_parse_ms`。
+- **为什么**：原 `last_action_latency_ms` 含每 4 帧发送等待（约 22ms），不能用于 <5ms 验收。
+- **结果 / 证据**：
+  - 30s：`obs_count=1349`，`reconnects=0`，`enemies=3`。
+  - `server_parse_ms p50=0.000 p95=0.000 max=0.541`。
+  - 动作仍生效；HP 被打到 0 后死亡拦截/软重置正常。
+- **结论**：S1-C TCP + JSON 全部验收通过；下一步 S1-D Gymnasium 封装。
+---
+
+## 2026-11-08 S1-D EtgGymEnv 封装
+
+- **做了什么**：
+  - C# 协议增加 `reset` action；`SoftReset` 后 obs 返回 `reset_ack_seq` / `reset_ok`。
+  - `python/etg_gym/env.py` 新增 `EtgGymEnv`：懒连接 TCP、`reset()` 等待 ack、`step()` 发送完整 `MultiDiscrete([9,16,2,2,2,2])`。
+  - MVP obs：`player(5)` / `enemies(3,5)` / `counts(4)`；`reward=0`；60s 截断。
+  - `scripts/env_smoke_test.py`；`ipc.send_action` 增加 `reset`。
+- **为什么**：把 S1-C TCP MVP 变成可被 SB3/Gymnasium 使用的环境，S2 再替换观测/奖励。
+- **结果 / 证据**：
+  - 5s：225 steps；`reset_ok=True`；3 敌；二次 reset ok。
+  - 30s：1350 steps；3 敌；HP 到 0 后死亡拦截/软重置；二次 reset ok。
+  - C#：`[S1-D] TCP reset seq=... ok=True`；`soft reset done hp=3.0/3.0`；`queuedAnim=False`。
+  - `check_env` 在 step 确定性断言失败：实时 obs/info 的 seq/time 每帧变化；已记录并改用空间 `contains` + 实机循环。
+- **结论**：S1-D 完成；下一步 S2 观测（grid/scalars/rays）+ reward。
+
+---
+
+## 2026-11-08 S1 收尾 / S2 启动
+
+- **做了什么**：确认 S1-A/B/C/D 完成；把 AutoBoot/TrainingBoot 与 S1-E 标记为延后；`NEXT.md` 切换到 S2；新增 `docs/20-tasks/S2-obs-reward.md`。
+- **为什么**：S1 核心链路已经能“手动进 1-1 + 软重置 + TCP + Gymnasium reset/step”；继续修 AutoBoot 会重新引入已排除的变量（ADR-018）。
+- **结果 / 证据**：S1 证据见 `docs/00-status/STATE.md`；S2 任务与验收见 `docs/00-status/NEXT.md`、`docs/20-tasks/S2-obs-reward.md`。
+- **遗留问题**：AutoBoot（ADR-018）、S1-E 独立看门狗断言、TrainingBoot。
+- **下一步**：S2-A C# 观测 v2（active 子弹 / 墙 / 标量 / death_count）。
+---
+
+## 2026-11-09 S2 观测 v2 + Reward v1（实现）
+
+- **做了什么**：
+  - C# `BuildObservation` 升级 version=2：玩家资源/速度/枪、房间 sealed/cleared/floor/墙缓存、敌人速度/半径、active 敌弹 items、`events.death_count`。
+  - `ArenaController.GetWallCells` 进房采样一次（含 2 格 margin），JSON 实测 2389B/帧。
+  - Python `obs.py`：grid 7×64×64、scalars 20、rays 32；`env.py` 改为 Dict obs + reward v1。
+  - `scripts/baseline_random.py`、`scripts/obs_preview.py`。
+  - 修复复活后枪/手渲染 override：`RepairPlayer` 清 `ClearDeadFlags` + `ToggleGunRenderers/HandRenderers(true)`。
+- **证据**：
+  - v2 样本：walls=172、3 敌、active 敌弹 items、`death_count=0`、JSON 2389B。
+  - 5s：grid/scalars/rays shape 正确；无子弹 rays=0，有子弹 rays=4/8。
+  - 靠墙 grid 预览：`artifacts/obs_v2_wall_preview.png`（墙 512 格）。
+  - 2 局：均 `reason=death`、reward 20.4/40.1、无 NaN；用户确认复活枪贴图可见。
+- **下一步**：10 局随机基线结果、60s/10min TCP 复测、文档收尾。
+---
+
+## 2026-11-09 S2 随机基线与枪渲染修复
+
+- **做了什么**：
+  - 完成 S2 v2 JSON / Python grid/scalars/rays / reward v1。
+  - 修复复活后枪/手贴图隐藏：`RepairPlayer` 清 `ClearDeadFlags`，并调用 `ToggleGunRenderers(true, "")` / `ToggleHandRenderers(true, "")`。
+  - 10 局随机基线写入 `artifacts/s2_baseline_random.json`。
+- **结果 / 证据**：
+  - 10 局全部 `reason=death`；`mean_reward=51.4367`，`mean_survival=20.1075s`，`mean_damage=2.5`，`mean_steps=928.1`。
+  - reward 有限、无 NaN；死亡拦截/重置正常。
+  - v2 JSON：`walls=172`，`json_len=2389B`；grid 预览靠墙 512 墙格。
+  - 用户确认复活后枪贴图可见。
+- **下一步**：等 v2 600s TCP 压测结果，然后进入 S3 PPO。
+---
+
+## 2026-11-09 S2 收尾：v2 600s 与最终基线
+
+- **结果**：
+  - v2 TCP 600s：26962 obs、reconnects=0、enemies=3 全程、`server_parse_ms p95=0.000ms`。
+  - 游戏侧 65/65 次 `death guard reset ok=True`；`S2] wall cache=1`；`Exception=0`。
+  - 10 局随机基线：mean_reward=51.44、mean_survival=20.11s、mean_damage=2.5、mean_steps=928.1、deaths=10/10。
+- **枪贴图**：`RepairPlayer` 清渲染 override 后用户确认复活可见。
+- **结论**：S2 完成；下一阶段 S3 PPO（SB3 MultiInputPolicy）。
+
+---
+
+## 2026-11-09 S2 收尾 / S3 计划（仅文档）
+
+- **做了什么**：确认 S2 完成；把 S3 计划写入 `STATE.md` / `NEXT.md` / `DECISIONS.md` / `GLOSSARY.md`，并新增 `docs/20-tasks/S3-ppo.md`。本轮不改代码。
+- **为什么**：S2 基线显示 `928.1 steps / 20.11s ≈ 46Hz`，与设计的 15Hz 不一致；`0.067/step` 实际约 3/秒。S3 必须先修决策频率与奖励尺度，再上 PPO。
+- **关键决策**：ADR-022 时间驱动 15Hz；ADR-023 按 dt 计奖励；ADR-024 Demo A 用 2D 动作 wrapper（move+roll）。
+- **证据**：10 局基线 mean reward 51.44 / survival 20.11s / steps 928.1；v2 600s 26962 obs / 0 重连。
+- **下一步**：S3-A 决策频率 + dt reward + 2D 动作。
+
+---
+
+## 2026-11-09 学习文档移出工程
+
+- **做了什么**：把 `docs/learning-plan.md` 移到 `D:\VS Code\ETG_selfLearning\docs\01-学习路线.md`；学习区新增 14 天任务文件夹、环境/术语/索引/阅读方法文档、CartPole 脚本。
+- **为什么**：学习与工程解耦，避免工程文档越来越杂；学习区可以独立备份、搬走。
+- **结果**：`AGENTS.md` / `STATE.md` 的学习计划路径已更新为绝对路径；工程 `docs/` 不再保留学习计划副本。
+- **下一步**：学习按 `D:\VS Code\ETG_selfLearning\README.md` 走；工程继续 S3。
+
+---
+
+## 2026-11-20 文档按功能重组 + S2.5 控制台计划
+
+- **做了什么**：
+  - `docs/` 重组为 `00-status/`、`10-design/`、`20-tasks/`、`30-reports/`、`40-ops/`；
+  - 新增 `docs/README.md`（导航 + 旧路径映射）；
+  - 新增 `docs/20-tasks/S2.5-console.md`（后台训练 + Pygame 控制台，P0–P4）；
+  - 更新 `STATE` / `NEXT` / `DECISIONS` / `GLOSSARY`。
+- **为什么**：S3 前需要“后台训练 + 可视化控制台”；文档也需要按功能分层，避免根目录堆积。
+- **结果**：全仓库 Markdown 的旧路径已批量替换；历史记录里若仍有旧链接，按 `docs/README.md` 的映射查找。
+- **下一步**：S2.5-P0 关 `KeepGameFocused` + 30 分钟测试；不够再打 Harmony 暂停补丁。
+
+---
+
+## 2026-11-20 建立 console 分支 + S2.5-P0 配置就绪
+
+- **做了什么**：
+  - 从 `main` 建 `console` 分支（未提交改动随分支带过；上一会话的文档重org + S2 代码保持未提交，未擅自 commit）。
+  - 按 `AGENTS.md` 开场协议复述 5 句话，用户确认无误后开始 S2.5-P0。
+  - 实测生效配置 `<游戏>\BepInEx\config\com.etggym.demo.cfg`：`PauseWatchdog=false→true`、`Windowed=false→true`；`AutoBoot/KeepGameFocused=false`、`DeathGuard/EnableTcp=true` 原已就位。
+  - 新增 `scripts/p0_acceptance.py`：跑 TCP echo 循环 + 尾随 `LogOutput.log`，采集 obs 速率 / reconnect / timeScale / paused / focus / watchdog unpause / 前台窗口，输出 `artifacts/p0_acceptance.json` 并给出 5 项判定。
+  - `RUNBOOK.md` §3/§11 改为后台训练口径（不再要求前台、不再启动 `keep_etg_focus.ps1`），新增 §12 P0 验收流程。
+  - 更新 `STATE.md` 看板、`NEXT.md` 任务 1 状态为“配置就绪 / 待实机验收”。
+- **为什么**：P0 第一步按方案“只改配置”，不动 C#、不上 Harmony 补丁；先用最低成本方案验证 watchdog 是否够用。
+- **结果 / 证据**：
+  - `p0_acceptance.py` 通过 `py_compile`。
+  - Grep 复核 cfg 7 项值全部符合 P0 目标。
+  - 进程检查：无 `keep_etg_focus` 脚本在跑、游戏未运行、8765 无监听——测试前置条件清晰。
+- **遗留问题 / 下一步**：
+  - 30 分钟实机验收未完成：需用户手动进 1-1 + `F4` 布场（AutoBoot=false，协议禁止程序化选人），再跑 `p0_acceptance.py --duration 1800` 并把焦点切到 VS Code。
+  - 若 `watchdog_unpause` 每秒刷屏 / `timeScale` 掉 0 / `paused=True`，进入第二步：ADR-026 Harmony `BackgroundMode` 补丁。
+  - 尚未 commit；待 P0 实机通过后一并提交到 `console` 分支。
+
+---
+
+## 2026-11-21 S2.5-P0 30 分钟实机验收：配置方案未通过
+
+- **做了什么**：用户手动进 1-1 + F4 布场后，跑 `p0_acceptance.py --duration 1800`，把焦点切到 VS Code / 泰拉瑞亚；挂后台任务等脚本结束后取 `artifacts/p0_acceptance.json`。
+- **为什么**：验证"只改配置（PauseWatchdog + Windowed）"能否满足后台训练，决定是否需要 Harmony 补丁。
+- **结果 / 证据**（`artifacts/p0_acceptance.json`，`pass=false`，5 项 4 通过）：
+  - ob：`obs_count=78165`、`obs_rate=43.4/s`、`reconnects=0`、`recv_stalls=0`。
+  - 全绿项：`ts_not_1=0`（1795 条 diag）、`paused_true=0`、`focus_moved_off_game=true`（前台 WorkBuddy 1608 / 泰拉瑞亚 96 / 游戏仅 32）。
+  - **失败项 `watchdog_quiet=false`：`watchdog_unpause=501`**（≈3.6s 一次），日志累计 711 次。
+  - 游戏进程 `EtG.exe` PID 15136 仍在运行；验收脚本已退出。
+- **结论**：后台训练"能用但不干净"——游戏全程未停、未暂停、obs 连续，watchdog 每次都救回；但失焦反复触发暂停→恢复，抖动频率过高，不满足 P0 验收。配置方案治标不治本，坐实需走 ADR-026 第二步。
+- **下一步**：向用户解释"抖动"含义后，按协议先写第二步验收标准，再实现 `[Training] BackgroundMode` + Harmony `GameManager.Pause` 前缀（先 ILSpy 核实签名，不猜 API）。PATCH 只在训练模式生效，watchdog 降级兜底。
+- **遗留**：尚未 commit；游戏仍在运行且持续刷 watchdog，未主动关闭（用户按需处理）。
+
+---
+
+## 2026-11-21 S2.5-P0 第二步：运行时 TrainingMode + 抖动根因纠错 + 实现
+
+- **用户补充的问题**：插件随游戏自启动、训练行为全程生效、游戏内无法开关；在 1-1 想手动暂停被 watchdog `ForceUnpause` 撤销。做控制台的目的就是自主管理插件运行。
+- **决策确认（AskUserQuestion 两轮）**：三入口全做（P 键 / TCP 自动 / cfg 默认）；热键用 **P**；关闭态 watchdog 停 + TCP 用**常驻轻量监听**（解开"连接即 on"与"关闭态停监听"的冲突）；watchdog 修复选 **`ClearAllMultipliers`**。
+- **关键纠错（推翻 ADR-026 原方案）**：
+  - `ilspycmd -t GameManager` 反编译 + 日志统计：`watchdog unpause paused=True` 仅 **1 次**、`paused=False` **879 次**，紧跟 `changing health to`（玩家受击/死亡）。失焦 `OnApplicationFocus→Pause()` 不是抖动主因，原"Harmony 拦 Pause/OnApplicationFocus"方案打错靶子，已否决。
+  - `ilspycmd -t BraveTime` 反编译证实：受击/死亡序列 `RegisterTimeScaleMultiplier(0f, source)` → `UpdateTimeScale()` 把 `Time.timeScale` 乘成 0；旧 watchdog 的 `ForceUnpause` 只清 GameManager 自己的乘数，清不掉其它 GameObject 的 0 乘数 → 反复抖动。
+  - ADR-029 已按真相重写；GLOSSARY/NEXT/API 笔记同步纠正；新增 `BraveTime 时间乘数` 术语。
+- **改了什么**（`game/EtgGym/Plugin.cs`）：
+  - 新增 `internal static volatile bool TrainingEnabled` 运行时状态；`SetTrainingMode(bool, reason)` 统一切换 + 限流日志；`TickTrainingModeFromTcp()` 连接置 on / 断开置 off。
+  - P 键切换（Update 里）；`TickPauseWatchdog()` 改为仅 `TrainingEnabled && PauseWatchdog` 时运行，且用 `BraveTime.ClearAllMultipliers()` + `ForceUnpause()` + `Time.timeScale=1f` 根治 0 乘数冻结；`TickDiagnostics`/`TickTcp` 受 TrainingMode 门控（关闭时零日志、不注入动作）。
+  - cfg 增加 `TrainingModeOnStart=false`；按键说明加 P。
+- **为什么**：把"抖动"和"无法自主开关"用同一个运行时状态统一解决；watchdog 对症真正的 timeScale 归零源；普通游玩时插件零干扰、手动 Esc 暂停正常。
+- **验证**：`build_deploy.ps1` 编译 **0 错 0 警**，DLL 已部署到游戏目录（70144B 与构建一致）；游戏当前未运行。
+- **下一步（用户实机验收）**：重启游戏加载新插件 → 手动进 1-1 + F4 布场 → 跑 `p0_acceptance.py --duration 1800`，期间验证：P 键切换打印 `[MODE]`、TCP 连接即 on/断开即 off、watchdog 次数从 501 降到 ≈0、手动 Esc 暂停正常、关闭模式后零干扰。
+- **遗留**：尚未 commit；`HarmonyProjectiles=false`（cfg 既有诊断设置，未改动，不影响本任务）。
+
+## 2026-11-21 S2.5-P0 第二步：实机回归 bug——watchdog 吃手动暂停（ADR-029b）
+
+- **用户反馈**：训练脚本在跑（TCP 已连接、`TrainingMode=ON`），但按 Esc 仍被取消暂停。
+- **根因（日志铁证）**：`[MODE] TrainingMode=ON reason=tcp-connect (watchdog=active)` 后紧跟 **9 次** `watchdog unpause paused=True timescale=0.00 -> ClearAllMultipliers`。ADR-029 只改对了 `ClearAllMultipliers`，漏改 `TickPauseWatchdog` 的触发条件——仍是 `if (gm.IsPaused || ts<=0.001f)` 且内部 `if (gm.IsPaused) gm.ForceUnpause()`。这正是用户从一开始“1-1 想暂停被阻止”的原始病根（旧版同样缺陷），ADR-029 未修到。
+- **改了什么**（`game/EtgGym/Plugin.cs` 的 `TickPauseWatchdog`）：
+  - 开头加 `if (gm.IsPaused) return;`——真实暂停（手动 Esc / 暂停菜单）永远放行、不修复、不撤销。
+  - 触发条件收窄为仅 `Time.timeScale <= 0.001f`（只处理受击/死亡注册的 0 乘数）。
+  - 删除 `if (gm.IsPaused) gm.ForceUnpause();`——watchdog 不再有取消暂停的能力。
+  - 日志文案 `watchdog unpause` → `watchdog unfreeze paused=False`，便于识别回归。
+- **为什么**：30 分钟日志 `paused=True` 仅 1 次、`paused=False` 879 次——摘掉 IsPaused 分支不损失任何真实覆盖，却彻底放行手动暂停。
+- **验证**：`build_deploy.ps1` 编译 **0 错 0 警**，DLL 已重新部署（70144B，时间戳 13:08:07）。修复时游戏已关闭；旧验收脚本仍在空跑等待连接（需用户停掉）。
+- **下一步（用户实机验收）**：重启游戏加载新 DLL → 进 1-1 + F4 布场 → 连 TCP 进入 TrainingMode → 按 Esc 应能正常暂停（日志不再出现 `watchdog unpause paused=True`）；再跑 30 分钟验收确认 watchdog 从 501 降到 ≈0 且 4 项保持绿。
+- **遗留**：尚未 commit；`HarmonyProjectiles=false`（未改动）。
+
+## 2026-11-21 S2.5-P0 第二步：实机回归 bug 2——训练态失焦弹出暂停（ADR-029c）
+
+- **用户反馈**：ADR-029b 修复后，失焦直接弹出暂停菜单且不再恢复；日志 `ts=0.00 paused=True focus=False` 持续刷屏，MODE 序列 `tcp-connect ON → P-key OFF → P-key ON`。
+- **根因**：手动 Esc 与失焦暂停**都是 `gm.IsPaused=true`**，事后无法区分。ADR-029b 的 `if (gm.IsPaused) return` 一刀切把两者都放行，于是失焦暂停留下了。
+- **反编译实证**：`ilspycmd -t GameManager` → `OnApplicationFocus(bool)` 第 1010–1014 行，失焦时 `Pause()+Save()`；手动 Esc 走输入系统直接调 `Pause()`，不经过此方法。ADR-029 曾否决此补丁的理由（watchdog 会恢复那 1 次失焦）在 ADR-029b 后已不成立。
+- **决策**：AskUserQuestion 确认按 ADR-029c 实施（恢复被否决的方案，前提已变）。
+- **改了什么**（`game/EtgGym/Plugin.cs`）：
+  - 新增 `FocusPausePatch`：`[HarmonyPatch(typeof(GameManager), "OnApplicationFocus")]`，Prefix 仅当 `TrainingEnabled && !focusStatus` 时 `Traverse.Create(__instance).Field("m_applicationHasFocus").SetValue(false)` 后 `return false` 跳过 `Pause()`；其余 `return true`。
+  - Awake 中独立 `new Harmony(Guid + ".focus").PatchAll(typeof(FocusPausePatch))`，不受 `HarmonyProjectiles` 配置牵连。
+  - ADR-029c 状态 建议采纳→已采纳；STATE/NEXT/GLOSSARY 同步。
+- **验证**：`build_deploy.ps1` 编译 **0 错 0 警**，部署时游戏占用 DLL→用户关游戏后重新部署成功（70656B，与构建一致）。
+- **下一步（用户实机验收）**：重启游戏加载新 DLL → 手动进 1-1 + F4 布场 → 连 TCP 进入 TrainingMode → 验证：失焦不再弹暂停（`ts=1`/`paused=False`/obs 持续）、手动 Esc 仍能暂停、日志出现 `focus-pause patch installed`；再跑 30min 验收确认 watchdog 从 501 降到 ≈0。
+- **遗留**：尚未 commit；`HarmonyProjectiles=false`（未改动）。

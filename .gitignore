@@ -26,3 +26,6 @@ game/**/obj/
 logs/
 captures/
 *.log
+
+# Local acceptance evidence / decompiled sources (never commit)
+artifacts/

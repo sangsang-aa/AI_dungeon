@@ -30,6 +30,31 @@ namespace EtgGym.Arena
         /// <summary>Debug-only: keeps the player alive during 20x arena consistency tests.</summary>
         public static bool TestMode;
 
+        /// <summary>Training-only: intercept player death and soft-reset instead of returning to Breach.</summary>
+        public static bool DeathGuardEnabled;
+
+        /// <summary>Monotonic player-death count; resets only when the process restarts.</summary>
+        public static int DeathCount;
+
+        private static bool _deathResetPending;
+        private static RoomHandler _wallRoom;
+        private static IntVector2 _wallBase;
+        private static IntVector2 _wallDims;
+        private static List<IntVector2> _wallCells;
+
+        public static void RequestDeathReset()
+        {
+            DeathCount++;
+            _deathResetPending = true;
+        }
+
+        public static bool ConsumeDeathReset()
+        {
+            bool pending = _deathResetPending;
+            _deathResetPending = false;
+            return pending;
+        }
+
         public static bool IsInDungeon()
         {
             GameManager gm = GameManager.Instance;
@@ -69,8 +94,41 @@ namespace EtgGym.Arena
         /// At the character-select screen, force the Pilot (PlayerRogue) via the normal selection flow.
         /// Does not use QuickRestart.
         /// </summary>
+        public static bool ForcePilotAtFoyerSelect()
+        {
+            Foyer foyer = Foyer.Instance;
+            if (foyer == null) return false;
+
+            GameManager gm = GameManager.Instance;
+            if (gm == null || (!gm.IsSelectingCharacter && !Foyer.IsCurrentlyPlayingCharacterSelect))
+            {
+                return false;
+            }
+
+            FoyerCharacterSelectFlag[] flags = UnityEngine.Object.FindObjectsOfType<FoyerCharacterSelectFlag>();
+            if (flags == null || flags.Length == 0) return false;
+
+            string pilotPath = CharacterSelectController.GetCharacterPathFromIdentity(PlayableCharacters.Pilot);
+            for (int i = 0; i < flags.Length; i++)
+            {
+                FoyerCharacterSelectFlag flag = flags[i];
+                if (flag == null || flag.CharacterPrefabPath != pilotPath) continue;
+                if (!flag.CanBeSelected()) continue;
+
+                Log("[S1-A] force Pilot via Foyer.OnSelectedCharacter, path=" + pilotPath);
+                foyer.StartCoroutine(foyer.OnSelectedCharacter(0.01f, flag));
+                return true;
+            }
+            return false;
+        }
+
         public static bool ForcePilotAtCharacterSelect()
         {
+            if (ForcePilotAtFoyerSelect())
+            {
+                return true;
+            }
+
             if (CharacterSelectController.HasSelected)
             {
                 return false;
@@ -195,6 +253,7 @@ namespace EtgGym.Arena
             }
 
             RoomHandler room = gm.Dungeon.data.Entrance;
+            ClearInactiveProjectiles();
             ClearSpawned(player);
 
             bool ok;
@@ -234,6 +293,16 @@ namespace EtgGym.Arena
 
             LogRoomInfo("setup");
 
+            // Make the room CURRENT/entered before spawning so ObjectVisibilityManager
+            // (autoEngage:true) actually engages the new AIActors.
+            if (player.CurrentRoom == room)
+            {
+                room.visibility = RoomHandler.VisibilityStatus.CURRENT;
+                room.SetRoomActive(true);
+                room.PlayerEnter(player);
+                Log("[S1-A] room current+active+PlayerEnter before spawn");
+            }
+
             AIActor prefab = EnemyDatabase.GetOrLoadByName(BulletKinPrefab);
             if (prefab == null)
             {
@@ -245,7 +314,7 @@ namespace EtgGym.Arena
             for (int i = 0; i < EnemyOffsets.Length; i++)
             {
                 Vector2 desired = origin + EnemyOffsets[i];
-                AIActor actor = AIActor.Spawn(prefab, desired, room, true, AIActor.AwakenAnimationType.Spawn, true);
+                AIActor actor = AIActor.Spawn(prefab, desired, room, true, AIActor.AwakenAnimationType.Awaken, true);
                 if (actor == null)
                 {
                     Log("[S1-A] enemy#" + (i + 1) + " FAILED desired=(" + desired.x.ToString("F2") + "," + desired.y.ToString("F2") + ")");
@@ -299,6 +368,16 @@ namespace EtgGym.Arena
             player.forceFireUp = false;
             player.forceAimPoint = null;
 
+            // Lethal damage sets m_handlingQueuedAnimation=true in PlayerController.Damaged.
+            // The normal death coroutine would clear it, but DeathGuard skips that coroutine.
+            // ClearDeadFlags() restores input state and lets HandleAnimations play the live clip.
+            player.ClearDeadFlags();
+
+            // A reset can land while a dodge-roll/death visibility override is active.
+            // Clear all renderer overrides so the gun/hand visuals are restored too.
+            player.ToggleGunRenderers(true, string.Empty);
+            player.ToggleHandRenderers(true, string.Empty);
+
             bool needGunReset = player.CurrentGun == null;
             if (!needGunReset && !player.CurrentGun.InfiniteAmmo && player.CurrentGun.CurrentAmmo <= 0)
             {
@@ -339,7 +418,8 @@ namespace EtgGym.Arena
                 + " pausedBefore=" + pausedBefore
                 + " timescale=" + timescaleBefore.ToString("F2") + "->" + Time.timeScale.ToString("F2")
                 + " forceAimBefore=" + hadForceAim + (hadForceAim ? "(" + forceAim.x.ToString("F2") + "," + forceAim.y.ToString("F2") + ")" : "")
-                + " forcedInputBefore=" + hadForcedInput);
+                + " forcedInputBefore=" + hadForcedInput
+                + " queuedAnim=" + PrivateField(player, "m_handlingQueuedAnimation"));
 
             try
             {
@@ -406,8 +486,65 @@ namespace EtgGym.Arena
             }
 
             bool ok = Setup(player);
-            Log("[S1-B] soft reset done ok=" + ok);
+            if (player.healthHaver != null)
+            {
+                Log("[S1-B] soft reset done ok=" + ok
+                    + " hp=" + player.healthHaver.GetCurrentHealth().ToString("F1")
+                    + "/" + player.healthHaver.GetMaxHealth().ToString("F1")
+                    + " prevent=" + player.healthHaver.PreventAllDamage);
+            }
+            else
+            {
+                Log("[S1-B] soft reset done ok=" + ok + " healthHaver=null");
+            }
             return ok;
+        }
+
+        public static void EngageSpawned()
+        {
+            for (int i = 0; i < Spawned.Count; i++)
+            {
+                AIActor actor = Spawned[i];
+                if (actor == null) continue;
+                actor.PlayerTarget = GameManager.Instance.PrimaryPlayer;
+                actor.HasDonePlayerEnterCheck = true;
+                if (!actor.HasBeenEngaged) actor.HasBeenEngaged = true;
+                Log("[S1-A] engage " + actor.name + " state=" + actor.State
+                    + " engaged=" + actor.HasBeenEngaged
+                    + " target=" + (actor.PlayerTarget != null ? actor.PlayerTarget.name : "null"));
+            }
+        }
+
+        public static int CountActiveProjectiles(out int active, out int enemy)
+        {
+            active = 0;
+            enemy = 0;
+            var list = StaticReferenceManager.AllProjectiles;
+            for (int i = 0; i < list.Count; i++)
+            {
+                Projectile p = list[i];
+                if (p == null || !p.gameObject.activeInHierarchy) continue;
+                active++;
+                if (!(p.Owner is PlayerController)) enemy++;
+            }
+            return active;
+        }
+
+        private static void ClearInactiveProjectiles()
+        {
+            var list = StaticReferenceManager.AllProjectiles;
+            List<Projectile> copy = new List<Projectile>(list);
+            int removed = 0;
+            for (int i = 0; i < copy.Count; i++)
+            {
+                Projectile p = copy[i];
+                if (p != null && !p.gameObject.activeInHierarchy)
+                {
+                    StaticReferenceManager.RemoveProjectile(p);
+                    removed++;
+                }
+            }
+            if (removed > 0) Log("[S1-A] removed inactive/pooled projectiles=" + removed);
         }
 
         private static void ClearAllEnemiesInRoom(RoomHandler room)
@@ -447,10 +584,9 @@ namespace EtgGym.Arena
             {
                 Projectile p = copy[i];
                 if (p == null) continue;
-                // SpawnManager.Despawn only returns the object to its pool; it does not
-                // necessarily invoke Projectile.OnDespawned, so explicitly remove it from
-                // StaticReferenceManager.AllProjectiles first.
-                p.OnDespawned();
+                // Remove from the observation registry without running Projectile.Cleanup
+                // twice. SpawnManager.Despawn handles the pooled lifecycle.
+                StaticReferenceManager.RemoveProjectile(p);
                 if (SpawnManager.Despawn(p.gameObject))
                 {
                     despawned++;
@@ -520,10 +656,13 @@ namespace EtgGym.Arena
             int roomAll = room != null ? room.GetActiveEnemiesCount(RoomHandler.ActiveEnemyType.All) : -1;
             int roomClear = room != null ? room.GetActiveEnemiesCount(RoomHandler.ActiveEnemyType.RoomClear) : -1;
 
+            int activeBullets;
+            int enemyBullets;
+            CountActiveProjectiles(out activeBullets, out enemyBullets);
             Log(string.Format(
-                "[S1-A] counts tag={0} trackedAlive={1}/{2} roomAll={3} roomClear={4} floorAlive={5}/{6} bullets={7}",
+                "[S1-A] counts tag={0} trackedAlive={1}/{2} roomAll={3} roomClear={4} floorAlive={5}/{6} bulletsActive={7} enemyBullets={8} bulletsStatic={9}",
                 tag, CountAlive(), Spawned.Count, roomAll, roomClear, floorAlive, floorTotal,
-                StaticReferenceManager.AllProjectiles.Count));
+                activeBullets, enemyBullets, StaticReferenceManager.AllProjectiles.Count));
         }
 
         public static void LogRoomInfo(string tag)
@@ -553,6 +692,53 @@ namespace EtgGym.Arena
                 area.dimensions.x, area.dimensions.y,
                 area.UnitCenter.x, area.UnitCenter.y,
                 room == gm.Dungeon.data.Entrance));
+        }
+
+        /// <summary>
+        /// Wall cells relative to the room base, sampled once per room from DungeonData.
+        /// Python rasterizes these into the 64x64 grid; C# never runs OverlapPoint per frame.
+        /// </summary>
+        public static List<IntVector2> GetWallCells(RoomHandler room, out IntVector2 basePosition, out IntVector2 dimensions)
+        {
+            basePosition = IntVector2.Zero;
+            dimensions = IntVector2.Zero;
+            if (room == null || room.area == null) return new List<IntVector2>();
+
+            basePosition = room.area.basePosition;
+            dimensions = room.area.dimensions;
+            if (_wallCells != null && _wallRoom == room
+                && _wallBase == basePosition && _wallDims == dimensions)
+            {
+                return _wallCells;
+            }
+
+            _wallRoom = room;
+            _wallBase = basePosition;
+            _wallDims = dimensions;
+            _wallCells = new List<IntVector2>();
+            GameManager gm = GameManager.Instance;
+            if (gm == null || gm.Dungeon == null || gm.Dungeon.data == null) return _wallCells;
+
+            // Room walls are often just outside the 20x20 room cell rectangle.
+            const int margin = 2;
+            for (int x = -margin; x < dimensions.x + margin; x++)
+            {
+                for (int y = -margin; y < dimensions.y + margin; y++)
+                {
+                    int wx = basePosition.x + x;
+                    int wy = basePosition.y + y;
+                    if (gm.Dungeon.data.isWall(wx, wy))
+                    {
+                        _wallCells.Add(new IntVector2(x, y));
+                    }
+                }
+            }
+
+            Log("[S2] wall cache room=" + room.GetRoomName()
+                + " base=(" + basePosition.x + "," + basePosition.y + ")"
+                + " dims=(" + dimensions.x + "," + dimensions.y + ")"
+                + " walls=" + _wallCells.Count);
+            return _wallCells;
         }
 
         private static object PrivateField(object obj, string name)

@@ -1,6 +1,6 @@
 # AGENTS.md — 项目工作协议
 
-> 任何 AI 或人接手本项目，先读这里，再读 `docs/STATE.md` 和 `docs/NEXT.md`。
+> 任何 AI 或人接手本项目，先读这里，再读 `docs/00-status/STATE.md` 和 `docs/00-status/NEXT.md`。
 > 目标：让项目在上下文压缩、换会话、换人之后仍能继续。
 
 ---
@@ -15,11 +15,11 @@
 
 按顺序读：
 
-1. `docs/STATE.md` — 现在在哪
-2. `docs/NEXT.md` — 下一步做什么
-3. `docs/DECISIONS.md` — 为什么这么做（至少读最近 10 条）
-4. `docs/GLOSSARY.md` — 术语
-5. 当前阶段相关：`docs/game-api-notes.md`、`docs/s1-plan.md`
+1. `docs/00-status/STATE.md` — 现在在哪
+2. `docs/00-status/NEXT.md` — 下一步做什么
+3. `docs/00-status/DECISIONS.md` — 为什么这么做（至少读最近 10 条）
+4. `docs/00-status/GLOSSARY.md` — 术语
+5. 当前阶段相关：`docs/20-tasks/S2.5-console.md`、`docs/20-tasks/S3-ppo.md`
 
 然后用 **5 句话**复述：
 
@@ -36,10 +36,10 @@
 ## 工作规则
 
 1. **一次只做一个任务**；先写验收标准，再写代码。
-2. 不确定的游戏 API 先查 `docs/game-api-notes.md` 或 ILSpy 反编译，**不要猜**。
-3. 完成后必须更新 `STATE.md`、`NEXT.md`、`SESSION_LOG.md`；新概念写进 `GLOSSARY.md`。
+2. 不确定的游戏 API 先查 `docs/10-design/game-api-notes.md` 或 ILSpy 反编译，**不要猜**。
+3. 完成后必须更新 `docs/00-status/STATE.md`、`docs/00-status/NEXT.md`、`docs/00-status/SESSION_LOG.md`；新概念写进 `docs/00-status/GLOSSARY.md`。
 4. 不修改与当前任务无关的文件。
-5. 不擅自换技术路线（纯视觉、ViGEm、`QuickRestart` 重置等），先写进 `DECISIONS.md` 讨论。
+5. 不擅自换技术路线（纯视觉、ViGEm、`QuickRestart` 重置等），先写进 `docs/00-status/DECISIONS.md` 讨论。
 6. 每个阶段结束，用 3 句话说明：**改了什么 / 为什么 / 用户怎么验收**。
 7. **没有写进文件的工作 = 没发生。**
 
@@ -63,19 +63,21 @@
 
 | 内容 | 路径 |
 |---|---|
+| 文档导航 | `docs/README.md` |
 | 游戏 | `D:\steam\steamapps\common\Enter the Gungeon` |
 | 插件源码 | `game/EtgGym/` |
 | 部署目标 | `<游戏>\BepInEx\plugins\EtgGym\EtgGym.dll` |
 | 日志 | `<游戏>\BepInEx\LogOutput.log` |
 | Python venv | `.venv\Scripts\python.exe` |
-| 存档备份 | `backup/saves_20261108_101346.zip` |
-| 学习计划 | `docs/learning-plan.md` |
+| 当前存档备份（中文/1440×1080） | `backup/saves_current.zip` |
+| 旧备份 | 已删除，只保留 `saves_current.zip` |
+| 学习计划 | `D:\VS Code\ETG_selfLearning\docs\01-学习路线.md`（已移出工程） |
 
 ---
 
 ## 常用命令
 
-完整命令见 `docs/RUNBOOK.md`。最常用的三条：
+完整命令见 `docs/40-ops/RUNBOOK.md`。最常用的三条：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_deploy.ps1
@@ -88,6 +90,7 @@ Get-Content "D:\steam\steamapps\common\Enter the Gungeon\BepInEx\LogOutput.log" 
 ## 不要做
 
 - ❌ 不要用 `QuickRestart` 做训练重置（本机已复现写坏存档）。
+- ❌ 不要恢复旧备份（已删除）；需要恢复时只用 `backup/saves_current.zip`，且先确认语言/分辨率。
 - ❌ 不要用纯像素输入替代结构化观测（除非 `DECISIONS.md` 记录原因）。
 - ❌ 不要引入 ViGEmBus / vgamepad。
 - ❌ 不要提交游戏 DLL、`.venv`、`decompiled/`、`backup/`。
@@ -103,8 +106,8 @@ Get-Content "D:\steam\steamapps\common\Enter the Gungeon\BepInEx\LogOutput.log" 
 
 1. 有明确的验收命令或操作步骤；
 2. 验收通过，并留下证据（日志 / 截图 / 输出）；
-3. `docs/STATE.md` 看板已更新；
-4. `docs/SESSION_LOG.md` 已追加；
+3. `docs/00-status/STATE.md` 看板已更新；
+4. `docs/00-status/SESSION_LOG.md` 已追加；
 5. 用户能用 3 句话复述这次改动的目的和结果。
 
 ---
@@ -113,8 +116,8 @@ Get-Content "D:\steam\steamapps\common\Enter the Gungeon\BepInEx\LogOutput.log" 
 
 每次会话结束前执行：
 
-1. 更新 `docs/STATE.md`
-2. 更新 `docs/NEXT.md`
-3. 追加 `docs/SESSION_LOG.md`
-4. 新概念写入 `docs/GLOSSARY.md`
+1. 更新 `docs/00-status/STATE.md`
+2. 更新 `docs/00-status/NEXT.md`
+3. 追加 `docs/00-status/SESSION_LOG.md`
+4. 新概念写入 `docs/00-status/GLOSSARY.md`
 5. 用 3 句话向用户汇报

@@ -1,11 +1,14 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text;
 using BepInEx;
 using BepInEx.Logging;
 using Dungeonator;
 using EtgGym.Arena;
+using EtgGym.Net;
 using HarmonyLib;
 using UnityEngine;
 
@@ -19,6 +22,9 @@ namespace EtgGym
         public const string Version = "0.1.0";
 
         internal static ManualLogSource LogSource;
+
+        // S2.5-P0 runtime training mode (ADR-029). Public static so TCP/telemetry can read it.
+        internal static volatile bool TrainingEnabled;
 
         private static readonly HashSet<Projectile> TrackedProjectiles = new HashSet<Projectile>();
         private static int ProjectilesAdded;
@@ -54,24 +60,181 @@ namespace EtgGym
         private bool _consistencyRunning;
         private bool _softResetRunning;
 
+        // S1-C TCP
+        private TcpServer _tcp;
+        private int _obsSeq;
+        private TcpAction _lastAction;
+        private bool _hasLastAction;
+        private bool _prevShoot;
+        private bool _prevRoll;
+        private float _forceFireDownUntil;
+        private float _forceFireUpUntil;
+        private bool _tcpWasConnected;
+        private int _lastResetSeq = -1;
+        private int _tcpResetAckSeq = -1;
+        private bool _tcpResetOk;
+
+        // S2.5-P0 runtime TrainingMode (ADR-029)
+        private bool _trainingModeInit;
+        private bool _tcpWasConnectedForMode;
+
+        // S1-C TrainingBoot
+        private bool _bootRunning;
+        private bool _bootDone;
+        private bool _bootInvulnerable;
+        private bool _bootResetGuns;
+        private bool _pauseWatchdog;
+        private float _lastWatchdogLog;
+        private bool _keepFocus;
+        private float _lastFocusTime;
+        private bool _windowed;
+        private int _windowWidth;
+        private int _windowHeight;
+        private bool _windowApplied;
+        private bool _diagnostics;
+        private float _lastDiag;
+        private static int _renderCount;
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern IntPtr FindWindow(string className, string windowName);
+        [DllImport("user32.dll")]
+        private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+        [DllImport("user32.dll")]
+        private static extern bool SetForegroundWindow(IntPtr hWnd);
+        [DllImport("user32.dll")]
+        private static extern bool BringWindowToTop(IntPtr hWnd);
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int maxCount);
+        [DllImport("user32.dll")]
+        private static extern bool IsIconic(IntPtr hWnd);
+        [DllImport("user32.dll")]
+        private static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
         private void Awake()
         {
             LogSource = Logger;
             Logger.LogInfo(Name + " " + Version + " loaded.");
-            Logger.LogInfo("Keys: F2 reset | K repair gun/hand/aim | L recover player state | O save rainbow mode OFF | F3 clear arena | F4 force Pilot (select screen) / setup arena (Foyer -> 1-1 or fixed entrance) | F5 timescale | H toggle test mode (invulnerable) | J 20x consistency test | T 20x soft reset test | F6 room/projectile info | F7 dump DB | F8 status | F9 move | F10 roll | F11 fire | F12 aim");
+            Logger.LogInfo("Keys: P toggle TrainingMode | F2 reset | K repair gun/hand/aim | L recover player state | O save rainbow mode OFF | F3 clear arena | F4 force Pilot (select screen) / setup arena (Foyer -> 1-1 or fixed entrance) | F5 timescale | H toggle test mode (invulnerable) | J 20x consistency test | T 20x soft reset test | F6 room/projectile info | F7 dump DB | F8 status | F9 move | F10 roll | F11 fire | F12 aim");
 
+            // ADR-029c: focus-loss pause patch is always installed; its Prefix is a no-op
+            // outside training mode. Install it on its own Harmony instance so toggling
+            // HarmonyProjectiles for diagnostics cannot disable this fix.
             try
             {
-                Harmony harmony = new Harmony(Guid);
-                harmony.PatchAll(typeof(ProjectileStartPatch));
-                harmony.PatchAll(typeof(ProjectileDespawnPatch));
-                harmony.PatchAll(typeof(ProjectileDestroyPatch));
-                Logger.LogInfo("[E4] Harmony lifecycle patches installed.");
+                new Harmony(Guid + ".focus").PatchAll(typeof(FocusPausePatch));
+                Logger.LogInfo("[MODE] focus-pause patch installed (active only in TrainingMode=ON).");
             }
             catch (Exception ex)
             {
-                Logger.LogError("[E4] Harmony patch failed, falling back to StaticReferenceManager/FindObjectsOfType: " + ex);
+                Logger.LogError("[MODE] focus-pause patch FAILED: " + ex);
             }
+
+            bool harmonyProjectiles = Config.Bind("Training", "HarmonyProjectiles", true,
+                "Install Projectile lifecycle Harmony patches (disable for diagnostics).").Value;
+            bool deathGuard = Config.Bind("Training", "DeathGuard", false,
+                "Training-only: intercept player death and soft-reset instead of returning to Breach.").Value;
+            if (harmonyProjectiles || deathGuard)
+            {
+                try
+                {
+                    Harmony harmony = new Harmony(Guid);
+                    if (harmonyProjectiles)
+                    {
+                        harmony.PatchAll(typeof(ProjectileStartPatch));
+                        harmony.PatchAll(typeof(ProjectileDespawnPatch));
+                        harmony.PatchAll(typeof(ProjectileDestroyPatch));
+                        Logger.LogInfo("[E4] Harmony lifecycle patches installed.");
+                    }
+                    if (deathGuard)
+                    {
+                        harmony.PatchAll(typeof(PlayerDeathGuardPatch));
+                        ArenaController.DeathGuardEnabled = true;
+                        Logger.LogInfo("[S1-B] death guard patch installed.");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Logger.LogError("[E4] Harmony patch failed: " + ex);
+                }
+            }
+            else
+            {
+                Logger.LogInfo("[E4] Harmony patches disabled by config.");
+            }
+            if (!deathGuard)
+            {
+                Logger.LogInfo("[S1-B] death guard disabled by config.");
+            }
+
+            bool enableTcp = Config.Bind("Training", "EnableTcp", true,
+                "Start the local TCP server (disable for V0 diagnostics).").Value;
+            if (enableTcp)
+            {
+                try
+                {
+                    _tcp = new TcpServer(TcpServer.DefaultPort);
+                    _tcp.Start();
+                }
+                catch (Exception ex)
+                {
+                    Logger.LogError("[S1-C] TCP server failed to start: " + ex);
+                }
+            }
+            else
+            {
+                Logger.LogInfo("[S1-C] TCP server disabled by config.");
+            }
+
+            _diagnostics = Config.Bind("Training", "Diagnostics", true,
+                "Emit readiness/focus/gun/AI/projectile diagnostics every second (only while TrainingMode is on).").Value;
+            Camera.onPreCull += OnPreCullDiagnostic;
+            Logger.LogInfo("[DIAG] Diagnostics=" + _diagnostics + " (emitted only while TrainingMode=on)");
+
+            try
+            {
+                bool autoBoot = Config.Bind("Training", "AutoBoot", true,
+                    "Automatically select Pilot and enter the fixed 1-1 arena on game start.").Value;
+                _bootInvulnerable = Config.Bind("Training", "BootInvulnerable", false,
+                    "Keep the player invulnerable during automated boot/testing (press H to toggle).").Value;
+                _bootResetGuns = Config.Bind("Training", "BootResetGuns", false,
+                    "Reinitialize the player's guns during boot. Can disturb hand/gun local offsets.").Value;
+                _pauseWatchdog = Config.Bind("Training", "PauseWatchdog", true,
+                    "Force-unpause when focus loss freezes the game. Does NOT set PreventPausing.").Value;
+                _keepFocus = Config.Bind("Training", "KeepGameFocused", true,
+                    "Restore/foreground the game window periodically (unattended training).").Value;
+                _windowed = Config.Bind("Training", "Windowed", true,
+                    "Use a 1280x720 window for unattended training (fullscreen pauses on focus loss).").Value;
+                _windowWidth = Config.Bind("Training", "WindowWidth", 1280).Value;
+                _windowHeight = Config.Bind("Training", "WindowHeight", 720).Value;
+                bool trainingModeOnStart = Config.Bind("Training", "TrainingModeOnStart", false,
+                    "Start with training mode on (watchdog + TCP injection active). Default off for normal play.").Value;
+                try { Application.runInBackground = true; } catch { }
+
+                // S2.5-P0: training mode is a runtime state, not a static cfg (ADR-029).
+                // TCP connect turns it on, disconnect turns it off, P key toggles manually.
+                TrainingEnabled = trainingModeOnStart;
+                _trainingModeInit = true;
+                _tcpWasConnectedForMode = false;
+                Logger.LogInfo("[BOOT] AutoBoot=" + autoBoot + " BootInvulnerable=" + _bootInvulnerable
+                    + " BootResetGuns=" + _bootResetGuns
+                    + " PauseWatchdog=" + _pauseWatchdog + " KeepGameFocused=" + _keepFocus
+                    + " Windowed=" + _windowed + " runInBackground=true"
+                    + " TrainingModeOnStart=" + trainingModeOnStart
+                    + " TrainingMode=" + (TrainingEnabled ? "ON" : "OFF"));
+                if (autoBoot) StartCoroutine(TrainingBootCR());
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError("[BOOT] AutoBoot failed to start: " + ex);
+            }
+        }
+
+        private void OnDestroy()
+        {
+            Camera.onPreCull -= OnPreCullDiagnostic;
+            if (_tcp != null) _tcp.Stop();
         }
 
         internal static void TrackAdd(Projectile projectile)
@@ -93,6 +256,11 @@ namespace EtgGym
                 Logger.LogInfo("[S1-A] F1 runtime character swap disabled: use the normal character-select screen and pick Pilot");
             }
             if (Input.GetKeyDown(KeyCode.F2)) ResetOverrides();
+            if (Input.GetKeyDown(KeyCode.P)) SetTrainingMode(!TrainingEnabled, "P-key");
+            TickTrainingModeFromTcp();
+            TickPauseWatchdog();
+            TickFocusKeeper();
+            TickDiagnostics();
 
             if (Input.GetKeyDown(KeyCode.F8))
             {
@@ -115,6 +283,18 @@ namespace EtgGym
             {
                 if (_verbose) LogStatus("no-player");
                 return;
+            }
+
+            if (ArenaController.ConsumeDeathReset())
+            {
+                Logger.LogWarning("[S1-B] death guard: executing queued soft reset");
+                bool resetOk = ArenaController.IsInDungeon() && ArenaController.SoftReset(player);
+                Logger.LogInfo("[S1-B] death guard reset ok=" + resetOk);
+                if (!resetOk && player.healthHaver != null)
+                {
+                    player.healthHaver.PreventAllDamage = false;
+                    player.healthHaver.ForceSetCurrentHealth(player.healthHaver.GetMaxHealth());
+                }
             }
 
             if (Input.GetKeyDown(KeyCode.F3))
@@ -146,6 +326,7 @@ namespace EtgGym
             TickAimTest(player);
             TickArenaSetup(player);
             TickArenaCheck(player);
+            TickTcp(player);
 
             if (_verbose)
             {
@@ -247,6 +428,180 @@ namespace EtgGym
             Logger.LogInfo("[reset] all overrides cleared, timescale=1");
         }
 
+        // S2.5-P0 runtime training mode switch (ADR-029).
+        private void SetTrainingMode(bool enabled, string reason)
+        {
+            if (TrainingEnabled == enabled) return;
+            TrainingEnabled = enabled;
+            _tcpWasConnectedForMode = _tcp != null && _tcp.HasClient;
+            Logger.LogInfo("[MODE] TrainingMode=" + (enabled ? "ON" : "OFF") + " reason=" + reason
+                + " (watchdog=" + (enabled && _pauseWatchdog ? "active" : "idle") + ")");
+        }
+
+        // TCP connect -> training on; disconnect -> training off. Connections are watched
+        // every frame; the server itself stays listening (lightweight, no focus steal).
+        private void TickTrainingModeFromTcp()
+        {
+            if (!_trainingModeInit || _tcp == null) return;
+            bool connected = _tcp.HasClient;
+            if (connected == _tcpWasConnectedForMode) return;
+            _tcpWasConnectedForMode = connected;
+            SetTrainingMode(connected, connected ? "tcp-connect" : "tcp-disconnect");
+        }
+
+        private void TickPauseWatchdog()
+        {
+            // Only runs while training mode is on. Normal play is never touched, so the
+            // player's manual Esc pause works and the plugin stays invisible.
+            if (!TrainingEnabled || !_pauseWatchdog) return;
+            GameManager gm = GameManager.Instance;
+            if (gm == null || gm.IsLoadingLevel) return;
+
+            // ADR-029b: a real pause (manual Esc / pause menu) is the player's intent,
+            // never a fault to repair. Bailing out here keeps manual pause working even
+            // while training mode is on — the old condition `gm.IsPaused || ts<=0.001`
+            // used to ForceUnpause the player's own Esc, which is the exact bug the
+            // user reported. Damage/death time freezes are always paused=False in the
+            // logs (879 vs 1 in the 30min run), so this check loses no real coverage.
+            if (gm.IsPaused) return;
+
+            if (Time.timeScale <= 0.001f)
+            {
+                if (Time.realtimeSinceStartup - _lastWatchdogLog > 2f)
+                {
+                    _lastWatchdogLog = Time.realtimeSinceStartup;
+                    Logger.LogInfo("[BOOT] watchdog unfreeze paused=False"
+                        + " timescale=" + Time.timeScale.ToString("F2") + " -> ClearAllMultipliers");
+                }
+                // Root cause (ADR-029): damage/death sequences register a 0f multiplier on
+                // non-GameManager GameObjects. ForceUnpause only clears GameManager's own
+                // multiplier, so timeScale kept snapping back to 0. Clear every multiplier
+                // to fully release the freeze; this is training-only and never touches a
+                // genuine pause (already returned above).
+                BraveTime.ClearAllMultipliers();
+                Time.timeScale = 1f;
+            }
+        }
+
+        private void ApplyTrainingWindow()
+        {
+            if (!_windowed || _windowApplied) return;
+            try
+            {
+                Screen.fullScreen = false;
+                Screen.SetResolution(_windowWidth, _windowHeight, false);
+                _windowApplied = true;
+                Logger.LogInfo("[BOOT] windowed mode applied: " + _windowWidth + "x" + _windowHeight);
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError("[BOOT] windowed mode failed: " + ex.Message);
+            }
+        }
+
+        private void TickFocusKeeper()
+        {
+            if (!_keepFocus) return;
+            if (Time.realtimeSinceStartup - _lastFocusTime < 2f) return;
+            _lastFocusTime = Time.realtimeSinceStartup;
+
+            IntPtr hwnd = FindWindow(null, "Enter the Gungeon");
+            if (hwnd == IntPtr.Zero) return;
+            ShowWindow(hwnd, 9);
+            BringWindowToTop(hwnd);
+            SetForegroundWindow(hwnd);
+        }
+
+        private void OnPreCullDiagnostic(Camera cam)
+        {
+            _renderCount++;
+        }
+
+        private static string GetForegroundTitle()
+        {
+            IntPtr hwnd = GetForegroundWindow();
+            StringBuilder sb = new StringBuilder(256);
+            GetWindowText(hwnd, sb, 256);
+            return sb.ToString();
+        }
+
+        private void TickDiagnostics()
+        {
+            // Diagnostics are training-only: no log spam during normal play (ADR-029).
+            if (!_diagnostics || !TrainingEnabled) return;
+            if (Time.realtimeSinceStartup - _lastDiag < 1f) return;
+            _lastDiag = Time.realtimeSinceStartup;
+
+            GameManager gm = GameManager.Instance;
+            PlayerController p = FindAnyPlayer();
+            Logger.LogInfo(string.Format(
+                "[diag] ts={0:F2} paused={1} loading={2} focus={3} fullscreen={4} screen={5}x{6} frame={7} render={8} fg={9} iconic={10}",
+                Time.timeScale,
+                gm != null && gm.IsPaused,
+                gm != null && gm.IsLoadingLevel,
+                Application.isFocused,
+                Screen.fullScreen,
+                Screen.width,
+                Screen.height,
+                Time.frameCount,
+                _renderCount,
+                GetForegroundTitle(),
+                IsIconic(GetForegroundWindow())));
+
+            if (p == null)
+            {
+                Logger.LogInfo("[diag] no player");
+                return;
+            }
+
+            Gun gun = p.CurrentGun;
+            tk2dBaseSprite playerSprite = p.sprite;
+            tk2dBaseSprite gunSprite = gun != null ? gun.sprite : null;
+            Logger.LogInfo(string.Format(
+                "[diag] playerSprite={0} gunRoot={1} gunSprite={2} gunLocal={3} gunParent={4} attach={5} playerId={6} gunId={7}",
+                playerSprite != null ? playerSprite.transform.position.ToString() : "null",
+                gun != null ? gun.transform.position.ToString() : "null",
+                gunSprite != null ? gunSprite.transform.position.ToString() : "null",
+                gunSprite != null ? gunSprite.transform.localPosition.ToString() : "null",
+                gunSprite != null && gunSprite.transform.parent != null ? gunSprite.transform.parent.name : "null",
+                p.gunAttachPoint != null ? p.gunAttachPoint.position.ToString() : "null",
+                p.GetInstanceID(),
+                gun != null ? gun.GetInstanceID() : 0));
+
+            RoomHandler room = p.CurrentRoom;
+            if (room != null)
+            {
+                List<AIActor> enemies = room.GetActiveEnemies(RoomHandler.ActiveEnemyType.All);
+                if (enemies != null)
+                {
+                    for (int i = 0; i < enemies.Count && i < 5; i++)
+                    {
+                        AIActor a = enemies[i];
+                        if (a == null) continue;
+                        Logger.LogInfo(string.Format(
+                            "[diag] enemy={0} sealed={1} engaged={2} spec={3} shooter={4} state={5} awoken={6}",
+                            a.name,
+                            room.IsSealed,
+                            a.HasBeenEngaged,
+                            a.behaviorSpeculator != null && a.behaviorSpeculator.enabled,
+                            a.aiShooter != null && a.aiShooter.enabled,
+                            a.State,
+                            a.HasBeenAwoken));
+                    }
+                }
+            }
+
+            int total = StaticReferenceManager.AllProjectiles.Count;
+            int active = 0;
+            var projectiles = StaticReferenceManager.AllProjectiles;
+            for (int i = 0; i < projectiles.Count; i++)
+            {
+                Projectile pr = projectiles[i];
+                if (pr != null && pr.gameObject.activeInHierarchy && pr.isActiveAndEnabled) active++;
+            }
+            Logger.LogInfo("[diag] projTotal=" + total + " active=" + active);
+        }
+
         private void LogStatus(string tag)
         {
             PlayerController player = FindAnyPlayer();
@@ -268,11 +623,14 @@ namespace EtgGym
             HealthHaver hh = player.healthHaver;
             float hp = hh != null ? hh.GetCurrentHealth() : -1f;
             float maxHp = hh != null ? hh.GetMaxHealth() : -1f;
+            int activeBullets;
+            int enemyBullets;
+            ArenaController.CountActiveProjectiles(out activeBullets, out enemyBullets);
 
             Logger.LogInfo(string.Format(
-                "[status:{0}] pos=({1:F2},{2:F2}) hp={3:F1}/{4:F1} floorEnemies={5}/{6} room={7}/{8} bullets={9} harmony={10} timescale={11:F2} rolling={12} aim=({13:F2},{14:F2})",
+                "[status:{0}] pos=({1:F2},{2:F2}) hp={3:F1}/{4:F1} floorEnemies={5}/{6} room={7}/{8} bullets={9} enemyBullets={10} harmony={11} timescale={12:F2} rolling={13} aim=({14:F2},{15:F2})",
                 tag, pos.x, pos.y, hp, maxHp, aliveEnemies, totalEnemies, roomAll, roomClear,
-                StaticReferenceManager.AllProjectiles.Count, TrackedProjectiles.Count, Time.timeScale,
+                activeBullets, enemyBullets, TrackedProjectiles.Count, Time.timeScale,
                 player.IsDodgeRolling, player.unadjustedAimPoint.x, player.unadjustedAimPoint.y));
         }
 
@@ -398,6 +756,366 @@ namespace EtgGym
             {
                 Logger.LogInfo("[E2-aim] target=" + Fmt(target) + " unadjustedAimPoint=" + Fmt(player.unadjustedAimPoint));
             }
+        }
+
+        private static void PostKeyDown(int vk)
+        {
+            IntPtr hwnd = FindWindow(null, "Enter the Gungeon");
+            if (hwnd != IntPtr.Zero) PostMessage(hwnd, 0x0100, (IntPtr)vk, IntPtr.Zero);
+        }
+
+        private static void PostKeyUp(int vk)
+        {
+            IntPtr hwnd = FindWindow(null, "Enter the Gungeon");
+            if (hwnd != IntPtr.Zero) PostMessage(hwnd, 0x0101, (IntPtr)vk, IntPtr.Zero);
+        }
+
+        private IEnumerator PressKeyCR(int vk)
+        {
+            PostKeyDown(vk);
+            yield return new WaitForSecondsRealtime(0.09f);
+            PostKeyUp(vk);
+        }
+
+        private IEnumerator SelectPilotByUiCR()
+        {
+            GameManager gm = GameManager.Instance;
+            if (gm == null) yield break;
+
+            gm.PreventPausing = true;
+            if (gm.IsPaused) gm.ForceUnpause();
+            Time.timeScale = 1f;
+            string pilotPath = CharacterSelectController.GetCharacterPathFromIdentity(PlayableCharacters.Pilot);
+            float deadline = Time.realtimeSinceStartup + 35f;
+            int moves = 0;
+            bool confirmTried = false;
+            Logger.LogInfo("[BOOT] UI selection started, target=" + pilotPath);
+
+            while (Time.realtimeSinceStartup < deadline && gm.PrimaryPlayer == null)
+            {
+                Foyer foyer = Foyer.Instance;
+                if (foyer == null || (!gm.IsSelectingCharacter && !Foyer.IsCurrentlyPlayingCharacterSelect))
+                {
+                    yield return new WaitForSecondsRealtime(0.4f);
+                    continue;
+                }
+
+                FoyerCharacterSelectFlag flag = foyer.CurrentSelectedCharacterFlag;
+                if (flag == null)
+                {
+                    yield return new WaitForSecondsRealtime(0.3f);
+                    continue;
+                }
+
+                if (flag.CharacterPrefabPath == pilotPath)
+                {
+                    if (!confirmTried)
+                    {
+                        Logger.LogInfo("[BOOT] UI select Pilot, pressing Space");
+                        yield return StartCoroutine(PressKeyCR(0x20));
+                        confirmTried = true;
+                        yield return new WaitForSecondsRealtime(0.8f);
+                    }
+                    else
+                    {
+                        Logger.LogInfo("[BOOT] confirm retry, pressing Return");
+                        yield return StartCoroutine(PressKeyCR(0x0D));
+                        yield return new WaitForSecondsRealtime(0.8f);
+                    }
+                }
+                else
+                {
+                    // Cycle right; after 8 moves try left in case the list is ordered differently.
+                    int key = moves < 8 ? 0x27 : 0x25;
+                    yield return StartCoroutine(PressKeyCR(key));
+                    moves++;
+                    yield return new WaitForSecondsRealtime(0.3f);
+                }
+            }
+
+            gm.PreventPausing = false;
+            Logger.LogInfo("[BOOT] UI selection finished player="
+                + (gm.PrimaryPlayer != null ? gm.PrimaryPlayer.characterIdentity.ToString() : "null"));
+        }
+
+        private IEnumerator WalkToPointCR(GameManager gm, PlayerController player, Vector2 target, float timeout, string tag)
+        {
+            float start = Time.realtimeSinceStartup;
+            Vector2 lastPos = player.CenterPosition;
+            float lastMove = start;
+            while (Time.realtimeSinceStartup - start < timeout && gm.IsFoyer && !gm.IsLoadingLevel && player != null)
+            {
+                Vector2 pos = player.CenterPosition;
+                Vector2 delta = target - pos;
+                if (delta.magnitude <= 0.6f) break;
+
+                Vector2 dir = delta.normalized;
+                float stuck = Time.realtimeSinceStartup - lastMove;
+                if (stuck > 0.6f)
+                {
+                    // Slide around a blocking prop/wall.
+                    dir = new Vector2(-dir.y, dir.x);
+                }
+
+                if (Vector2.Distance(pos, lastPos) > 0.08f)
+                {
+                    lastPos = pos;
+                    lastMove = Time.realtimeSinceStartup;
+                }
+
+                player.usingForcedInput = true;
+                player.forcedInput = dir;
+                yield return null;
+            }
+
+            if (player != null)
+            {
+                player.usingForcedInput = false;
+                player.forcedInput = Vector2.zero;
+                Logger.LogInfo("[BOOT] walk " + tag + " pos=" + player.CenterPosition
+                    + " loading=" + gm.IsLoadingLevel + " isFoyer=" + gm.IsFoyer);
+            }
+        }
+
+        private IEnumerator WalkIntoGungeonDoorCR(GameManager gm, PlayerController player)
+        {
+            if (gm == null || player == null) yield break;
+
+            FoyerGungeonDoor door = null;
+            FoyerGungeonDoor[] doors = UnityEngine.Object.FindObjectsOfType<FoyerGungeonDoor>();
+            for (int i = 0; i < doors.Length; i++)
+            {
+                FoyerGungeonDoor d = doors[i];
+                if (d == null) continue;
+                if (d.LoadsCharacterSelect || d.LoadsCustomLevel || d.southernDoor) continue;
+                door = d;
+                break;
+            }
+
+            if (door == null)
+            {
+                Logger.LogInfo("[BOOT] Gungeon door not found");
+                yield break;
+            }
+
+            Vector3 dp = door.transform.position;
+            Vector2 doorPos = new Vector2(dp.x, dp.y);
+            // User-verified path: stage to the right/below the door, then move up through it.
+            Vector2 staging = doorPos + new Vector2(2.8f, -1.1f);
+            Vector2 above = doorPos + new Vector2(2.8f, 3.0f);
+            Logger.LogInfo("[BOOT] walking to door staging=" + staging + " above=" + above);
+            gm.PreventPausing = true;
+            player.CurrentInputState = PlayerInputState.AllInput;
+
+            yield return StartCoroutine(WalkToPointCR(gm, player, staging, 10f, "staging"));
+            if (gm.IsFoyer && !gm.IsLoadingLevel)
+            {
+                yield return StartCoroutine(WalkToPointCR(gm, player, above, 8f, "through-door"));
+            }
+
+            player.usingForcedInput = false;
+            player.forcedInput = Vector2.zero;
+            gm.PreventPausing = false;
+            Logger.LogInfo("[BOOT] door walk finished loading=" + gm.IsLoadingLevel + " isFoyer=" + gm.IsFoyer);
+        }
+
+        private IEnumerator TrainingBootCR()
+        {
+            if (_bootRunning || _bootDone) yield break;
+            _bootRunning = true;
+            if (_bootInvulnerable) ArenaController.SetTestMode(true);
+            Logger.LogInfo("[BOOT] started invulnerable=" + _bootInvulnerable);
+            float deadline = Time.realtimeSinceStartup + 180f;
+            float lastSelectRequest = -999f;
+
+            while (Time.realtimeSinceStartup < deadline)
+            {
+                GameManager gm = GameManager.Instance;
+                Foyer foyer = Foyer.Instance;
+                if (gm == null || foyer == null)
+                {
+                    yield return new WaitForSecondsRealtime(0.5f);
+                    continue;
+                }
+
+                if (!gm.IsFoyer && ArenaController.IsInDungeon() && gm.PrimaryPlayer != null)
+                {
+                    ArenaController.Setup(gm.PrimaryPlayer);
+                    Logger.LogInfo("[BOOT] READY (already in dungeon) player=" + gm.PrimaryPlayer.characterIdentity + " seed=" + gm.CurrentRunSeed);
+                    _bootDone = true;
+                    _bootRunning = false;
+                    yield break;
+                }
+
+                FoyerCharacterSelectFlag[] flags = UnityEngine.Object.FindObjectsOfType<FoyerCharacterSelectFlag>();
+                if (flags == null || flags.Length == 0)
+                {
+                    if (Foyer.DoMainMenu && Time.realtimeSinceStartup - lastSelectRequest > 10f)
+                    {
+                        lastSelectRequest = Time.realtimeSinceStartup;
+                        Logger.LogInfo("[BOOT] main menu -> request character select");
+                        gm.LoadCharacterSelect(false, false);
+                    }
+                    yield return new WaitForSecondsRealtime(0.5f);
+                    continue;
+                }
+
+                int broken = DisableBrokenSelectIdleDoers();
+                if (broken > 0)
+                {
+                    Logger.LogInfo("[BOOT] disabled broken select_idle doers=" + broken);
+                }
+
+                if (gm.PrimaryPlayer == null)
+                {
+                    // Option 1: automate the normal character-select UI. Do NOT call
+                    // Foyer.OnSelectedCharacter directly (it caused gun local offset).
+                    yield return StartCoroutine(SelectPilotByUiCR());
+                }
+
+                if (gm.PrimaryPlayer == null)
+                {
+                    Logger.LogInfo("[BOOT] player not ready yet");
+                    yield return new WaitForSecondsRealtime(0.5f);
+                    continue;
+                }
+
+                // OnSelectedCharacter sets PrimaryPlayer before inventory/CurrentGun are ready.
+                // Foyer.OnDepartedFoyer() dereferences inventory/CurrentGun, so wait.
+                float initWaited = 0f;
+                while (initWaited < 5f)
+                {
+                    PlayerController bootPlayer = gm.PrimaryPlayer;
+                    bool ready = bootPlayer != null
+                        && bootPlayer.inventory != null
+                        && bootPlayer.CurrentGun != null
+                        && gm.AllPlayers != null
+                        && gm.AllPlayers.Length > 0;
+                    if (ready) break;
+                    initWaited += Time.unscaledDeltaTime;
+                    yield return null;
+                }
+                yield return new WaitForSecondsRealtime(0.5f);
+
+                // Use the character's real starting gun, not a modded/carried gun from
+                // the save (e.g. Knav3), which can have wrong hand offsets.
+                if (gm.PrimaryPlayer != null)
+                {
+                    if (_bootResetGuns)
+                    {
+                        gm.PrimaryPlayer.ReinitializeGuns();
+                        gm.PrimaryPlayer.ProcessHandAttachment();
+                        Logger.LogInfo("[BOOT] player guns reset to starting loadout gun="
+                            + (gm.PrimaryPlayer.CurrentGun != null ? gm.PrimaryPlayer.CurrentGun.name : "null"));
+                    }
+                    else
+                    {
+                        Logger.LogInfo("[BOOT] BootResetGuns=false; keeping selected character loadout gun="
+                            + (gm.PrimaryPlayer.CurrentGun != null ? gm.PrimaryPlayer.CurrentGun.name : "null"));
+                    }
+                }
+
+                gm.IsSelectingCharacter = false;
+                GameManager.IsReturningToBreach = false;
+                Foyer.DoMainMenu = false;
+
+                if (gm.IsFoyer)
+                {
+                    if (!ArenaController.IsPilot(gm.PrimaryPlayer))
+                    {
+                        Logger.LogInfo("[BOOT] non-Pilot player, cannot auto-boot");
+                        yield break;
+                    }
+
+                    gm.CurrentRunSeed = ArenaController.FixedRunSeed;
+                    Logger.LogInfo("[BOOT] fixed run seed applied before door walk: " + ArenaController.FixedRunSeed);
+                    yield return StartCoroutine(WalkIntoGungeonDoorCR(gm, gm.PrimaryPlayer));
+
+                    float waitedLoad = 0f;
+                    while (!gm.IsLoadingLevel && gm.IsFoyer && waitedLoad < 5f)
+                    {
+                        waitedLoad += Time.unscaledDeltaTime;
+                        yield return null;
+                    }
+                    if (!gm.IsLoadingLevel && gm.IsFoyer)
+                    {
+                        Logger.LogInfo("[BOOT] door walk did not load 1-1; stopping auto boot");
+                        _bootRunning = false;
+                        yield break;
+                    }
+                    while (gm.IsLoadingLevel)
+                    {
+                        yield return null;
+                    }
+                    yield return new WaitForSecondsRealtime(1f);
+                }
+
+                if (ArenaController.IsInDungeon() && gm.PrimaryPlayer != null)
+                {
+                    ArenaController.Setup(gm.PrimaryPlayer);
+                    yield return new WaitForSecondsRealtime(1f);
+                    ArenaController.RepairPlayer(gm.PrimaryPlayer);
+                    ArenaController.EngageSpawned();
+                    yield return new WaitForSecondsRealtime(1f);
+                    ApplyTrainingWindow();
+                    ArenaController.LogRoomInfo("BOOT");
+                    int activeBullets;
+                    int enemyBullets;
+                    ArenaController.CountActiveProjectiles(out activeBullets, out enemyBullets);
+                    Logger.LogInfo("[BOOT] READY player=" + gm.PrimaryPlayer.characterIdentity
+                        + " seed=" + gm.CurrentRunSeed
+                        + " bulletsActive=" + activeBullets + " enemyBullets=" + enemyBullets);
+                    _bootDone = true;
+                    _bootRunning = false;
+                    yield break;
+                }
+
+                yield return new WaitForSecondsRealtime(0.5f);
+            }
+
+            Logger.LogInfo("[BOOT] timed out");
+            _bootRunning = false;
+        }
+
+        private int DisableBrokenSelectIdleDoers()
+        {
+            FoyerCharacterSelectFlag[] flags = UnityEngine.Object.FindObjectsOfType<FoyerCharacterSelectFlag>();
+            if (flags == null) return 0;
+
+            int disabled = 0;
+            for (int i = 0; i < flags.Length; i++)
+            {
+                FoyerCharacterSelectFlag flag = flags[i];
+                if (flag == null) continue;
+                CharacterSelectIdleDoer doer = flag.GetComponent<CharacterSelectIdleDoer>();
+                if (doer == null || !doer.enabled) continue;
+
+                tk2dSpriteAnimator animator = flag.GetComponent<tk2dSpriteAnimator>();
+                if (animator == null || animator.Library == null) continue;
+                if (animator.Library.GetClipByName("select_idle") == null)
+                {
+                    doer.enabled = false;
+                    disabled++;
+                    Logger.LogInfo("[BOOT] disabled broken idle doer: " + flag.CharacterPrefabPath);
+                }
+            }
+            return disabled;
+        }
+
+        private static FoyerCharacterSelectFlag FindPilotFlag()
+        {
+            FoyerCharacterSelectFlag[] flags = UnityEngine.Object.FindObjectsOfType<FoyerCharacterSelectFlag>();
+            if (flags == null) return null;
+            string pilotPath = CharacterSelectController.GetCharacterPathFromIdentity(PlayableCharacters.Pilot);
+            for (int i = 0; i < flags.Length; i++)
+            {
+                FoyerCharacterSelectFlag flag = flags[i];
+                if (flag != null && flag.CharacterPrefabPath == pilotPath && flag.CanBeSelected())
+                {
+                    return flag;
+                }
+            }
+            return null;
         }
 
         private void StartArenaSetup(PlayerController player)
@@ -652,6 +1370,299 @@ namespace EtgGym
             _softResetRunning = false;
         }
 
+        private void TickTcp(PlayerController player)
+        {
+            if (_tcp == null) return;
+            // Training mode owns forced-input injection. When off, never drive the player.
+            if (!TrainingEnabled)
+            {
+                if (_tcpWasConnected)
+                {
+                    ClearTcpAction(player);
+                    _tcpWasConnected = false;
+                }
+                return;
+            }
+
+            float now = Time.unscaledTime;
+            if (_forceFireDownUntil > 0f && now >= _forceFireDownUntil)
+            {
+                player.forceFireDown = false;
+                _forceFireDownUntil = 0f;
+            }
+            if (_forceFireUpUntil > 0f && now >= _forceFireUpUntil)
+            {
+                player.forceFireUp = false;
+                _forceFireUpUntil = 0f;
+            }
+
+            if (!_tcp.HasClient)
+            {
+                if (_tcpWasConnected)
+                {
+                    ClearTcpAction(player);
+                    _tcpWasConnected = false;
+                }
+                return;
+            }
+            _tcpWasConnected = true;
+
+            if (Time.frameCount % 4 != 0) return;
+
+            TcpAction action;
+            if (_tcp.TryGetAction(out action))
+            {
+                if (action.Reset != 0 && action.Seq != _lastResetSeq)
+                {
+                    _lastResetSeq = action.Seq;
+                    bool resetOk = ArenaController.IsInDungeon() && ArenaController.SoftReset(player);
+                    _tcpResetAckSeq = action.Seq;
+                    _tcpResetOk = resetOk;
+                    Logger.LogInfo("[S1-D] TCP reset seq=" + action.Seq + " ok=" + resetOk);
+                }
+
+                ApplyTcpAction(player, action);
+                _lastAction = action;
+                _hasLastAction = true;
+            }
+
+            _tcp.PublishObservation(BuildObservation(player));
+        }
+
+        private void ApplyTcpAction(PlayerController player, TcpAction action)
+        {
+            Vector2 move = Dir8(action.Move);
+            player.usingForcedInput = true;
+            player.forcedInput = move;
+
+            Vector2 aim = Dir16(action.Aim);
+            player.forceAimPoint = player.CenterPosition + aim * 10f;
+
+            bool shoot = action.Shoot != 0;
+            if (shoot && !_prevShoot)
+            {
+                player.forceFireDown = true;
+                _forceFireDownUntil = Time.unscaledTime + 0.1f;
+            }
+            player.forceFire = shoot;
+            if (!shoot && _prevShoot)
+            {
+                player.forceFireUp = true;
+                _forceFireUpUntil = Time.unscaledTime + 0.1f;
+            }
+
+            if (action.Roll != 0 && !_prevRoll && !player.IsDodgeRolling)
+            {
+                Vector2 rollDir = move != Vector2.zero ? move : aim;
+                player.ForceStartDodgeRoll(rollDir);
+            }
+
+            player.CurrentInputState = PlayerInputState.AllInput;
+            _prevShoot = shoot;
+            _prevRoll = action.Roll != 0;
+        }
+
+        private void ClearTcpAction(PlayerController player)
+        {
+            player.usingForcedInput = false;
+            player.forcedInput = Vector2.zero;
+            player.forceFire = false;
+            player.forceFireDown = false;
+            player.forceFireUp = false;
+            player.forceAimPoint = null;
+            _prevShoot = false;
+            _prevRoll = false;
+            _forceFireDownUntil = 0f;
+            _forceFireUpUntil = 0f;
+            _lastResetSeq = -1;
+            _tcpResetAckSeq = -1;
+            _tcpResetOk = false;
+            Logger.LogInfo("[S1-C] client gone; cleared TCP action overrides");
+        }
+
+        private string BuildObservation(PlayerController player)
+        {
+            StringBuilder sb = new StringBuilder(8192);
+            Vector2 pos = player.CenterPosition;
+            HealthHaver hh = player.healthHaver;
+
+            sb.Append("{\"version\":2,\"seq\":").Append(_obsSeq++)
+              .Append(",\"frame\":").Append(Time.frameCount)
+              .Append(",\"time\":").Append(F(Time.time))
+              .Append(",\"player\":{");
+            sb.Append("\"x\":").Append(F(pos.x))
+              .Append(",\"y\":").Append(F(pos.y))
+              .Append(",\"hp\":").Append(F(hh != null ? hh.GetCurrentHealth() : -1f))
+              .Append(",\"max_hp\":").Append(F(hh != null ? hh.GetMaxHealth() : -1f))
+              .Append(",\"armor\":").Append(F(hh != null ? hh.Armor : 0f))
+              .Append(",\"blanks\":").Append(player.Blanks)
+              .Append(",\"coins\":").Append(player.carriedConsumables != null ? player.carriedConsumables.Currency : 0)
+              .Append(",\"keys\":").Append(player.carriedConsumables != null ? player.carriedConsumables.KeyBullets : 0)
+              .Append(",\"curse\":").Append(F(player.stats != null ? player.stats.GetStatValue(PlayerStats.StatType.Curse) : 0f))
+              .Append(",\"ammo\":").Append(player.CurrentGun != null ? player.CurrentGun.CurrentAmmo : 0)
+              .Append(",\"max_ammo\":").Append(player.CurrentGun != null ? player.CurrentGun.AdjustedMaxAmmo : 0)
+              .Append(",\"gun_id\":").Append(player.CurrentGun != null ? player.CurrentGun.PickupObjectId : -1)
+              .Append(",\"speed\":").Append(F(player.specRigidbody != null ? player.specRigidbody.Velocity.magnitude : 0f))
+              .Append(",\"reloading\":").Append(player.CurrentGun != null && player.CurrentGun.IsReloading ? "true" : "false")
+              .Append(",\"rolling\":").Append(player.IsDodgeRolling ? "true" : "false")
+              .Append(",\"dodge_cd\":").Append(F(player.IsDodgeRolling ? 1f : 0f))
+              .Append(",\"invuln\":").Append(hh != null && !hh.IsVulnerable ? "true" : "false")
+              .Append(",\"vx\":").Append(F(player.specRigidbody != null ? player.specRigidbody.Velocity.x : 0f))
+              .Append(",\"vy\":").Append(F(player.specRigidbody != null ? player.specRigidbody.Velocity.y : 0f))
+              .Append(",\"is_firing\":").Append(player.IsFiring ? "true" : "false")
+              .Append("}");
+
+            RoomHandler room = player.CurrentRoom;
+            int roomAll = room != null ? room.GetActiveEnemiesCount(RoomHandler.ActiveEnemyType.All) : -1;
+            int roomClear = room != null ? room.GetActiveEnemiesCount(RoomHandler.ActiveEnemyType.RoomClear) : -1;
+            bool roomCleared = room != null && roomClear == 0;
+            sb.Append(",\"room\":{");
+            sb.Append("\"all\":").Append(roomAll)
+              .Append(",\"clear\":").Append(roomClear)
+              .Append(",\"sealed\":").Append(room != null && room.IsSealed ? "true" : "false")
+              .Append(",\"cleared\":").Append(roomCleared ? "true" : "false")
+              .Append(",\"room_type\":\"").Append(room != null && room.area != null ? room.area.PrototypeRoomCategory.ToString() : "UNKNOWN")
+              .Append("\",\"floor\":").Append(GameManager.Instance != null ? GameManager.Instance.CurrentFloor : -1)
+              .Append(",\"base_x\":").Append(room != null && room.area != null ? room.area.basePosition.x : 0)
+              .Append(",\"base_y\":").Append(room != null && room.area != null ? room.area.basePosition.y : 0)
+              .Append(",\"dims_x\":").Append(room != null && room.area != null ? room.area.dimensions.x : 0)
+              .Append(",\"dims_y\":").Append(room != null && room.area != null ? room.area.dimensions.y : 0)
+              .Append(",\"walls\":[");
+            if (room != null)
+            {
+                IntVector2 wallBase;
+                IntVector2 wallDims;
+                List<IntVector2> walls = ArenaController.GetWallCells(room, out wallBase, out wallDims);
+                for (int i = 0; i < walls.Count; i++)
+                {
+                    if (i > 0) sb.Append(',');
+                    sb.Append('[').Append(walls[i].x).Append(',').Append(walls[i].y).Append(']');
+                }
+            }
+            sb.Append("],\"enemies\":[");
+
+            if (room != null)
+            {
+                List<AIActor> enemies = room.GetActiveEnemies(RoomHandler.ActiveEnemyType.All);
+                if (enemies != null)
+                {
+                    bool first = true;
+                    for (int i = 0; i < enemies.Count; i++)
+                    {
+                        AIActor actor = enemies[i];
+                        if (actor == null) continue;
+                        HealthHaver ah = actor.healthHaver;
+                        Vector2 velocity = actor.specRigidbody != null ? actor.specRigidbody.Velocity : Vector2.zero;
+                        float radius = actor.specRigidbody != null ? actor.specRigidbody.UnitDimensions.x * 0.5f : 0.5f;
+                        if (!first) sb.Append(',');
+                        first = false;
+                        sb.Append("{\"x\":").Append(F(actor.CenterPosition.x))
+                          .Append(",\"y\":").Append(F(actor.CenterPosition.y))
+                          .Append(",\"vx\":").Append(F(velocity.x))
+                          .Append(",\"vy\":").Append(F(velocity.y))
+                          .Append(",\"radius\":").Append(F(radius))
+                          .Append(",\"hp\":").Append(F(ah != null ? ah.GetCurrentHealth() : -1f))
+                          .Append(",\"max_hp\":").Append(F(ah != null ? ah.GetMaxHealth() : -1f))
+                          .Append(",\"guid\":\"").Append(actor.EnemyGuid ?? "").Append("\"}");
+                    }
+                }
+            }
+            sb.Append("]}");
+
+            int projectileCount = 0;
+            int enemyProjectiles = 0;
+            int projectileItems = 0;
+            sb.Append(",\"projectiles\":{\"count\":");
+            // Count first, then emit the active enemy projectile list.
+            var projectiles = StaticReferenceManager.AllProjectiles;
+            for (int i = 0; i < projectiles.Count; i++)
+            {
+                Projectile p = projectiles[i];
+                if (!IsActiveProjectile(p)) continue;
+                projectileCount++;
+                if (p.Owner is AIActor) enemyProjectiles++;
+            }
+            sb.Append(projectileCount).Append(",\"enemy\":").Append(enemyProjectiles).Append(",\"items\":[");
+            for (int i = 0; i < projectiles.Count; i++)
+            {
+                Projectile p = projectiles[i];
+                if (!IsActiveProjectile(p) || !(p.Owner is AIActor)) continue;
+                Vector2 velocity = p.Direction * p.Speed;
+                float radius = p.specRigidbody != null ? p.specRigidbody.UnitDimensions.x * 0.5f : 0.15f;
+                if (projectileItems > 0) sb.Append(',');
+                projectileItems++;
+                sb.Append("{\"x\":").Append(F(p.transform.position.x))
+                  .Append(",\"y\":").Append(F(p.transform.position.y))
+                  .Append(",\"vx\":").Append(F(velocity.x))
+                  .Append(",\"vy\":").Append(F(velocity.y))
+                  .Append(",\"radius\":").Append(F(radius))
+                  .Append("}");
+            }
+            sb.Append("]}");
+
+            sb.Append(",\"events\":{\"death_count\":").Append(ArenaController.DeathCount).Append("}");
+
+            sb.Append(",\"last_action_seq\":").Append(_hasLastAction ? _lastAction.Seq : -1);
+            sb.Append(",\"last_action_latency_ms\":");
+            if (_hasLastAction)
+            {
+                double ms = (DateTime.UtcNow.Ticks - _lastAction.RecvTicks) / 10000.0;
+                sb.Append(ms.ToString("F2", CultureInfo.InvariantCulture));
+            }
+            else
+            {
+                sb.Append("-1");
+            }
+            sb.Append(",\"last_action_parse_ms\":");
+            if (_hasLastAction)
+            {
+                sb.Append(_lastAction.ParseMs.ToString("F3", CultureInfo.InvariantCulture));
+            }
+            else
+            {
+                sb.Append("-1");
+            }
+            sb.Append(",\"reset_ack_seq\":").Append(_tcpResetAckSeq)
+              .Append(",\"reset_ok\":").Append(_tcpResetOk ? "true" : "false");
+            sb.Append("}");
+            return sb.ToString();
+        }
+
+        private static bool IsActiveProjectile(Projectile p)
+        {
+            return p != null
+                && p.gameObject != null
+                && p.gameObject.activeInHierarchy
+                && p.isActiveAndEnabled;
+        }
+
+        private static string F(float value)
+        {
+            return value.ToString("F3", CultureInfo.InvariantCulture);
+        }
+
+        private static Vector2 Dir8(int index)
+        {
+            switch (index)
+            {
+                case 1: return new Vector2(0f, 1f);
+                case 2: return new Vector2(0.7071f, 0.7071f);
+                case 3: return new Vector2(1f, 0f);
+                case 4: return new Vector2(0.7071f, -0.7071f);
+                case 5: return new Vector2(0f, -1f);
+                case 6: return new Vector2(-0.7071f, -0.7071f);
+                case 7: return new Vector2(-1f, 0f);
+                case 8: return new Vector2(-0.7071f, 0.7071f);
+                default: return Vector2.zero;
+            }
+        }
+
+        private static Vector2 Dir16(int index)
+        {
+            float angle = (index % 16) * 22.5f * Mathf.Deg2Rad;
+            return new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+        }
+
         private void ToggleTimescale()
         {
             float next = Mathf.Approximately(Time.timeScale, 1f) ? 2f : 1f;
@@ -667,6 +1678,34 @@ namespace EtgGym
                 "[E4-projectiles] static={0} harmony={1} find={2} added={3} removed={4} room={5}",
                 staticCount, TrackedProjectiles.Count, findCount, ProjectilesAdded, ProjectilesRemoved,
                 player.CurrentRoom != null ? player.CurrentRoom.GetActiveEnemiesCount(RoomHandler.ActiveEnemyType.All) : -1));
+
+            int shown = 0;
+            var list = StaticReferenceManager.AllProjectiles;
+            for (int i = 0; i < list.Count && shown < 8; i++)
+            {
+                Projectile p = list[i];
+                if (p == null) continue;
+                tk2dBaseSprite s = p.sprite;
+                string spriteName = s != null ? s.name : "null";
+                string collection = s != null && s.Collection != null ? s.Collection.name : "null";
+                string renderer = s != null && s.renderer != null ? s.renderer.enabled.ToString() : "?";
+                string alpha = s != null ? s.color.a.ToString("F2") : "?";
+                Logger.LogInfo("[E4-p] #" + i
+                    + " name=" + p.name
+                    + " activeSelf=" + p.gameObject.activeSelf
+                    + " activeHierarchy=" + p.gameObject.activeInHierarchy
+                    + " enabled=" + p.enabled
+                    + " pos=" + Fmt(p.transform.position)
+                    + " vel=" + (p.specRigidbody != null ? Fmt(p.specRigidbody.Velocity) : "?")
+                    + " sprite=" + spriteName
+                    + " collection=" + collection
+                    + " renderer=" + renderer
+                    + " alpha=" + alpha
+                    + " owner=" + (p.Owner != null ? p.Owner.name : "null")
+                    + " black=" + p.IsBlackBullet
+                    + " collidesPlayer=" + p.collidesWithPlayer);
+                shown++;
+            }
         }
 
         private void DumpBulletKinEntries()
@@ -731,6 +1770,46 @@ namespace EtgGym
         private static void Postfix(Projectile __instance)
         {
             EtgGymPlugin.TrackRemove(__instance);
+        }
+    }
+
+    [HarmonyPatch(typeof(HealthHaver), "Die")]
+    internal static class PlayerDeathGuardPatch
+    {
+        private static bool Prefix(HealthHaver __instance)
+        {
+            if (!ArenaController.DeathGuardEnabled || __instance == null) return true;
+
+            GameManager gm = GameManager.Instance;
+            PlayerController player = gm != null ? gm.PrimaryPlayer : null;
+            if (player == null || player.healthHaver != __instance) return true;
+            if (!ArenaController.IsInDungeon() || !ArenaController.IsPilot(player)) return true;
+
+            // Die() is called after health reaches 0. Restore a sliver of health and
+            // skip the death sequence; the main thread will perform the soft reset.
+            __instance.ForceSetCurrentHealth(1f);
+            __instance.PreventAllDamage = true;
+            ArenaController.RequestDeathReset();
+            EtgGymPlugin.LogSource.LogWarning("[S1-B] death intercepted; soft reset queued");
+            return false;
+        }
+    }
+
+    // ADR-029c: focus-loss pause has exactly one entry point — GameManager.OnApplicationFocus(false).
+    // Manual Esc goes through the input system and never calls this method, so patching here
+    // (unlike patching Pause()) leaves manual pause fully intact. Only training mode + focus
+    // loss is suppressed; every other case runs the original method unchanged.
+    [HarmonyPatch(typeof(GameManager), "OnApplicationFocus")]
+    internal static class FocusPausePatch
+    {
+        private static bool Prefix(GameManager __instance, bool focusStatus)
+        {
+            if (!EtgGymPlugin.TrainingEnabled || focusStatus) return true;
+
+            // Keep the field's semantics: GameManager.PreferPausing setter reads it, and
+            // leaving it stale would desync focus state even though we skip Pause().
+            Traverse.Create(__instance).Field("m_applicationHasFocus").SetValue(focusStatus);
+            return false; // skip Pause() + GameStatsManager.Save()
         }
     }
 }
