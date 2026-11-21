@@ -369,3 +369,15 @@
 - **修正过程**：运行中旧脚本因文案失配给出 `pass=false`（ts_not_1=2/paused_true=2 误判），已按新口径重算 JSON 覆盖（标 `corrected=true` + `correction_note`），并修正 `p0_acceptance.py`（commit `46f6e57`），下次运行即准确。
 - **文档**：STATE 看板 P0 第二步 ✅ 完成、当前阶段改为「P0 通过待 P1」；NEXT 任务 1 ✅ 完成 + 验收结论表；本条日志。
 - **下一步**：进 P1 遥测（UDP 8767 + 每局 JSONL）与 P2 Pygame 控制台 MVP；按协议先写验收标准再写代码。
+
+## 2026-11-21 S2.5-P1 遥测 + 录制实现与验证
+
+- **范围决策（用户拍板）**：暂无 PPO 训练脚本（S3 才有）→ 遥测/录制做成独立模块、零侵入训练循环，S3 直接 import；用随机动作循环验证，不重跑 30min；payload 取精简实体+标量（约 2KB），不转发全量 grid。
+- **验收标准先落盘**（NEXT.md 任务 2，拆开原 P1/P2 合并任务为任务 2/任务 3）。
+- **改了什么**：
+  - `python/etg_gym/telemetry.py`：`pack_step(raw, action, reward, info)` 从 C# v2 obs 提取精简字段（player 位置/HP/rolling/invuln、room walls/base/dims、enemies/projectiles 位置速度 HP radius、seq/t/action/reward/info）；`Telemetry` UDP 8767 fire-and-forget，禁用真 no-op（0.073µs/步），未连接不抛异常，`send_step` 0.196ms/步。
+  - `python/etg_gym/recorder.py`：`SessionRecorder` 每局 `artifacts/sessions/<stamp>/episode_NNNN.jsonl` + `meta.json`（start_time/git/config/schema），`write_step` 复用 pack_step；读取器 `read_episode`/`iter_episode`/`list_sessions`/`list_episodes`；禁用 no-op。
+  - `scripts/p1_smoke.py`（隔离验证）、`scripts/p1_live.py`（实机随机循环驱动 + UDP 对照位置）。
+- **验证**：三脚本 `py_compile` 通过；smoke：payload 1997B、UDP 200/200、录制 200 行回读一致、开销达标；**实机 live 30s**：1378 obs / 0 重连 / UDP 1378 收 1378（0 丢包）/ JSONL 1378 行一致 / 抽 3 帧 player x/y 与 obs 精确一致 → `pass=true`。
+- **文档**：STATE P1 ✅ + 阶段改为待 P2；NEXT 任务 2 ✅ + 验收结论表、任务 3 拆为 P2。
+- **下一步**：进 P2 Pygame 控制台 MVP（点阵地图 + 实时指标），按协议先写验收标准。

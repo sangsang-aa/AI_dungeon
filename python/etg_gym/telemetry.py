@@ -1,0 +1,156 @@
+"""P1 telemetry: fire-and-forget UDP sender for the local Pygame console.
+
+Design (S2.5-P1):
+- Sends a compact per-step snapshot to 127.0.0.1:8767 over UDP.
+- The console is a separate process and is optional: if nobody is listening,
+  no exception is raised and training is unaffected (fire-and-forget).
+- Payload is deliberately small (~1-2KB): entity positions/scalars only, never
+  the full grid. P2 rebuilds the 64x64 dot map from walls + entities locally.
+- Disabled by default; call ``Telemetry(enabled=True)`` or pass to the env.
+
+Wire format: one JSON object per datagram, UTF-8, no newline required.
+
+S3 integration (no rework): in the training loop, after env.step(),
+
+    telemetry.send_step(raw_obs, action, reward, info)
+
+``raw_obs`` is the C# dict available as ``env._last_obs`` (or returned by a
+future raw-obs accessor). Access is duck-typed, so a plain dict also works.
+"""
+
+from __future__ import annotations
+
+import json
+import socket
+import time
+from typing import Any
+
+DEFAULT_HOST = "127.0.0.1"
+DEFAULT_PORT = 8767
+
+
+def pack_step(
+    raw: dict[str, Any],
+    action: Any = None,
+    reward: float = 0.0,
+    info: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Build the compact step payload from a C# v2 observation dict.
+
+    Only fields the console needs for the dot map and basic metrics are kept;
+    walls are room-relative 1m cells (small) and are included so P2 can draw
+    the room outline without the 7x64x64 grid.
+    """
+    player = raw.get("player") or {}
+    room = raw.get("room") or {}
+    projectiles = (raw.get("projectiles") or {}).get("items") or []
+
+    def ent(e: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "x": round(float(e.get("x", 0.0)), 3),
+            "y": round(float(e.get("y", 0.0)), 3),
+            "vx": round(float(e.get("vx", 0.0)), 3),
+            "vy": round(float(e.get("vy", 0.0)), 3),
+            "hp": round(float(e.get("hp", 0.0)), 3),
+            "radius": round(float(e.get("radius", 0.0)), 3),
+        }
+
+    # action may be a numpy array / list / None -> normalize to plain ints.
+    if action is None:
+        action_list: list[int] = []
+    else:
+        try:
+            action_list = [int(v) for v in action]
+        except (TypeError, ValueError):
+            action_list = []
+
+    return {
+        "type": "step",
+        "seq": int(raw.get("seq", -1)),
+        "t": round(float(raw.get("time", 0.0)), 3),
+        "player": {
+            "x": round(float(player.get("x", 0.0)), 3),
+            "y": round(float(player.get("y", 0.0)), 3),
+            "vx": round(float(player.get("vx", 0.0)), 3),
+            "vy": round(float(player.get("vy", 0.0)), 3),
+            "hp": round(float(player.get("hp", 0.0)), 3),
+            "max_hp": round(float(player.get("max_hp", 3.0)), 3),
+            "rolling": bool(player.get("rolling", False)),
+            "invuln": bool(player.get("invuln", False)),
+        },
+        "room": {
+            "base_x": int(room.get("base_x", 0)),
+            "base_y": int(room.get("base_y", 0)),
+            "dims_x": int(room.get("dims_x", 0)),
+            "dims_y": int(room.get("dims_y", 0)),
+            "walls": room.get("walls") or [],
+        },
+        "enemies": [ent(e) for e in (room.get("enemies") or [])],
+        "projectiles": [ent(p) for p in projectiles],
+        "action": action_list,
+        "reward": round(float(reward), 4),
+        "info": {
+            "episode_reason": str((info or {}).get("episode_reason", "running")),
+            "death_count": int((info or {}).get("death_count", 0)),
+        },
+        "sent_at": round(time.time(), 4),
+    }
+
+
+class Telemetry:
+    """UDP step sender with a no-op disabled mode and lazy socket creation."""
+
+    def __init__(
+        self,
+        enabled: bool = False,
+        host: str = DEFAULT_HOST,
+        port: int = DEFAULT_PORT,
+    ) -> None:
+        self.enabled = bool(enabled)
+        self.host = host
+        self.port = int(port)
+        self._sock: socket.socket | None = None
+        self.sent = 0
+        self.failed = 0
+
+    def _ensure_sock(self) -> None:
+        if self._sock is None:
+            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            # No timeout: sendto on a local UDP socket is non-blocking in practice.
+            self._sock = sock
+
+    def send_step(
+        self,
+        raw: dict[str, Any],
+        action: Any = None,
+        reward: float = 0.0,
+        info: dict[str, Any] | None = None,
+    ) -> bool:
+        """Serialize and send one step. Returns True if a datagram was sent.
+
+        Disabled mode returns False immediately with zero serialization cost.
+        UDP send failures (e.g. no listener, transient errors) are swallowed:
+        the console is optional and must never break training.
+        """
+        if not self.enabled:
+            return False
+        try:
+            payload = pack_step(raw, action, reward, info)
+            data = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+            self._ensure_sock()
+            assert self._sock is not None
+            self._sock.sendto(data, (self.host, self.port))
+            self.sent += 1
+            return True
+        except Exception:
+            # Fire-and-forget: never let telemetry affect the training loop.
+            self.failed += 1
+            return False
+
+    def close(self) -> None:
+        if self._sock is not None:
+            try:
+                self._sock.close()
+            except OSError:
+                pass
+            self._sock = None

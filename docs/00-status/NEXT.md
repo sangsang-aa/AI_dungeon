@@ -101,30 +101,62 @@ Windowed = true             # 本次由 false 改为 true
 
 ---
 
-## 任务 2：S2.5-P1/P2 遥测 + 控制台 MVP
+## 任务 2：S2.5-P1 遥测 + 录制（本轮）
 
-**状态**：⬜ 未开始  
-**详细方案**：`docs/20-tasks/S2.5-console.md` 第 4–5 节
+**状态**：✅ 完成（2026-11-21 单元 + 实机验证全绿）  
+**详细方案**：`docs/20-tasks/S2.5-console.md` 第 4 节
+
+**范围决策（用户拍板 2026-11-21）**
+- 暂无 PPO 训练脚本（S3 才有）→ 遥测/录制做成**独立模块**，对训练循环零侵入，S3 直接 import 接入。
+- 用**随机动作循环**驱动验证 UDP + JSONL 全通，不重跑 30 分钟。
+- 遥测内容取**精简实体 + 标量**（约 1–2KB/步）：seq/t/player 位置与 HP/enemies/projectiles 位置/action/reward/info，不转发全量 grid。
 
 **文件**
-- `python/etg_gym/telemetry.py`（UDP 8767）
-- `python/etg_gym/recorder.py`（JSONL）
-- `python/console/app.py`、`ui.py`、`map_view.py`
-- `scripts/console.py`
+- `python/etg_gym/telemetry.py`（UDP 127.0.0.1:8767，未连接 no-op，<1ms/步）
+- `python/etg_gym/recorder.py`（每局 JSONL + meta.json + 读取接口）
+- `scripts/p1_smoke.py`（验证脚本：UDP 接收 + 随机循环驱动 + JSONL 回读）
 
-**目标**
-- 训练每步把 obs/action/reward 发到控制台；
-- 控制台用 Pygame 画 64×64 点阵地图 + 基础指标；
-- 录制每局 JSONL。
+**验收（先写标准，后写代码）**
+- [ ] `telemetry.py`：UDP 发送到 127.0.0.1:8767；无接收端时 `sendto` 不抛异常、不阻塞；单步序列化+发送 <1ms（用 1000 步计时）。
+- [ ] payload 为协议约定精简结构：`type=step` / `seq` / `t` / `player` / `room` / `enemies` / `projectiles` / `action` / `reward` / `info`；实体只含 x/y/vx/vy/hp/radius 等必要字段。
+- [ ] `recorder.py`：每局一个 `artifacts/sessions/<YYYYmmdd_HHMMSS>/episode_NNNN.jsonl`，每行一条 step；`meta.json` 含 start_time / git 状态 / 配置；录制可开关（默认关）。
+- [ ] 回读：读取器能把写出的 JSONL 完整读回，行数一致、字段可解析。
+- [ ] 开销：关录制时训练循环速率无明显变化；一局 60s/15Hz 约 900 行，文件大小可接受（<4MB）。
+- [ ] 实机随机循环驱动：UDP 端能收到 step 包（允许少量丢包），JSONL 同步落盘，抽 3 帧与游戏 obs 位置对照一致。
+
+**验收结论（2026-11-21，全绿）**
+
+`scripts/p1_smoke.py`（隔离验证）+ `scripts/p1_live.py`（实机 30s）：
+
+| 判定 | 结果 | 实测 |
+|---|---|---|
+| payload 精简 schema | ✅ | 1997 bytes/步，含 player/room/walls/enemies/projectiles/action/reward/info |
+| 禁用真 no-op | ✅ | 0.073µs/步，0 发送 0 失败 |
+| 无监听端不抛异常 | ✅ | `sendto` fire-and-forget |
+| UDP 开销 <1ms | ✅ | 0.196ms/步（启用） |
+| UDP 传输 | ✅ | 单元 200/200、实机 1378/1378，0 丢包，seq 有序 |
+| 录制回读 | ✅ | 2 局、200 行 / 实机 1378 行，行数与 seq 一致；meta schema `etggym.step.v1` |
+| 位置对照 | ✅ | 实机抽 3 帧 UDP player x/y 与 obs 精确一致（误差 <1e-6） |
+| 录制开销 | ✅ | 关录制零开销；约 2KB/步，900 步/局约 1.8MB（<4MB） |
+
+**预计**：已完成
+
+---
+
+## 任务 3：S2.5-P2 控制台 MVP
+
+**状态**：⬜ 未开始  
+**详细方案**：`docs/20-tasks/S2.5-console.md` 第 5 节
+
+**文件**：`python/console/{app,ui,map_view}.py`、`scripts/console.py`
+
+**目标**：Pygame 画 64×64 点阵地图 + 基础指标，实时显示玩家/敌人/子弹位置。
 
 **验收**
-- [ ] 控制台未开时，训练速度无明显变化。
-- [ ] 控制台实时显示玩家/敌人/子弹位置。
-- [ ] 地图与游戏位置抽 3 帧对照一致。
-- [ ] 关闭控制台，训练继续。
-- [ ] JSONL 可被回放器读取。
+- [ ] 控制台实时显示玩家/敌人/子弹位置；地图抽 3 帧与游戏对照一致。
+- [ ] 关闭控制台后训练继续（遥测 fire-and-forget）。
 
-**预计**：3–4 天
+**预计**：2–3 天
 
 ---
 
