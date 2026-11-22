@@ -3,9 +3,9 @@
 > 这是项目的“唯一事实来源”。
 > 每次会话结束更新；新会话先读它，不要靠聊天记录回忆。
 
-- **更新时间**：2026-11-21
-- **当前阶段**：S2.5 P1.5 集成层已实现，隔离验证通过，待实机 30s
-- **一句话**：P0 后台训练 + P1 遥测/录制通过；P1.5 已补 `TelemetryWrapper` / reset / episode / flush（隔离全绿），实机验证待游戏开后跑，再进 P2 控制台。
+- **更新时间**：2026-11-22
+- **当前阶段**：S2.5 P1.5 实机通过；训练黑屏已按 ADR-031 修复并实机验证通过（含手动 Esc 回归）；P2 未开始
+- **一句话**：P0 后台训练 + P1 遥测/录制 + P1.5 集成胶水全部实机通过；训练态“UI 可见、世界全黑”根因是训练接入前暂停淡出后 `ForceUnpause` 漏恢复 `Pixelator.fade`，入场一次性复位后 `[pix:entry-after]` 为 `fade=1/sat=1`，30s 实机 `pass=true` 且训练中 Esc 仍可暂停，未进 P2。
 
 ---
 
@@ -34,7 +34,8 @@
 | S2.5-P0 配置方案（第一步） | ❌ 实测未通过 | 30min/78165 obs/0 重连；`ts=1` `paused=False` obs 全过；但 watchdog **501 次**（≈3.6s 一次，抖动）；`pass=false`（4/5）；已由第二步取代 |
 | S2.5-P0 运行时 TrainingMode + watchdog 修正（第二步） | ✅ 完成（30min 验收通过） | ADR-029/029b/029c：TrainingMode 运行时开关（P 键/TCP 自动/cfg，默认 off）；watchdog `BraveTime.ClearAllMultipliers()` + 放行手动 Esc；Harmony 前缀拦失焦暂停。**验收**：80890 obs/1800s/44.9/s、0 重连 0 stall、watchdog_unpause=0、训练期 `ts=1 paused=False`、失焦 1793 条全绿；474 次 unfreeze 全随受击（预期，不设阈值）；2 条瞬态 paused 为连接前 3s，已排除。`artifacts/p0_acceptance.json` `pass=true`（修正口径） |
 | S2.5-P1 遥测 + 录制 | ✅ 完成（复核通过） | `telemetry.py`(UDP 8767 精简 2KB/步, no-op 未连接) + `recorder.py`(每局 JSONL + meta)；复核 `p1_smoke` 200/200、1997B、0.1301ms/步；实机 `p1_live` 30s/1378 obs/0 丢包/位置 3 帧精确匹配；缺口见 P1.5 |
-| S2.5-P1.5 遥测集成层 | 🟡 已实现，隔离通过 / 待实机 | ADR-030：`env.last_raw_obs` + `wrappers.py::TelemetryWrapper` + payload `schema/type/episode` + `flush_every` + 微秒目录 + `--out`；`p1_wrap_test` 3 局×50 步=3 reset+150 step、episode 1/2/3、JSONL 强杀保留、动作透传、禁用零开销；`p1_smoke` 复跑 2035B/200/200/0 丢包；实机 `p1_live_wrap.py` 待游戏开后跑 |
+| S2.5-P1.5 遥测集成层 | ✅ 完成（实机通过） | ADR-030：`env.last_raw_obs` + `wrappers.py::TelemetryWrapper` + payload `schema/type/episode` + `flush_every` + 微秒目录 + `--out`；`p1_wrap_test` 3 局×50 步=3 reset+150 step；`p1_smoke` 复跑 2035B/200/200/0 丢包；实机 `p1_live_wrap.py` 30.51s/1344 obs/44.05 obs/s/0 重连/UDP 1345 收 1345（1 reset + 1344 step）/JSONL 1344 行/`schema_ok=true`/`pass=true` |
+| S2.5 训练黑屏修复（Pixelator 入场复位） | ✅ 实机通过（含手动 Esc 回归） | ADR-031：日志证实接入前 `fade=0/sat=0/paused=True`，训练 ON 后某处 `ForceUnpause` 只恢复 saturation 不恢复 fade → 世界全黑；手动 Esc 恢复是 `PixelateCR` 首帧写回 `fade=1`。现仅在 OFF→ON 入场时 `ForceUnpause` + `ClearAllMultipliers` + `fade/sat/overrideTileScale=1` + `overridePause=false`，之后不再干预（手动 Esc 仍放行）。Debug/Release 编译 0 错 0 警；Release DLL 已部署（73728B，SHA256 `4C154798…23D0D1`）。**实机复验通过**：`[pix:entry-before]` `fade=0/sat=0/paused=True` → `[pix:entry-after:tcp-connect]` `fade=1.000/sat=1.000/paused=False/ts=1.00`；训练全程 `[pix:tick]` 均 `fade=1.000`，不再黑屏；`p1_live_wrap_fixed.json` 30.51s/1346 obs/0 重连/UDP 1347 全收/JSONL 1346 行/`pass=true`；用户确认训练中按 Esc 仍能弹出暂停菜单（ADR-029b 未回归） |
 | S2.5-P2 Pygame 控制台 MVP | ⬜ 未开始 | 点阵地图 + 基础指标；从 walls+entities 本地重建 |
 | S2.5-P3 难度面板 | ⬜ 未开始 | 危险度 / entropy / value |
 | S2.5-P4 启停 + 回放 | ⬜ 未开始 | Start/Stop + JSONL 回放 |

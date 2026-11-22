@@ -492,3 +492,32 @@
 - **替代**：
   - 在 `EtgGymEnv.step()` 里直接调 telemetry（否决：环境耦合控制台）。
   - 继续用 `env._last_obs`（否决：私有字段脆弱）。
+
+---
+
+## ADR-031 训练入场一次性复位 Pixelator 淡出状态（黑屏修复）
+
+- **日期**：2026-11-22
+- **状态**：已采纳（用户确认 2026-11-22）
+- **背景**：
+  - 用户复跑 `p1_live_wrap` 两次均 `pass=true`（1344 / 1348 obs，0 重连，UDP 全收），但训练期间“UI 可见、游戏世界全黑”，手动 Esc 暂停再继续后恢复。
+  - 只读日志 `[pix:*]` 给出完整证据链：
+    - 接入前：`fade=0.000 sat=0.000 paused=True ts=0.00 overridePause=True`（正常暂停淡出完成）。
+    - tcp-connect 进入训练时仍 `fade=0 / sat=0 / paused=True`。
+    - 随后某处调用 `GameManager.ForceUnpause()`：反编译 `GameManager.cs:2342-2348` 确认它只恢复 `saturation=1` / `overridePause=false`，**不恢复 `Pixelator.fade`**，于是变成 `fade=0 sat=1 paused=False ts=1`——游戏在跑但世界黑。
+    - 全程 `[pix:tick]` 保持 `fade=0`；`focus-lost-before/after` 证明 ADR-029c 失焦补丁正常（`paused=False`）。
+    - 手动 Esc 再恢复之所以有效，是 `GameManager.Pause()` 启动的 `PixelateCR()` 第一帧即把 `fade` 写回 `1`。
+- **决定**：
+  1. 只在训练模式 **OFF→ON 的瞬间**做一次入场清理 `RestoreTrainingRenderState(reason)`。
+  2. 若 `GameManager.IsPaused` → `ForceUnpause()`；随后 `BraveTime.ClearAllMultipliers()` + `Time.timeScale = 1f`。
+  3. `Pixelator.fade = 1f`、`saturation = 1f`、`overrideTileScale = 1`；`GameManager.Options.OverrideMotionEnhancementModeForPause = false`。
+  4.  cleanup 前后各打一条 `[pix:entry-before/after:<reason>]`，便于复验。
+  5. 训练进入之后**不再**自动复位 Pixelator：手动 Esc 仍按 ADR-029b 放行，watchdog 仍只清 timescale 乘数。
+- **理由**：黑屏来自“训练接入前已暂停淡出 + ForceUnpause 漏恢复 fade”这一一次性时序，而不是持续运行的渲染故障；在入场点修一次即可覆盖，且不会误伤游戏自己的淡入淡出。
+- **后果**：
+  - 训练启动瞬间画面从黑闪回正常（一次性的视觉跳变，可接受）。
+  - 需重编译部署 DLL、重启游戏加载；复验看 `[pix:entry-after:tcp-connect] fade=1.000 sat=1.000`。
+- **替代（已否决）**：
+  - watchdog 每次 unfreeze 都复位 Pixelator（否决：会打断房间切换 / 过场自带的 FadeToBlack）。
+  - 全局 patch `ForceUnpause`（否决：影响正常游戏流程，超出训练范围）。
+  - 要求用户先手动恢复再跑脚本（否决：自动化不稳定，没修根因）。

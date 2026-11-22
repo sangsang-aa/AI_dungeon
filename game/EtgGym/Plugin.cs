@@ -92,6 +92,7 @@ namespace EtgGym
         private int _windowHeight;
         private bool _windowApplied;
         private bool _diagnostics;
+        private static bool _pixelatorDiag;
         private float _lastDiag;
         private static int _renderCount;
 
@@ -189,8 +190,11 @@ namespace EtgGym
 
             _diagnostics = Config.Bind("Training", "Diagnostics", true,
                 "Emit readiness/focus/gun/AI/projectile diagnostics every second (only while TrainingMode is on).").Value;
+            _pixelatorDiag = Config.Bind("Training", "PixelatorDiagnostics", true,
+                "Log Pixelator fade/saturation/color at mode, focus and watchdog events (read-only diagnosis for black-screen bug).").Value;
             Camera.onPreCull += OnPreCullDiagnostic;
-            Logger.LogInfo("[DIAG] Diagnostics=" + _diagnostics + " (emitted only while TrainingMode=on)");
+            Logger.LogInfo("[DIAG] Diagnostics=" + _diagnostics + " PixelatorDiagnostics=" + _pixelatorDiag
+                + " (emitted only while TrainingMode=on)");
 
             try
             {
@@ -432,10 +436,49 @@ namespace EtgGym
         private void SetTrainingMode(bool enabled, string reason)
         {
             if (TrainingEnabled == enabled) return;
+            LogPixelator("mode-before:" + reason);
             TrainingEnabled = enabled;
             _tcpWasConnectedForMode = _tcp != null && _tcp.HasClient;
             Logger.LogInfo("[MODE] TrainingMode=" + (enabled ? "ON" : "OFF") + " reason=" + reason
                 + " (watchdog=" + (enabled && _pauseWatchdog ? "active" : "idle") + ")");
+            LogPixelator("mode-after:" + reason);
+            if (enabled) RestoreTrainingRenderState(reason);
+        }
+
+        // ADR-031: one-time sanitization at the OFF->ON training boundary. The game can
+        // still sit in the pre-training pause fade (fade=0/sat=0/ts=0). A later
+        // ForceUnpause (death guard / soft reset) restores saturation but NOT fade,
+        // leaving the world black while UI keeps rendering. Fix it once at entry;
+        // never touch Pixelator again while training runs, so manual Esc stays intact
+        // (ADR-029b) and room fades are not clobbered.
+        private static void RestoreTrainingRenderState(string reason)
+        {
+            LogPixelator("entry-before:" + reason);
+            try
+            {
+                GameManager gm = GameManager.Instance;
+                if (gm != null && gm.IsPaused)
+                {
+                    gm.ForceUnpause();
+                    LogSource.LogInfo("[BOOT] training entry: ForceUnpause (was paused)");
+                }
+                BraveTime.ClearAllMultipliers();
+                Time.timeScale = 1f;
+
+                if (Pixelator.HasInstance && Pixelator.Instance != null)
+                {
+                    Pixelator px = Pixelator.Instance;
+                    px.fade = 1f;
+                    px.saturation = 1f;
+                    px.overrideTileScale = 1;
+                }
+                GameManager.Options.OverrideMotionEnhancementModeForPause = false;
+            }
+            catch (Exception ex)
+            {
+                LogSource.LogWarning("[BOOT] training entry render restore failed: " + ex.Message);
+            }
+            LogPixelator("entry-after:" + reason);
         }
 
         // TCP connect -> training on; disconnect -> training off. Connections are watched
@@ -467,11 +510,13 @@ namespace EtgGym
 
             if (Time.timeScale <= 0.001f)
             {
-                if (Time.realtimeSinceStartup - _lastWatchdogLog > 2f)
+                bool log = Time.realtimeSinceStartup - _lastWatchdogLog > 2f;
+                if (log)
                 {
                     _lastWatchdogLog = Time.realtimeSinceStartup;
                     Logger.LogInfo("[BOOT] watchdog unfreeze paused=False"
                         + " timescale=" + Time.timeScale.ToString("F2") + " -> ClearAllMultipliers");
+                    LogPixelator("watchdog-before");
                 }
                 // Root cause (ADR-029): damage/death sequences register a 0f multiplier on
                 // non-GameManager GameObjects. ForceUnpause only clears GameManager's own
@@ -480,6 +525,7 @@ namespace EtgGym
                 // genuine pause (already returned above).
                 BraveTime.ClearAllMultipliers();
                 Time.timeScale = 1f;
+                if (log) LogPixelator("watchdog-after");
             }
         }
 
@@ -600,6 +646,78 @@ namespace EtgGym
                 if (pr != null && pr.gameObject.activeInHierarchy && pr.isActiveAndEnabled) active++;
             }
             Logger.LogInfo("[diag] projTotal=" + total + " active=" + active);
+
+            // Read-only: capture the render state that explains "UI visible, world black".
+            // fade/saturation are driven by GameManager.PixelateCR/DepixelateCR; a stuck
+            // fade=0/sat=0 with paused=false is the signature we are hunting.
+            LogPixelator("tick");
+        }
+
+        // Read-only diagnostics for the training-mode black screen. No state is changed.
+        internal static void LogPixelator(string tag)
+        {
+            if (!_pixelatorDiag) return;
+            try
+            {
+                if (!Pixelator.HasInstance || Pixelator.Instance == null)
+                {
+                    LogSource.LogInfo("[pix:" + tag + "] no-instance");
+                    return;
+                }
+
+                Pixelator px = Pixelator.Instance;
+                GameManager gm = GameManager.Instance;
+                bool focusField = false;
+                if (gm != null)
+                {
+                    try { focusField = Traverse.Create(gm).Field("m_applicationHasFocus").GetValue<bool>(); }
+                    catch { }
+                }
+
+                LogSource.LogInfo(string.Format(
+                    "[pix:{0}] fade={1:F3} sat={2:F3} color={3} paused={4} focusField={5} prevent={6} ts={7:F2} overridePause={8} tileScale={9}",
+                    tag, px.fade, px.saturation, PixelFadeColor(),
+                    gm != null && gm.IsPaused,
+                    focusField,
+                    gm != null && gm.PreventPausing,
+                    Time.timeScale,
+                    GameManager.Options.OverrideMotionEnhancementModeForPause,
+                    px.overrideTileScale));
+            }
+            catch (Exception ex)
+            {
+                LogSource.LogWarning("[pix:" + tag + "] read failed: " + ex.Message);
+            }
+        }
+
+        private static string PixelFadeColor()
+        {
+            if (!Pixelator.HasInstance || Pixelator.Instance == null) return "?";
+            Traverse t = Traverse.Create(Pixelator.Instance);
+            string[] names = { "FadeColor", "fadeColor", "m_fadeColor", "m_FadeColor" };
+            for (int i = 0; i < names.Length; i++)
+            {
+                Color c;
+                try
+                {
+                    c = t.Field(names[i]).GetValue<Color>();
+                    return FmtColor(names[i], c);
+                }
+                catch { }
+                try
+                {
+                    c = t.Property(names[i]).GetValue<Color>();
+                    return FmtColor(names[i], c);
+                }
+                catch { }
+            }
+            return "?";
+        }
+
+        private static string FmtColor(string name, Color c)
+        {
+            return name + "(" + c.r.ToString("F2") + "," + c.g.ToString("F2")
+                + "," + c.b.ToString("F2") + "," + c.a.ToString("F2") + ")";
         }
 
         private void LogStatus(string tag)
@@ -1804,11 +1922,18 @@ namespace EtgGym
     {
         private static bool Prefix(GameManager __instance, bool focusStatus)
         {
-            if (!EtgGymPlugin.TrainingEnabled || focusStatus) return true;
+            if (focusStatus)
+            {
+                EtgGymPlugin.LogPixelator("focus-gained");
+                return true;
+            }
+            if (!EtgGymPlugin.TrainingEnabled) return true;
 
+            EtgGymPlugin.LogPixelator("focus-lost-before");
             // Keep the field's semantics: GameManager.PreferPausing setter reads it, and
             // leaving it stale would desync focus state even though we skip Pause().
             Traverse.Create(__instance).Field("m_applicationHasFocus").SetValue(focusStatus);
+            EtgGymPlugin.LogPixelator("focus-lost-after");
             return false; // skip Pause() + GameStatsManager.Save()
         }
     }

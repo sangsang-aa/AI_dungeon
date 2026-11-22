@@ -418,3 +418,50 @@
 - **实机待跑**：游戏未运行（8765 无监听）；`p1_live_wrap.py --duration 30 --out artifacts/p1_live_wrap.json` 待用户在 1-1 布场后执行。验收：reset 事件 episode=1 + step 流动 + >10 obs/s + 0 重连。
 - **下一步**：实机通过后收尾 P1.5、进 P2 控制台 MVP。
 - **遗留**：尚未 commit（待实机通过后连同文档一并提交）；`DemoAActionWrapper` 与 2D 遥测留 S3。
+---
+
+## 2026-11-22 S2.5 黑屏问题：加 Pixelator 只读诊断日志
+
+- **背景**：用户实机 `p1_live_wrap` 通过（30.51s / 1344 obs / 0 重连 / UDP 1345 全收 / JSONL 1344 行 / `pass=true`），但训练脚本运行期间出现“UI 可见、世界全黑”，手动 Esc 暂停再继续后恢复。
+- **用户指令**：`加`（确认先加诊断日志，不做状态复位修复）。
+- **改了什么**：`game/EtgGym/Plugin.cs`
+  - 新增配置 `Training.PixelatorDiagnostics=true`（默认开）和静态只读日志器 `LogPixelator(tag)`：打印 `Pixelator.fade` / `saturation` / `fadeColor`（反射多候选名）/ `GameManager.IsPaused` / `m_applicationHasFocus` / `PreventPausing` / `Time.timeScale` / `OverrideMotionEnhancementModeForPause` / `overrideTileScale`；不写任何游戏状态。
+  - 埋点：`SetTrainingMode` 前后、`TickPauseWatchdog` unfreeze 前后（沿用 2s 节流）、`FocusPausePatch` 失焦抑制前后与焦点恢复、`TickDiagnostics` 每秒一条 `[pix:tick]`。
+  - 日志前缀统一 `[pix:<tag>]`，便于从 `LogOutput.log` 过滤。
+- **验证**：`dotnet build` Debug/Release 均 0 错 0 警；`scripts/build_deploy.ps1 -Configuration Release` 已部署到 `D:/steam/steamapps/common/Enter the Gungeon\BepInEx\plugins\EtgGym\EtgGym.dll`（游戏未运行，无占用）。
+- **预期判读**：若黑屏时 `[pix:tick]` 为 `fade≈0 / sat≈0 / paused=False / ts=1`，则是 `GameManager.PixelateCR` 启动后 `DepixelateCR` 未跑完（或没启动），手动 Esc→继续会触发 `Unpause()` 里的 `DepixelateCR` 复位，故恢复。
+- **下一步**：用户重启游戏并复跑 `p1_live_wrap.py --duration 30`，回传黑屏前后 `[pix:*]` 日志；拿到证据后再写 ADR 并实施复位修复，不进 P2。
+
+---
+
+## 2026-11-22 ADR-031 训练黑屏修复（入场复位 Pixelator）
+
+- **用户确认**：对“写 ADR-031 并实施修复”选择「批准并实施」。
+- **根因定性**（来自上一轮 `[pix:*]` 日志）：
+  - `226/227/230/232`：脚本接入前 `fade=0 sat=0 paused=True ts=0 overridePause=True`（暂停淡出完成）。
+  - `254`：训练 ON 后某处 `GameManager.ForceUnpause()` 只恢复 `saturation=1` / `overridePause=false`，**未恢复 `fade`** → `fade=0 sat=1 paused=False ts=1`。
+  - 后续全部 `[pix:tick]` 保持 `fade=0`；`focus-lost-before/after` 证明 ADR-029c 失焦补丁仍正常（`paused=False`）。
+  - 手动 Esc→继续能恢复，是 `Pause()` 启动的 `PixelateCR()` 首帧把 `fade` 写回 `1`。
+- **改了什么**：
+  - `docs/00-status/DECISIONS.md`：新增 ADR-031（场景/决定/理由/后果/否决替代）。
+  - `game/EtgGym/Plugin.cs`：新增 `RestoreTrainingRenderState(reason)`，只在 `SetTrainingMode` 的 OFF→ON 分支调用一次：`ForceUnpause`（仅当已暂停）+ `BraveTime.ClearAllMultipliers()` + `Time.timeScale=1` + `Pixelator.fade/saturation/overrideTileScale=1` + `Options.OverrideMotionEnhancementModeForPause=false`；前后打 `[pix:entry-before/after:<reason>]`。训练运行中不再碰 Pixelator，手动 Esc 仍按 ADR-029b 放行。
+- **验证**：Debug/Release `dotnet build` 均 0 错 0 警。
+- **部署**：首次部署时 `EtG(34764)` 占用 DLL；用户第一次「通过」后进程变为 `EtG(36708)` 仍占用（Copy-Item 报“用户映射区域打开的文件”）；用户「好了」彻底关闭后部署成功。构建与部署 DLL 均 73728B、SHA256 `4C15479819453B58A55E8D7259A532D66B84256E059F223D0D1` 一致。
+- **复验标准**：重启游戏后进 1-1 布场 → 跑 `p1_live_wrap.py --duration 30` → 日志 `[pix:entry-after:tcp-connect]` 应为 `fade=1.000 sat=1.000`，且 `[pix:tick]` 不再出现 `fade=0.000`；同时按一次 Esc 确认仍能手动暂停（ADR-029b 回归）。
+
+---
+
+## 2026-11-22 ADR-031 实机复验通过
+
+- **用户复跑**：`p1_live_wrap.py --duration 30 --out artifacts/p1_live_wrap_fixed.json` → `pass=true`；30.51s / 1346 obs / 44.12 obs/s / 0 重连 / UDP 1347 发 1347 收（1 reset + 1346 step）/ JSONL 1346 行 / `schema_ok=true`。
+- **日志证据**（`BepInEx/LogOutput.log`）：
+  - `315/317/318` `[pix:mode-before/after]` 与 `[pix:entry-before:tcp-connect]`：`fade=0.000 sat=0.000 paused=True ts=0.00 overridePause=True`（与修复前完全一致）。
+  - `320` `[pix:entry-after:tcp-connect]`：**`fade=1.000 sat=1.000 paused=False ts=1.00 overridePause=False`** —— 入场复位生效。
+  - `327` 起全部 `[pix:tick]`：**`fade=1.000 sat=1.000`**，训练全程不再出现 `fade=0.000`。
+  - watchdog `356/357` 等：`fade=1.000` 不受清乘数影响。
+  - `623-625` tcp-disconnect：`fade=1.000 sat=1.000`，退出训练后画面仍正常。
+- **说明**：用户反馈“日志没有显示”是 `Select-String` 正则里 `\[` 转义在其 shell 中未生效；日志实际完整存在。后续改用 `-SimpleMatch "[pix:"`。
+- **遗留**：本轮日志没有 `paused=True` 或 `[pix:focus-*]`，说明用户未在训练中按 Esc；ADR-029b 手动暂停回归待补测。
+- **结论**：ADR-031 核心黑屏修复通过。待补测手动 Esc 后即可提交本批改动；仍未进 P2。
+
+- **补测确认（2026-11-22 22:23）**：用户实测训练中按 Esc 仍能弹出暂停菜单，ADR-029b 未回归。ADR-031 验收项全部通过，用户指示提交改动。

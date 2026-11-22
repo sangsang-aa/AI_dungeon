@@ -290,3 +290,42 @@ cd D:\AI_dungen
 | `p1_live_wrap` | `pass=true`；reset 事件 episode=1；step 流动；>10 obs/s；0 重连 |
 
 > P1.5 范围：**只验集成胶水**；2D 动作语义（`DemoAActionWrapper`）留 S3。顺序固定 `TelemetryWrapper(DemoAActionWrapper(EtgGymEnv))`。
+
+---
+
+## 15. 训练黑屏修复验证（ADR-031）
+
+> 根因：训练接入前游戏处于暂停淡出（`fade=0/sat=0`）；训练 ON 后某处 `ForceUnpause` 只恢复 saturation，不恢复 `Pixelator.fade`，导致世界全黑但 UI 正常。已在训练 OFF→ON 入场时做一次性复位；运行中不再干预 Pixelator。
+
+1. **先关闭游戏**（DLL 被占用时部署会失败）。
+2. 部署 Release DLL：
+
+```powershell
+& "D:\AI_dungen\scripts\build_deploy.ps1" -Configuration Release
+```
+
+3. 配置 `BepInEx\config\com.etggym.demo.cfg` 确保 `PixelatorDiagnostics = true`（缺项时插件启动会自动写入默认值）。
+4. 启动游戏，手动进 1-1，按 `F4` 布场。
+5. 复跑触发脚本：
+
+```powershell
+cd D:\AI_dungen
+.\.venv\Scripts\python.exe .\scripts\p1_live_wrap.py --duration 30 --out artifacts/p1_live_wrap_fixed.json
+```
+
+6. 抓入场与运行日志：
+
+```powershell
+Select-String -Path "D:\steam\steamapps\common\Enter the Gungeon\BepInEx\LogOutput.log" -SimpleMatch "[pix:" | Select-Object -Last 100
+```
+
+验收：
+
+| 项 | 期望 |
+|---|---|
+| `[pix:entry-after:tcp-connect]` | `fade=1.000 sat=1.000 paused=False ts=1.00` |
+| `[pix:tick]`（训练全程） | 不再出现 `fade=0.000`；世界可见 |
+| 手动 Esc | 训练中按 Esc 仍能暂停（ADR-029b 不回归） |
+| `p1_live_wrap_fixed.json` | `pass=true`，0 重连，UDP 全收 |
+
+> 若仍有黑屏：确认日志里 `[pix:entry-before]` 与 `[pix:entry-after]` 是否都出现；只有 `mode-before/after` 而没有 `entry-*` 说明加载的不是新 DLL。
