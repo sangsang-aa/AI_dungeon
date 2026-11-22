@@ -521,3 +521,28 @@
   - watchdog 每次 unfreeze 都复位 Pixelator（否决：会打断房间切换 / 过场自带的 FadeToBlack）。
   - 全局 patch `ForceUnpause`（否决：影响正常游戏流程，超出训练范围）。
   - 要求用户先手动恢复再跑脚本（否决：自动化不稳定，没修根因）。
+
+---
+
+## ADR-032 P2 收敛为只读实时点阵，投影走统一适配层
+
+- **日期**：2026-11-22
+- **状态**：已采纳（S2.5-P2 Stage 5–9 审查后）
+- **背景**：
+  - P2 原稿把 P3/P4 的难度面板、PPO 指标、Start/Stop/Record 写进了 MVP，和 5.6 的“范围边界”互相矛盾。
+  - `p1_live_wrap` 自己 bind 8767，与控制台互斥；录像写临时目录，无法抽帧。
+  - `map_view` 计划重写 `obs.grid_obs` 的投影；payload 形状（顶层 `enemies`、列表 `projectiles`）与 `grid_obs` 输入不一致，空集对空集可假通过。
+  - 没有 headless 入口和 evidence schema，`p2_smoke` 无法断言。
+- **决定**：
+  1. P2 = **只读**实时点阵 + Episode 面板 + status/log；Start/Stop/Record、难度、概率、PPO 指标全部留 P3/P4。
+  2. 唯一投影链：`payload_to_raw()` → `obs.grid_obs()` → `project_cells()`；`map_view` 不写第二套坐标公式。
+  3. 新增 `python/console/receiver.py`（UDP drain/校验/latest）和 `ConsoleApp(headless=True).pump()`；`scripts/p2_smoke.py` 负责离线/headless 验收。
+  4. 实机夹具：`p1_live_wrap --no-udp --session-root artifacts/sessions --resets 2`；控制台是 8767 唯一 binder。
+  5. Episode 只显示 payload `episode`；不本地 +1；`episode` 缺失/≤当前值或 `seq` 回退按隐式 reset 处理。
+  6. 性能验收：同 seed 3×60s 中位数，`median_with ≥ 0.95*median_without`；`render_fps ≥ 10`。
+- **理由**：把 P2 收回“能实时看且能自动证明”的最小范围；接口冻结后 2–3 天可完成，不再边写边改。
+- **后果**：P3/P4 延后；P2 不做 always-on-top / fit room / 多实例守卫；不改 C# 插件与 P1/P1.5 schema。
+- **替代（已否决/推迟）**：
+  - 先做 JSONL 回放、不做 live（用户明确要 PPO 前实时控制台；回放留 P4）。
+  - 加 `type=train` 包送 PPO 指标（P3/S3 再说）。
+  - 给 `pack_step` 加 damage 字段（P2 用 HP 差分，避免改 schema）。

@@ -3,8 +3,8 @@
 > 最多 3 个任务。按顺序做，完成一个再开下一个。
 > 每个任务必须先写验收标准，再写代码。
 
-- **更新时间**：2026-11-21
-- **当前阶段**：S2.5 P1 复核通过，下一步 P1.5 集成层
+- **更新时间**：2026-11-22
+- **当前阶段**：S2.5 P1.5 实机通过；P2 验收标准已冻结，待实现
 - **总目标**：在进入 S3 PPO 前，先做到“后台训练不暂停 + 本地 Pygame 控制台可看地图/指标/难度”。
 
 ---
@@ -14,9 +14,9 @@
 | 阶段 | 状态 | 证据 |
 |---|---|---|
 | P0 后台训练 | ✅ 通过 | 30min：80890 obs / 0 重连 / `watchdog_unpause=0` / 失焦 1793 条全绿 |
-| P1 遥测 + 录制 | ✅ 功能通过（待集成） | `p1_smoke` 200/200；实机 1378/1378、0 丢包、3 帧位置精确 |
-| P1.5 集成层 | 🟡 隔离通过 / 待实机 | `p1_wrap_test` 3 reset+150 step 全绿；`p1_live_wrap` 待游戏 |
-| P2 控制台 MVP | ⬜ 未开始 | 见任务 2 |
+| P1 遥测 + 录制 | ✅ 完成 | `p1_smoke` 200/200；实机 1378/1378、0 丢包、3 帧位置精确 |
+| P1.5 集成层 | ✅ 完成（实机通过） | `p1_live_wrap` 30s/1344 obs/0 重连/UDP 全收/`pass=true` |
+| P2 控制台 MVP | 🟡 验收标准已冻结 / 待实现 | `docs/20-tasks/S2.5-console.md` 5.6 节；见任务 2 |
 | P3/P4 难度 + 启停/回放 | ⬜ 未开始 | 见任务 3 |
 
 ### P1 复核结论（2026-11-21）
@@ -46,7 +46,7 @@ recorder 2 episodes / 200 lines / 400200B / schema etggym.step.v1
 
 ## 任务 1：S2.5-P1.5 遥测集成层
 
-**状态**：🟡 已实现，隔离验证通过，待实机 30s（2026-11-21）  
+**状态**：✅ 完成（实机 30s 通过，2026-11-22）  
 **详细方案**：`docs/20-tasks/S2.5-console.md` 第 4.4–4.5 节
 
 **目标**
@@ -89,7 +89,7 @@ recorder 2 episodes / 200 lines / 400200B / schema etggym.step.v1
 - [x] `p1_smoke --out` / `p1_wrap_test --out` 生成 JSON 证据；`p1_live --out` 支持已加。
 - [x] payload 带 `schema=etggym.step.v1` / `type` / `episode`；动作原样透传；禁用态零开销。（`p1_wrap_test`）
 - [x] P1 原功能未破坏：`p1_smoke` 复跑 payload 2035B、UDP 200/200、0 丢包、0.17ms/步。（`artifacts/p1_smoke.json`）
-- [ ] 实机 30s：`p1_live_wrap.py` 验证 reset 事件（episode=1）+ step 流动 + 速率 >10 obs/s + 0 重连。**待游戏开后跑**（当前游戏未运行，无 TCP 监听）。
+- [x] 实机 30s：`p1_live_wrap.py` 验证 reset 事件（episode=1）+ step 流动 + 速率 >10 obs/s + 0 重连。`artifacts/p1_live_wrap.json` `pass=true`；黑屏修复后复跑 `p1_live_wrap_fixed.json` 亦 `pass=true`。
 
 **实机命令**（游戏需在 1-1 布场后执行）：
 ```powershell
@@ -102,25 +102,30 @@ recorder 2 episodes / 200 lines / 400200B / schema etggym.step.v1
 
 ## 任务 2：S2.5-P2 控制台 MVP
 
-**状态**：⬜ 未开始  
-**详细方案**：`docs/20-tasks/S2.5-console.md` 第 5 节
+**状态**：🟡 验收标准已按 Stage 5–9 审查修订（2026-11-22），待实现  
+**详细方案**：`docs/20-tasks/S2.5-console.md` 第 5 节；**冻结验收**：同文档 5.6 节  
+**审查记录**：`artifacts/reviews/P2/`（zoom_out / comprehension / critic / intermediate / implementation_readiness / goldfish_review_report）
 
 **文件**
-- `python/console/app.py`、`ui.py`、`map_view.py`
-- `scripts/console.py`
+- `python/console/__init__.py`、`receiver.py`、`app.py`、`ui.py`、`map_view.py`
+- `scripts/console.py`、`scripts/p2_smoke.py`
+- `scripts/p1_live_wrap.py` 增加 `--no-udp` / `--session-root` / `--resets`
 
-**目标**
-- Pygame 1280×720 窗口；
-- 64×64 点阵地图（墙/敌人/子弹/玩家）+ 基础指标；
-- 消费 UDP 8767，收到 `reset` 时清空轨迹和 episode 面板。
+**目标（只读）**
+- Pygame 1280×720 窗口；64×64 点阵地图（墙/敌人/子弹/玩家）；
+- Episode 面板（steps/reward/survival/HP/damage/deaths/enemies/bullets）；
+- status（live/stale/no-data + age + seq gap）+ log；
+- 消费 UDP 8767，收到 `reset` 时清空轨迹和 Episode 面板；
+- **不做** Start/Stop/Record、难度面板、动作概率、PPO 指标。
 
-**验收**
-- [ ] 控制台实时显示玩家/敌人/子弹位置；地图抽 3 帧与游戏对照一致。
-- [ ] 收到 reset 后地图/轨迹/指标清零，episode 编号 +1。
-- [ ] 控制台关闭后训练继续（fire-and-forget）。
-- [ ] 控制台 10 FPS 以上，不拖慢训练。
+**验收（以 5.6 节为准）**
+- [ ] **A 离线投影**：新增 `artifacts/obs_v2_near_wall.json`；`obs_v2_sample` 用于敌/弹，near-wall 用于墙；`pack_step` → `payload_to_raw` → `project_cells`；墙/敌/弹每通道 `sum>0`；与手算坐标逐格相等；3 帧；`ConsoleApp(headless=True).pump(datagrams: bytes|dict)` ≥20 ticks/s；证据含 `ticks_per_s/channels`。
+- [ ] **B Headless reset**：50 step(ep=1) → reset(ep=2) → 50 step；5 个坏包；`received=106`、`valid=101`、`bad=5`；reset 后本局指标/轨迹清零；Episode 显示 payload `episode=2`（不本地 +1）；首包只初始化；证据 JSON + `exit 0/1`。
+- [ ] **C 实机**：`p1_live_wrap --no-udp --session-root artifacts/sessions --resets 2 --duration 45 --out artifacts/p1_live_wrap.json`；`--no-udp` 只跳接收线程，telemetry 仍发；控制台是唯一 8767 binder；pass = `count>0 and obs_per_s>10 and reconnects==0 and paused_ok`；按 `seq` 对齐 3 帧并与手算坐标表逐格相等；控制台打开/点击后游戏 `paused=False ts=1`；开启前后 30s `obs_per_s_after ≥ 0.95*before`；强杀控制台后训练 `pass=true`。
+- [ ] **D 性能**：同 seed `20261108` 3×60s 无控制台 / 有控制台，取 `obs_per_s` 中位数；`median_with ≥ 0.95*median_without`；`render_fps ≥ 10`（5s 窗口）。
+- [ ] 不改 C# 插件；不改 P1/P1.5 payload schema；不做 P3/P4。
 
-**预计**：2–3 天
+**预计**：2–3 天（做完范围减法后；1–1.5 天只适用于更小的静态帧版本）
 
 ---
 

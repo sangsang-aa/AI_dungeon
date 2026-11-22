@@ -465,3 +465,32 @@
 - **结论**：ADR-031 核心黑屏修复通过。待补测手动 Esc 后即可提交本批改动；仍未进 P2。
 
 - **补测确认（2026-11-22 22:23）**：用户实测训练中按 Esc 仍能弹出暂停菜单，ADR-029b 未回归。ADR-031 验收项全部通过，用户指示提交改动。
+
+---
+
+## 2026-11-22 S2.5-P2 审查（Stage 5–9）+ 解决
+
+- **做了什么**：
+  - 按 `egm-review` 全流程审查 `docs/20-tasks/S2.5-console.md` 的 P2 段；
+  - Stage 5/6/7/8/9 报告写入 `artifacts/reviews/P2/`；
+  - `egm-resolve` 汇总 14 条 PROPOSE FIX / 5 条 CONTEST；用户接受全部 4 组；
+  - 已改 P2 段（5.0–5.6）和 `NEXT.md` 任务 2；新增 ADR-032。
+- **关键结论**：P2 原稿不可直接实现——P3/P4 泄漏、`p1_live_wrap` 与控制台抢 8767、投影自指、缺 headless 入口和 evidence schema。
+- **改后 P2**：只读实时点阵 + Episode 面板 + status/log；`payload_to_raw` + `project_cells`；`receiver.py` + `ConsoleApp(headless=True).pump()`；验收 A 离线 fixture / B headless reset / C 实机 / D 性能；工期 2–3 天。
+- **证据**：`artifacts/reviews/P2/{zoom_out,comprehension,critic,intermediate_zoom_out,implementation_readiness,goldfish_review_report}.md`。
+- **下一步**：实现 P2，先做离线投影 fixture（`payload_to_raw` / `project_cells` / `map_view`），再接 receiver/headless。
+
+---
+
+## 2026-11-22 P2 Stage 9 复审（Round 2）+ R2 修复
+
+- **做了什么**：按唯一一次 re-audit 跑 `egm-implementation-readiness` / `egm-codebase-details` / `egm-style`；报告写入 `artifacts/reviews/P2/implementation_readiness_report_round2.md`；按 R2 最小清单修 P2 + NEXT。
+- **上一轮 4 Blocker**：B1 投影形状 ✅；B2 单投影 ✅；B3 实机夹具 🟡 部分（`--no-udp` 与 pass 逻辑冲突）；B4 headless ✅ / evidence 🟡。
+- **新增 4 Blocker（已修）**：
+  1. `obs_v2_sample` 墙都在 16m 外，`wall sum>0` 永远不过 → 新增 `obs_v2_near_wall.json`。
+  2. 50 step + 1 reset + 50 step = 101 valid；+5 bad = 106 received，不是 100/105。
+  3. “reset 后清零 + `episode=2`” 自相矛盾 → 只清本局指标，Episode 显示 payload `episode`。
+  4. `--no-udp` 后 `p1_live_wrap` 的 pass 依赖 UDP 收包 → 定义 skip receiver only + 新 pass 规则。
+- **其他 R2 修复**：墙公式补 `base_x/base_y`；`world_to_cell` 统一 mask/轨迹；状态阈值 0.5s；episode/seq gap 公式；pump 接受 bytes|dict；evidence keys 补 `ticks_per_s/channels/live/perf`；3 帧改与手算表比对；obs_rate 前后 30s 基线；build order 把 `app.py` 提前；§8 标 `p1_live_wrap` Modify。
+- **验证**：P2 段无 `valid=100/received=105/episode +1` 残留；代码围栏 36（偶数）；Markdown 链接检查通过。
+- **下一步**：实现 P2，先做 `payload_to_raw` / `world_to_cell` / `project_cells` 离线 fixture。

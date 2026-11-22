@@ -130,5 +130,11 @@
 | `last_raw_obs` | `EtgGymEnv` 的公开只读属性 | 返回最近一帧 C# raw dict，供遥测/录制使用 |
 | TelemetryWrapper | 遥测/录制的唯一集成点 | `TelemetryWrapper(DemoAActionWrapper(EtgGymEnv))` |
 | reset event | 一局开始的遥测事件 | `type="reset"`，控制台据此清空地图/指标 |
-| episode index | 第几局 | 遥测 payload 的 `episode`，reset 时 +1 |
+| episode index | 第几局 | 控制台直接显示遥测 payload 的 `episode`，本地不 +1（ADR-032） |
 | flush_every | 录制每 N 步落盘一次 | 默认 100，防止崩溃丢尾部 |
+| `payload_to_raw` | 把精简遥测包还原成 `obs.grid_obs` 的输入形状 | 顶层 `enemies` → `room.enemies`；列表 `projectiles` → `projectiles.items` |
+| `project_cells` | 把 payload 投影成 4 个 64×64 布尔 mask | wall / enemy / bullet / player |
+| live / stale / no-data | 控制台数据状态 | `age = now - last_valid_recv`；live ≤0.5s；stale >0.5s；no-data 未收到 valid 包 |
+| headless pump | 无窗口驱动控制台跑固定帧数 | `ConsoleApp(headless=True).pump(frames) -> stats` |
+| evidence JSON | P2 验收落盘证据 | 固定 key：`pass/received/valid/bad/render_fps/frames/reset` |
+| implicit reset | 丢掉 reset 包时的兜底 | `episode` 缺失/≤当前值或 `seq` 回退 → 清空并记日志 |
