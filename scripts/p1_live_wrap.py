@@ -45,6 +45,27 @@ DEFAULT_LOG = Path(
 RE_PAUSED = re.compile(r"paused=(True|False)")
 RE_TS = re.compile(r"\bts=([\d.]+)")
 
+# Only steady-state training lines count toward paused_ok / ts_ok.
+# Everything else is a transition snapshot recorded *before* the fix takes
+# effect (entry-before: paused=True/ts=0) or *before* the watchdog clears a
+# damage/death 0-multiplier (watchdog-before: ts=0). Counting those as failures
+# was the 2026-11-23 false-negative (see 5.6 CHANGELOG-2).
+STEADY_MARKERS = ("[pix:tick]", "[pix:watchdog-after]", "[diag] ts=")
+TRANSIENT_MARKERS = (
+    "[pix:mode-before", "[pix:mode-after",
+    "[pix:entry-before", "[pix:entry-after",
+    "[pix:watchdog-before", "[pix:focus-",
+)
+
+
+def classify_log_line(line: str) -> str:
+    """Return 'steady', 'transient', or 'other' for a BepInEx log line."""
+    if any(m in line for m in TRANSIENT_MARKERS):
+        return "transient"
+    if any(m in line for m in STEADY_MARKERS):
+        return "steady"
+    return "other"
+
 
 def udp_collect(port: int, stop: threading.Event, out: list[dict]) -> None:
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -107,6 +128,8 @@ def main() -> int:
     paused_true = 0
     ts_samples = 0
     ts_bad = 0
+    transient_paused_true = 0  # entry-before / mode-before / focus transitions
+    transient_ts_bad = 0       # entry-before / watchdog-before snapshot values
 
     base = EtgGymEnv(host=args.host, port=args.port)
     tel = Telemetry(enabled=True, port=args.udp_port)
@@ -153,18 +176,34 @@ def main() -> int:
     # Paused/ts evidence from the game log (works in --no-udp mode too).
     lines, _ = tail_log(args.log, log_offset)
     for line in lines:
+        kind = classify_log_line(line)
+        if kind == "other":
+            continue
         m = RE_PAUSED.search(line)
+        ts_m = RE_TS.search(line)
+        is_paused_true = bool(m and m.group(1) == "True")
+        is_ts_bad = False
+        if ts_m:
+            try:
+                is_ts_bad = abs(float(ts_m.group(1)) - 1.0) > 0.01
+            except ValueError:
+                is_ts_bad = True
+        if kind == "transient":
+            # Snapshots taken before the restore / watchdog acts: expected to
+            # be paused or ts=0; audit them but never fail the run.
+            if is_paused_true:
+                transient_paused_true += 1
+            if is_ts_bad:
+                transient_ts_bad += 1
+            continue
+        # steady-state training lines are the only pass/fail evidence
         if m:
             paused_samples += 1
-            if m.group(1) == "True":
+            if is_paused_true:
                 paused_true += 1
-        m = RE_TS.search(line)
-        if m:
+        if ts_m:
             ts_samples += 1
-            try:
-                if abs(float(m.group(1)) - 1.0) > 0.01:
-                    ts_bad += 1
-            except ValueError:
+            if is_ts_bad:
                 ts_bad += 1
 
     resets = [p for p in packets if p.get("type") == "reset"]
@@ -196,6 +235,8 @@ def main() -> int:
         "ts_samples": ts_samples,
         "ts_bad": ts_bad,
         "ts_ok": ts_ok,
+        "transient_paused_true": transient_paused_true,
+        "transient_ts_bad": transient_ts_bad,
     }
     if args.no_udp:
         # Frozen 5.6-C: no dependency on this process receiving UDP.

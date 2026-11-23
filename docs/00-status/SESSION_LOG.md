@@ -512,3 +512,17 @@
 - **验收结果**：`p2_smoke` `pass=true`、10/10 checks 全绿——3 帧手算逐格 `diff=0`（含敌人移动帧 enemy 格位变化）、四通道 sum>0、`ticks_per_s=46863`、`SDL_VIDEODRIVER=dummy`；B：`received=106/valid=101/bad=5`、reset `traj_before=50→after=0`、`episode=2`（不本地 +1）、`steps=50`、首包无 reset log。UI dummy 渲染一帧 OK；第二实例 bind 失败 exit 2（WinError 10048）。所有脚本 `py_compile` 通过。
 - **文档**：`S2.5-console.md` 追加 `CHANGELOG-1`（`episode≤current` 细化为 `episode!=current`）；`STATE.md` 更新为 A/B 全绿、C/D 待验。
 - **待验**：实机三帧对照、`obs_per_s_after≥0.95×before`、6×60s 性能中位数、控制台打开/点击后 `paused=False ts=1`；需用户在游戏 1-1 布场后配合跑 `console.py` + `p1_live_wrap --no-udp`。未进 P3。
+
+---
+
+## 2026-11-23 实机 C 首跑 + 采样口径修正（CHANGELOG-2）
+
+- **用户跑完实机**：`console.py` + `p1_live_wrap --no-udp --session-root artifacts/sessions --resets 2 --duration 45` → `artifacts/p1_live_wrap.json`：45.01s / 2019 obs / 44.85 obs/s / 0 重连 / 2 reset / UDP 发 2021 / JSONL 2019 行，但 `paused_ok=false ts_ok=false pass=false`。
+- **诊断（基于日志证据，未改代码前）**：3 次 `paused=True` 全在 `[pix:mode-before/after:tcp-connect]` 与 `[pix:entry-before]`（ADR-031 复位前快照）；12 次 `[pix:watchdog-before] ts=0` 是受击 0 乘数、对应 12× `[pix:watchdog-after] ts=1`；稳态 `[diag]` 45/45 + `[pix:tick]` 45/45 全 `paused=False ts=1`，且 28 条 diag 的 foreground 是 `ETG RL Console (read-only)` —— 控制台开+点击期间游戏未暂停。属采样口径假阴性，非回归。
+- **用户批准**：`批准并实施`（修采样口径 + 补实机帧对照）。
+- **改动**：
+  - `scripts/p1_live_wrap.py`：新增 `classify_log_line`，只把 `[pix:tick]` / `[pix:watchdog-after]` / `[diag] ts=` 计为稳态证据；`mode-*` / `entry-*` / `watchdog-before` / `focus-*` 归入 `transient_*` 计数单独审计、不进 pass。
+  - `scripts/p2_live_frame_check.py`（新）：按 seq 从 JSONL 抽首/中/末 3 帧，`project_cells` 与独立手算坐标表逐格对照，差异非 0 打印 seq 并 fail。
+  - `S2.5-console.md` 追加 `CHANGELOG-2`。
+- **验证**：`p2_live_frame_check` 对真实 session `20261123_161914_106463`（2019 帧）3 帧 seq 5/1014/2024 逐格 diff=0、四通道非空、`pass=true`；用新口径回放日志稳态 102 样本全绿、transient 记录 3/15；重算实机 `pass=true`。`p2_smoke` 回归 10/10 仍全绿。
+- **待**：性能 D（同 seed 6×60s 中位数、`obs_per_s_after≥0.95×before`）需用户专门跑；未进 P3。
