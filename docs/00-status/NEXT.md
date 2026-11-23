@@ -102,8 +102,8 @@ recorder 2 episodes / 200 lines / 400200B / schema etggym.step.v1
 
 ## 任务 2：S2.5-P2 控制台 MVP
 
-**状态**：🟡 验收标准已按 Stage 5–9 审查修订（2026-11-22），待实现  
-**详细方案**：`docs/20-tasks/S2.5-console.md` 第 5 节；**冻结验收**：同文档 5.6 节  
+**状态**：🟡 已实现，A/B 离线全绿；实机 C + 性能 D 待用户配合（2026-11-23）  
+**详细方案**：`docs/20-tasks/S2.5-console.md` 第 5 节；**冻结验收**：同文档 5.6 节（含 CHANGELOG-1）  
 **审查记录**：`artifacts/reviews/P2/`（zoom_out / comprehension / critic / intermediate / implementation_readiness / goldfish_review_report）
 
 **文件**
@@ -119,8 +119,8 @@ recorder 2 episodes / 200 lines / 400200B / schema etggym.step.v1
 - **不做** Start/Stop/Record、难度面板、动作概率、PPO 指标。
 
 **验收（以 5.6 节为准）**
-- [ ] **A 离线投影**：新增 `artifacts/obs_v2_near_wall.json`；`obs_v2_sample` 用于敌/弹，near-wall 用于墙；`pack_step` → `payload_to_raw` → `project_cells`；墙/敌/弹每通道 `sum>0`；与手算坐标逐格相等；3 帧；`ConsoleApp(headless=True).pump(datagrams: bytes|dict)` ≥20 ticks/s；证据含 `ticks_per_s/channels`。
-- [ ] **B Headless reset**：50 step(ep=1) → reset(ep=2) → 50 step；5 个坏包；`received=106`、`valid=101`、`bad=5`；reset 后本局指标/轨迹清零；Episode 显示 payload `episode=2`（不本地 +1）；首包只初始化；证据 JSON + `exit 0/1`。
+- [x] **A 离线投影**：新增 `artifacts/obs_v2_near_wall.json`；`obs_v2_sample` 用于敌/弹，near-wall 用于墙；`pack_step` → `payload_to_raw` → `project_cells`；墙/敌/弹每通道 `sum>0`；与手算坐标逐格相等；3 帧；`ConsoleApp(headless=True).pump(datagrams: bytes|dict)` ≥20 ticks/s；证据含 `ticks_per_s/channels`。**通过**：3 帧 diff=0、四通道 wall=768/enemy=1/bullet=2/player=1、敌人移动帧 OK、`ticks_per_s=46863`。
+- [x] **B Headless reset**：50 step(ep=1) → reset(ep=2) → 50 step；5 个坏包；`received=106`、`valid=101`、`bad=5`；reset 后本局指标/轨迹清零；Episode 显示 payload `episode=2`（不本地 +1）；首包只初始化；证据 JSON + `exit 0/1`。**通过**：10/10 checks 全绿（`artifacts/p2_console_smoke.json` `pass=true`）。
 - [ ] **C 实机**：`p1_live_wrap --no-udp --session-root artifacts/sessions --resets 2 --duration 45 --out artifacts/p1_live_wrap.json`；`--no-udp` 只跳接收线程，telemetry 仍发；控制台是唯一 8767 binder；pass = `count>0 and obs_per_s>10 and reconnects==0 and paused_ok`；按 `seq` 对齐 3 帧并与手算坐标表逐格相等；控制台打开/点击后游戏 `paused=False ts=1`；开启前后 30s `obs_per_s_after ≥ 0.95*before`；强杀控制台后训练 `pass=true`。
 - [ ] **D 性能**：同 seed `20261108` 3×60s 无控制台 / 有控制台，取 `obs_per_s` 中位数；`median_with ≥ 0.95*median_without`；`render_fps ≥ 10`（5s 窗口）。
 - [ ] 不改 C# 插件；不改 P1/P1.5 payload schema；不做 P3/P4。

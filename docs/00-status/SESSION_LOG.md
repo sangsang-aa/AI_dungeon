@@ -494,3 +494,21 @@
 - **其他 R2 修复**：墙公式补 `base_x/base_y`；`world_to_cell` 统一 mask/轨迹；状态阈值 0.5s；episode/seq gap 公式；pump 接受 bytes|dict；evidence keys 补 `ticks_per_s/channels/live/perf`；3 帧改与手算表比对；obs_rate 前后 30s 基线；build order 把 `app.py` 提前；§8 标 `p1_live_wrap` Modify。
 - **验证**：P2 段无 `valid=100/received=105/episode +1` 残留；代码围栏 36（偶数）；Markdown 链接检查通过。
 - **下一步**：实现 P2，先做 `payload_to_raw` / `world_to_cell` / `project_cells` 离线 fixture。
+
+---
+
+## 2026-11-23 S2.5-P2 控制台 MVP 实现（离线 A + headless B 通过）
+
+- **用户指令**：`开始`（批准按 5.6 Build order 实现）。
+- **实现文件**：
+  - `python/console/__init__.py` / `map_view.py`：`payload_to_raw` / `world_to_cell` / `project_cells` 全部委托 `obs.grid_obs`，无第二套坐标公式；`draw_map` 画四 mask + world 轨迹（alpha 255→0）；颜色集中定义。
+  - `python/console/receiver.py`：UDP drain + 5 类坏包校验（非 UTF-8 / 非 JSON / 缺 schema|type|player|room / schema 错 / type 错）；**去掉 `SO_REUSEADDR`**——Windows 上它会让第二实例 bind 成功，违反 5.1「第二实例 exit 2」。
+  - `python/console/app.py`：`ConsoleState`（episode 只显示 payload、隐式 reset 用 `ep != current` 或 seq 回退，见 5.6 CHANGELOG-1）+ `ConsoleApp(headless=True).pump()`（在 pygame.init 前设 `SDL_VIDEODRIVER=dummy`）+ live `run()`。
+  - `python/console/ui.py`：1280×720，512×512 地图 + Episode 面板 + status/log；中文字体 msyh.ttc 缺失时**标签切英文**；`set_dpi_awareness()`。
+  - `scripts/console.py`：启动入口，bind 失败 `exit 2`。
+  - `scripts/p2_smoke.py`：验收 A/B，产出 `artifacts/p2_console_smoke.json`。
+  - `scripts/p1_live_wrap.py`：新增 `--no-udp`（不 bind 8767，telemetry 仍发）、`--session-root`、`--resets`；`--no-udp` pass 按 5.6-C。
+  - `artifacts/obs_v2_near_wall.json`：基于 sample 把玩家移到 (43,73) 近墙处，四通道 wall=768/enemy=1/bullet=2/player=1。
+- **验收结果**：`p2_smoke` `pass=true`、10/10 checks 全绿——3 帧手算逐格 `diff=0`（含敌人移动帧 enemy 格位变化）、四通道 sum>0、`ticks_per_s=46863`、`SDL_VIDEODRIVER=dummy`；B：`received=106/valid=101/bad=5`、reset `traj_before=50→after=0`、`episode=2`（不本地 +1）、`steps=50`、首包无 reset log。UI dummy 渲染一帧 OK；第二实例 bind 失败 exit 2（WinError 10048）。所有脚本 `py_compile` 通过。
+- **文档**：`S2.5-console.md` 追加 `CHANGELOG-1`（`episode≤current` 细化为 `episode!=current`）；`STATE.md` 更新为 A/B 全绿、C/D 待验。
+- **待验**：实机三帧对照、`obs_per_s_after≥0.95×before`、6×60s 性能中位数、控制台打开/点击后 `paused=False ts=1`；需用户在游戏 1-1 布场后配合跑 `console.py` + `p1_live_wrap --no-udp`。未进 P3。
