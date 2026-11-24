@@ -526,3 +526,19 @@
   - `S2.5-console.md` 追加 `CHANGELOG-2`。
 - **验证**：`p2_live_frame_check` 对真实 session `20261123_161914_106463`（2019 帧）3 帧 seq 5/1014/2024 逐格 diff=0、四通道非空、`pass=true`；用新口径回放日志稳态 102 样本全绿、transient 记录 3/15；重算实机 `pass=true`。`p2_smoke` 回归 10/10 仍全绿。
 - **待**：性能 D（同 seed 6×60s 中位数、`obs_per_s_after≥0.95×before`）需用户专门跑；未进 P3。
+
+---
+
+## 2026-11-24 S2.5-P2 性能 D 验收通过（P2 全绿收官）
+
+- **前置**：用户启动游戏（PID 35320，9:52:15），插件 `[S1-C] TCP listening on 8765`、布场完成（3 敌人 / timescale=1），Python socket 验证 8765 可连。
+- **离线回归（先跑）**：`p1_smoke`（200/200、0 丢包）、`p1_wrap_test`（3 局×50 步）、`p2_smoke`（10/10）、`p2_live_frame_check`（3 帧 diff=0）全绿。
+- **性能 D 执行**：
+  - 无控制台组（3×60s，seed 20261108，`--no-udp`）：`44.92 / 44.89 / 44.78`，中位 **44.89**；全 `pass=true / 0 重连`。
+  - 有控制台组：后台启动 `scripts/console.py`（确认 UDP 8767 已 bind、WinError 10048 反证），同参数 3×60s：`44.93 / 44.77 / 44.91`，中位 **44.91**；全 `pass=true / 0 重连`。
+  - 判定：`median_with 44.91 ≥ 0.95×44.89=42.645`，比值 **1.0004**，控制台对训练速率无可见影响。
+  - 渲染帧率：dummy driver 5s 窗口，`draw()+flip()+clock.tick(30)` 151 帧 / 5.027s → `render_fps=30.04 ≥ 10`。
+  - 控制台后台任务已 TaskStop 清理。
+- **证据**：`artifacts/p2_perf.json`（`pass=true`，含两组各 3 次明细 / 中位数 / 阈值 / 比值 / render_fps）；中间产物 `artifacts/perf_without_{1,2,3}.json`、`artifacts/perf_with_{1,2,3}.json`（artifacts 已 gitignore，不入库）。
+- **文档**：`STATE.md` / `NEXT.md` 更新为 P2 全绿、下一步 P3。无代码改动，无需 ADR。
+- **结论**：S2.5-P2 控制台 MVP 四项验收（A 离线 / B headless / C 实机 / D 性能）全部通过。下一步待用户确认进入 P3 难度面板（先写验收标准再动代码）。

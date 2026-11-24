@@ -3,9 +3,9 @@
 > 这是项目的“唯一事实来源”。
 > 每次会话结束更新；新会话先读它，不要靠聊天记录回忆。
 
-- **更新时间**：2026-11-23
-- **当前阶段**：S2.5 P2 控制台 MVP 已实现，A/B 离线 + 实机 C（数据/帧对照）通过；性能 D 待专门跑，未进 P3
-- **一句话**：P0/P1/P1.5 + 黑屏修复全部实机通过；P2 只读控制台 `p2_smoke` A/B 10/10 全绿，实机 45s `44.85 obs/s / 0 重连 / 2 reset` + 帧对照 3 帧逐格 diff=0，稳态 102 样本全 `paused=False ts=1`；首跑假阴性由采样口径修正（CHANGELOG-2），重算 `pass=true`。性能 D（6×60s 中位数）待专门跑。
+- **更新时间**：2026-11-24
+- **当前阶段**：S2.5 P2 控制台 MVP **全部验收通过**（A/B 离线 + 实机 C + 性能 D），P2 完成，下一步 P3 难度面板
+- **一句话**：P0/P1/P1.5 + 黑屏修复全部实机通过；P2 只读控制台 `p2_smoke` A/B 10/10 全绿，实机 45s `44.85 obs/s / 0 重连 / 2 reset` + 帧对照 3 帧逐格 diff=0、稳态 102 样本全 `paused=False ts=1`；性能 D 同 seed 6×60s 中位数 `44.89（无）vs 44.91（有）`、比值 1.0004、`render_fps=30.04`，`p2_perf.json pass=true`。P2 全绿，未进 P3。
 
 ---
 
@@ -38,7 +38,7 @@
 | S2.5 训练黑屏修复（Pixelator 入场复位） | ✅ 实机通过（含手动 Esc 回归） | ADR-031：日志证实接入前 `fade=0/sat=0/paused=True`，训练 ON 后某处 `ForceUnpause` 只恢复 saturation 不恢复 fade → 世界全黑；手动 Esc 恢复是 `PixelateCR` 首帧写回 `fade=1`。现仅在 OFF→ON 入场时 `ForceUnpause` + `ClearAllMultipliers` + `fade/sat/overrideTileScale=1` + `overridePause=false`，之后不再干预（手动 Esc 仍放行）。Debug/Release 编译 0 错 0 警；Release DLL 已部署（73728B，SHA256 `4C154798…23D0D1`）。**实机复验通过**：`[pix:entry-before]` `fade=0/sat=0/paused=True` → `[pix:entry-after:tcp-connect]` `fade=1.000/sat=1.000/paused=False/ts=1.00`；训练全程 `[pix:tick]` 均 `fade=1.000`，不再黑屏；`p1_live_wrap_fixed.json` 30.51s/1346 obs/0 重连/UDP 1347 全收/JSONL 1346 行/`pass=true`；用户确认训练中按 Esc 仍能弹出暂停菜单（ADR-029b 未回归） |
 | S2.5-P2 审查（Stage 5–9） | ✅ 完成 | `artifacts/reviews/P2/`：zoom_out / comprehension / critic / intermediate / implementation_readiness / goldfish_review_report；结论：按原稿不可实现，已收敛 |
 | S2.5-P2 复审（Stage 9 Round 2） | ✅ 完成（R2 已修） | `implementation_readiness_report_round2.md`：上一轮 4 Blocker 2 修/1 部分/1 接口；新增 4 Blocker（near-wall fixture、106/101/5、reset 语义、`--no-udp` pass）已修 |
-| S2.5-P2 Pygame 控制台 MVP | ✅ 功能通过（A/B/C 数据+帧对照）；性能 D 待专门跑 | ADR-032：`python/console/`（`map_view` 统一投影链 / `receiver` 校验 / `app` headless pump / `ui` 1280×720 + 中文字体回退英文）+ `scripts/console.py`（第二实例 exit 2）+ `scripts/p2_smoke.py` + `p1_live_wrap --no-udp/--session-root/--resets` + `p2_live_frame_check.py`。**A/B**：`p2_smoke` 10/10 全绿（3 帧手算逐格一致、四通道 sum>0、`ticks_per_s=46863`、`106/101/5`、reset `traj 50→0`、`episode=2`、首包无 reset log）。**实机 C**：45.01s/2019 obs/44.85 obs/s/0 重连/2 reset/UDP 发 2021/JSONL 2019 行；控制台开+点击后 game `paused=False ts=1`（diag 45/45、`[pix:tick]` 45/45），`[pix:watchdog-before]` 12×ts=0→after 12×ts=1；帧对照 3 帧 seq 5/1014/2024 逐格 diff=0、四通道非空（`p2_live_frame_check.json pass=true`）。首跑 `pass=false` 是采样口径假阴性（3×entry-before + 12×watchdog-before 被当稳态），5.6 `CHANGELOG-2` 修正后重算 `pass=true`。**待**：`obs_per_s_after≥0.95×before` + 6×60s 中位数 D |
+| S2.5-P2 Pygame 控制台 MVP | ✅ **全部通过**（A/B/C/D） | ADR-032：`python/console/`（`map_view` 统一投影链 / `receiver` 校验 / `app` headless pump / `ui` 1280×720 + 中文字体回退英文）+ `scripts/console.py`（第二实例 exit 2）+ `scripts/p2_smoke.py` + `p1_live_wrap --no-udp/--session-root/--resets` + `p2_live_frame_check.py`。**A/B**：`p2_smoke` 10/10 全绿（3 帧手算逐格一致、四通道 sum>0、`ticks_per_s=46863`、`106/101/5`、reset `traj 50→0`、`episode=2`、首包无 reset log）。**实机 C**：45.01s/2019 obs/44.85 obs/s/0 重连/2 reset/UDP 发 2021/JSONL 2019 行；控制台开+点击后 game `paused=False ts=1`（diag 45/45、`[pix:tick]` 45/45），`[pix:watchdog-before]` 12×ts=0→after 12×ts=1；帧对照 3 帧 seq 5/1014/2024 逐格 diff=0、四通道非空（`p2_live_frame_check.json pass=true`）。首跑 `pass=false` 是采样口径假阴性（3×entry-before + 12×watchdog-before 被当稳态），5.6 `CHANGELOG-2` 修正后重算 `pass=true`。**性能 D**：同 seed 20261108，无控制台 3×60s `44.92/44.89/44.78`、有控制台 3×60s `44.93/44.77/44.91`，中位数 `44.89 vs 44.91`（阈值 42.645、比值 1.0004），6 次全 `pass=true / 0 重连`；`render_fps=30.04≥10`（5s/151 帧）。证据 `artifacts/p2_perf.json pass=true` |
 | S2.5-P3 难度面板 | ⬜ 未开始 | 危险度 / entropy / value |
 | S2.5-P4 启停 + 回放 | ⬜ 未开始 | Start/Stop + JSONL 回放 |
 | S3-A 决策频率 15Hz + dt reward + 2D 动作 | ⏸ 等 S2.5 | 见 `docs/20-tasks/S3-ppo.md` |

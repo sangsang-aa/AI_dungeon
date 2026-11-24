@@ -3,8 +3,8 @@
 > 最多 3 个任务。按顺序做，完成一个再开下一个。
 > 每个任务必须先写验收标准，再写代码。
 
-- **更新时间**：2026-11-22
-- **当前阶段**：S2.5 P1.5 实机通过；P2 验收标准已冻结，待实现
+- **更新时间**：2026-11-24
+- **当前阶段**：S2.5 P2 控制台 MVP 全部验收通过（A/B/C/D）；下一步 P3 难度面板
 - **总目标**：在进入 S3 PPO 前，先做到“后台训练不暂停 + 本地 Pygame 控制台可看地图/指标/难度”。
 
 ---
@@ -16,7 +16,7 @@
 | P0 后台训练 | ✅ 通过 | 30min：80890 obs / 0 重连 / `watchdog_unpause=0` / 失焦 1793 条全绿 |
 | P1 遥测 + 录制 | ✅ 完成 | `p1_smoke` 200/200；实机 1378/1378、0 丢包、3 帧位置精确 |
 | P1.5 集成层 | ✅ 完成（实机通过） | `p1_live_wrap` 30s/1344 obs/0 重连/UDP 全收/`pass=true` |
-| P2 控制台 MVP | 🟡 验收标准已冻结 / 待实现 | `docs/20-tasks/S2.5-console.md` 5.6 节；见任务 2 |
+| P2 控制台 MVP | ✅ 全部通过（A/B/C/D） | `p2_smoke` 10/10、实机帧对照 3 帧 diff=0、性能 D 中位数 44.89 vs 44.91；`artifacts/p2_perf.json pass=true` |
 | P3/P4 难度 + 启停/回放 | ⬜ 未开始 | 见任务 3 |
 
 ### P1 复核结论（2026-11-21）
@@ -102,7 +102,7 @@ recorder 2 episodes / 200 lines / 400200B / schema etggym.step.v1
 
 ## 任务 2：S2.5-P2 控制台 MVP
 
-**状态**：🟡 已实现，A/B 离线全绿；实机 C + 性能 D 待用户配合（2026-11-23）  
+**状态**：✅ 全部验收通过（A/B/C/D），2026-11-24  
 **详细方案**：`docs/20-tasks/S2.5-console.md` 第 5 节；**冻结验收**：同文档 5.6 节（含 CHANGELOG-1）  
 **审查记录**：`artifacts/reviews/P2/`（zoom_out / comprehension / critic / intermediate / implementation_readiness / goldfish_review_report）
 
@@ -121,8 +121,8 @@ recorder 2 episodes / 200 lines / 400200B / schema etggym.step.v1
 **验收（以 5.6 节为准）**
 - [x] **A 离线投影**：新增 `artifacts/obs_v2_near_wall.json`；`obs_v2_sample` 用于敌/弹，near-wall 用于墙；`pack_step` → `payload_to_raw` → `project_cells`；墙/敌/弹每通道 `sum>0`；与手算坐标逐格相等；3 帧；`ConsoleApp(headless=True).pump(datagrams: bytes|dict)` ≥20 ticks/s；证据含 `ticks_per_s/channels`。**通过**：3 帧 diff=0、四通道 wall=768/enemy=1/bullet=2/player=1、敌人移动帧 OK、`ticks_per_s=46863`。
 - [x] **B Headless reset**：50 step(ep=1) → reset(ep=2) → 50 step；5 个坏包；`received=106`、`valid=101`、`bad=5`；reset 后本局指标/轨迹清零；Episode 显示 payload `episode=2`（不本地 +1）；首包只初始化；证据 JSON + `exit 0/1`。**通过**：10/10 checks 全绿（`artifacts/p2_console_smoke.json` `pass=true`）。
-- [x] **C 实机（数据 + 帧对照通过；性能对照待补）**：`p1_live_wrap --no-udp --session-root artifacts/sessions --resets 2 --duration 45 --out artifacts/p1_live_wrap.json`；45s/2019 obs/44.85 obs/s/0 重连/2 reset；控制台开+点击后稳态 102 样本全 `paused=False ts=1`；`p2_live_frame_check.py` 按 seq 抽 3 帧逐格 diff=0（`pass=true`）。首跑假阴性由 `CHANGELOG-2` 修正采样口径后重算 `pass=true`。**仍待**：开启前后 30s `obs_per_s_after ≥ 0.95*before`、强杀控制台后训练 `pass=true`。
-- [ ] **D 性能**：同 seed `20261108` 3×60s 无控制台 / 有控制台，取 `obs_per_s` 中位数；`median_with ≥ 0.95*median_without`；`render_fps ≥ 10`（5s 窗口）。
+- [x] **C 实机**：`p1_live_wrap --no-udp --session-root artifacts/sessions --resets 2 --duration 45 --out artifacts/p1_live_wrap.json`；45s/2019 obs/44.85 obs/s/0 重连/2 reset；控制台开+点击后稳态 102 样本全 `paused=False ts=1`；`p2_live_frame_check.py` 按 seq 抽 3 帧逐格 diff=0（`pass=true`）。首跑假阴性由 `CHANGELOG-2` 修正采样口径后重算 `pass=true`。
+- [x] **D 性能**：同 seed `20261108` 无控制台 3×60s `44.92/44.89/44.78`（中位 44.89）vs 有控制台 3×60s `44.93/44.77/44.91`（中位 44.91），阈值 42.645、比值 1.0004；6 次全 `pass=true / 0 重连`；`render_fps=30.04≥10`（5s/151 帧）。证据 `artifacts/p2_perf.json pass=true`。
 - [ ] 不改 C# 插件；不改 P1/P1.5 payload schema；不做 P3/P4。
 
 **预计**：2–3 天（做完范围减法后；1–1.5 天只适用于更小的静态帧版本）
