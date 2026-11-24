@@ -546,3 +546,20 @@
   - 先做 JSONL 回放、不做 live（用户明确要 PPO 前实时控制台；回放留 P4）。
   - 加 `type=train` 包送 PPO 指标（P3/S3 再说）。
   - 给 `pack_step` 加 damage 字段（P2 用 HP 差分，避免改 schema）。
+
+---
+
+## ADR-033 控制台不显示坑洞/陷阱/障碍（数据源缺失，维持 ADR-032 约束）
+
+- **日期**：2026-11-24
+- **状态**：已采纳（否决新增显示需求）
+- **背景**：
+  - 用户反馈：P2 控制台画面缺少坑洞、陷阱、障碍物等环境危险物。
+  - 只读调查定性：**不是渲染 bug**。`pack_step` 的 `room` 只有 `walls`/`enemies`，C# payload 从未采集 hazard；`obs.grid_obs` 的 7 通道只实现了 0/1/2/6，通道 3/4/5 是空的（原规划 5=陷阱）。控制台没有数据可画。
+  - 游戏侧数据可获得：`DungeonData.GetCellTypeSafe() == CellType.PIT`（坑洞）、cell 的 `containsTrap` / `IsTrapZone` / `doesDamage`（陷阱）、`breakable`（障碍），均为 1m cell。
+- **决定**：**不做**。不改 `Plugin.cs`、不改 `pack_step` payload、不改 ADR-032 冻结的 schema；控制台维持墙/敌/弹/玩家四通道。用户明确选择“不做，理由是会打破之前的约束”。
+- **理由**：ADR-032 后果条明确“不改 C# 插件与 P1/P1.5 schema”；P2 已全绿收官（含性能 D），为一个显示增强去动上游采集链、重编译部署 DLL，收益/风险不划算，且会破坏已冻结的验收口径。
+- **后果**：控制台仍无法看到环境危险物；S3 PPO 若需要 hazard 感知，须作为新任务重新走 ADR（届时通道 5 语义已规划为陷阱，可低成本接入）。
+- **替代（已否决）**：
+  - 加 `room.hazards:[[x,y,type]]` 到 C# payload（否决：改 C# + 改 schema，打破 ADR-032）。
+  - 只改显示层画空通道 3/4/5（否决：当前数据为空，无可见变化，属假修复）。

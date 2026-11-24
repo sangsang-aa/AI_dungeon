@@ -138,3 +138,5 @@
 | headless pump | 无窗口驱动控制台跑固定帧数 | `ConsoleApp(headless=True).pump(frames) -> stats` |
 | evidence JSON | P2 验收落盘证据 | 固定 key：`pass/received/valid/bad/render_fps/frames/reset` |
 | implicit reset | 丢掉 reset 包时的兜底 | `episode` 缺失/≤当前值或 `seq` 回退 → 清空并记日志 |
+
+| hazard / 环境危险物 | 坑洞/陷阱/障碍 | 控制台 P2 **不显示**（ADR-033：C# 未采集，通道 3/4/5 空置）；游戏侧对应 CellType.PIT / IsTrapZone / breakable |

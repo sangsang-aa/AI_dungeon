@@ -542,3 +542,5 @@
 - **证据**：`artifacts/p2_perf.json`（`pass=true`，含两组各 3 次明细 / 中位数 / 阈值 / 比值 / render_fps）；中间产物 `artifacts/perf_without_{1,2,3}.json`、`artifacts/perf_with_{1,2,3}.json`（artifacts 已 gitignore，不入库）。
 - **文档**：`STATE.md` / `NEXT.md` 更新为 P2 全绿、下一步 P3。无代码改动，无需 ADR。
 - **结论**：S2.5-P2 控制台 MVP 四项验收（A 离线 / B headless / C 实机 / D 性能）全部通过。下一步待用户确认进入 P3 难度面板（先写验收标准再动代码）。
+
+- **同日追加（ADR-033，需求否决）**：用户反馈控制台缺坑洞/陷阱/障碍显示。只读调查确认非渲染 bug——`pack_step` 的 `room` 无 hazard 字段、`obs.grid_obs` 通道 3/4/5 空置，控制台无数据可画；游戏侧 `CellType.PIT` / `IsTrapZone` / `breakable` 可取但须改 C#。向用户提“加 room.hazards + 补 ADR-033”方案，用户两次拒绝（“不做，原因在于会打破之前的约束”/“不做”）。已按 ADR-033 记录否决，代码零改动。
