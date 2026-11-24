@@ -4,8 +4,8 @@
 > 每个任务必须先写验收标准，再写代码。
 
 - **更新时间**：2026-11-24
-- **当前阶段**：S2.5 P2 控制台 MVP 全部验收通过（A/B/C/D）；下一步 P3 难度面板
-- **总目标**：在进入 S3 PPO 前，先做到“后台训练不暂停 + 本地 Pygame 控制台可看地图/指标/难度”。
+- **当前阶段**：S2.5 全部收官；P3/P4 因依赖不存在的 PPO 模型而延后，现按用户确认进入 **S3-A（15Hz 决策 + dt 奖励 + 2D 动作）**
+- **总目标**：先把决策频率/奖励/动作口径冻结（ADR-034），再进入 S3-B PPO 训练；P3 难度面板依赖 PPO 模型，S3-B 之后再排。
 
 ---
 
@@ -151,13 +151,31 @@ recorder 2 episodes / 200 lines / 400200B / schema etggym.step.v1
 
 ---
 
-## S3 之后（暂不进 NEXT）
+## 任务 4：S3-A 决策频率 + 奖励尺度 + 2D 动作
 
-S2.5 完成后，切到 `docs/20-tasks/S3-ppo.md`：
+**状态**：🟡 已实现，离线 A 全绿 + Release DLL 已部署；实机 B/C/D 待用户布场后跑（2026-11-24）  
+**方案**：`docs/20-tasks/S3-ppo.md` 第 1 节；**冻结验收**：同文档 1.5 节；**决策**：ADR-034
 
-1. S3-A 决策频率 15Hz + dt reward + 2D 动作
-2. S3-B 首次 PPO 500k + 20 局评估
-3. S3-C 调优 / 课程
+**改什么**
+- C# `Plugin.cs`：拆 `TickTcp`（每帧应用动作、scaled `Time.time` 15Hz 发布 obs，禁止补发）；新增 `[Training] Timescale`，watchdog/入场恢复配置值。
+- Python `env.py`：dt reward（cap 200ms、clip `[-12,2]`、`near_miss=0`、`dt_clipped_steps`）；`wrappers.py`：`DemoAActionWrapper([9,2])`（roll+move=0 → move=3、aim=0）。
+- `scripts/s3_acceptance.py`：offline / live / baseline / soak 四种模式，证据 JSON。
+
+**验收（摘要，详见 1.5）**
+- [x] A 离线：动作映射 4 例逐条断言、dt 15 步合计 1.0 / cap 0.2 / clip `[-12,2]` / near_miss=0；`s3_acceptance_offline.json pass=true`。
+- [ ] B 实机 60s：810–900 步、13.5–16.5Hz、`dt_clipped_steps=0`、0 重连、稳态 `paused=False ts=<cfg>`、无射击。
+- [ ] C 随机基线 10 局：`mean_steps≈300`（250–350）、reward 口径核对。
+- [ ] D 10 分钟 soak：0 重连、obs 间隔 ≤5s。
+
+**不做**：S3-B PPO 本体 / 2x 训练、P3/P4、hazard（ADR-033）、改 obs 维度或 payload schema。
+
+---
+
+## S3 后续（暂不进 NEXT）
+
+1. S3-B 首次 PPO 500k + 20 局评估（依赖 S3-A 全绿）
+2. S3-C 调优 / 课程
+3. P3 难度面板 / P4 启停回放（依赖 PPO 模型存在）
 
 ---
 

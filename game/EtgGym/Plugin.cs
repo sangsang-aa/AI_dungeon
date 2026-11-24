@@ -70,6 +70,11 @@ namespace EtgGym
         private float _forceFireDownUntil;
         private float _forceFireUpUntil;
         private bool _tcpWasConnected;
+        // S3-A (ADR-034): fixed 15 Hz decisions on SCALED game time. Actions are
+        // applied every frame; only observation publication follows this clock.
+        private const float DecisionInterval = 1f / 15f;
+        private float _nextDecisionTime;
+        private float _configuredTimescale = 1f;
         private int _lastResetSeq = -1;
         private int _tcpResetAckSeq = -1;
         private bool _tcpResetOk;
@@ -206,6 +211,10 @@ namespace EtgGym
                     "Reinitialize the player's guns during boot. Can disturb hand/gun local offsets.").Value;
                 _pauseWatchdog = Config.Bind("Training", "PauseWatchdog", true,
                     "Force-unpause when focus loss freezes the game. Does NOT set PreventPausing.").Value;
+                // ADR-034: the watchdog/entry restore target is configurable, not a
+                // hardcoded 1f. S3-A uses 1; S3-B switches this to 2 for 2x training.
+                _configuredTimescale = Mathf.Clamp(Config.Bind("Training", "Timescale", 1f,
+                    "Time.timeScale restored on training entry and by the pause watchdog (S3-A=1, S3-B=2).").Value, 0.1f, 4f);
                 _keepFocus = Config.Bind("Training", "KeepGameFocused", true,
                     "Restore/foreground the game window periodically (unattended training).").Value;
                 _windowed = Config.Bind("Training", "Windowed", true,
@@ -223,7 +232,8 @@ namespace EtgGym
                 _tcpWasConnectedForMode = false;
                 Logger.LogInfo("[BOOT] AutoBoot=" + autoBoot + " BootInvulnerable=" + _bootInvulnerable
                     + " BootResetGuns=" + _bootResetGuns
-                    + " PauseWatchdog=" + _pauseWatchdog + " KeepGameFocused=" + _keepFocus
+                    + " PauseWatchdog=" + _pauseWatchdog + " Timescale=" + _configuredTimescale
+                    + " KeepGameFocused=" + _keepFocus
                     + " Windowed=" + _windowed + " runInBackground=true"
                     + " TrainingModeOnStart=" + trainingModeOnStart
                     + " TrainingMode=" + (TrainingEnabled ? "ON" : "OFF"));
@@ -451,7 +461,7 @@ namespace EtgGym
         // leaving the world black while UI keeps rendering. Fix it once at entry;
         // never touch Pixelator again while training runs, so manual Esc stays intact
         // (ADR-029b) and room fades are not clobbered.
-        private static void RestoreTrainingRenderState(string reason)
+        private void RestoreTrainingRenderState(string reason)
         {
             LogPixelator("entry-before:" + reason);
             try
@@ -463,7 +473,9 @@ namespace EtgGym
                     LogSource.LogInfo("[BOOT] training entry: ForceUnpause (was paused)");
                 }
                 BraveTime.ClearAllMultipliers();
-                Time.timeScale = 1f;
+                // ADR-034: restore the CONFIGURED steady-state timescale, not a
+                // hardcoded 1f (S3-B runs at Timescale=2).
+                Time.timeScale = _configuredTimescale;
 
                 if (Pixelator.HasInstance && Pixelator.Instance != null)
                 {
@@ -515,7 +527,8 @@ namespace EtgGym
                 {
                     _lastWatchdogLog = Time.realtimeSinceStartup;
                     Logger.LogInfo("[BOOT] watchdog unfreeze paused=False"
-                        + " timescale=" + Time.timeScale.ToString("F2") + " -> ClearAllMultipliers");
+                        + " timescale=" + Time.timeScale.ToString("F2")
+                        + " -> ClearAllMultipliers, restore=" + _configuredTimescale.ToString("F2"));
                     LogPixelator("watchdog-before");
                 }
                 // Root cause (ADR-029): damage/death sequences register a 0f multiplier on
@@ -524,7 +537,7 @@ namespace EtgGym
                 // to fully release the freeze; this is training-only and never touches a
                 // genuine pause (already returned above).
                 BraveTime.ClearAllMultipliers();
-                Time.timeScale = 1f;
+                Time.timeScale = _configuredTimescale;
                 if (log) LogPixelator("watchdog-after");
             }
         }
@@ -1520,13 +1533,25 @@ namespace EtgGym
                 {
                     ClearTcpAction(player);
                     _tcpWasConnected = false;
+                    _nextDecisionTime = 0f;
                 }
                 return;
             }
+
+            // ADR-034: initialize the decision clock when a client connects.
+            // A stale deadline from a previous session must never cause a burst.
+            if (!_tcpWasConnected)
+            {
+                _nextDecisionTime = Time.time + DecisionInterval;
+                Logger.LogInfo("[S3-A] decision clock started hz=15 interval="
+                    + DecisionInterval.ToString("F4", CultureInfo.InvariantCulture)
+                    + " timescale=" + Time.timeScale.ToString("F2", CultureInfo.InvariantCulture));
+            }
             _tcpWasConnected = true;
 
-            if (Time.frameCount % 4 != 0) return;
-
+            // ADR-034: EVERY frame consumes the latest action and applies it;
+            // the 15 Hz gate below applies ONLY to observation publication.
+            // The old `Time.frameCount % 4` produced ~46 Hz at ~185 fps.
             TcpAction action;
             if (_tcp.TryGetAction(out action))
             {
@@ -1544,7 +1569,14 @@ namespace EtgGym
                 _hasLastAction = true;
             }
 
-            _tcp.PublishObservation(BuildObservation(player));
+            float gameNow = Time.time; // scaled: 2x -> 15 decisions per GAME second
+            if (gameNow >= _nextDecisionTime)
+            {
+                // Assignment, never +=: a stalled frame (or a timeScale=0 freeze)
+                // drops missed ticks instead of replaying them in a burst.
+                _nextDecisionTime = gameNow + DecisionInterval;
+                _tcp.PublishObservation(BuildObservation(player));
+            }
         }
 
         private void ApplyTcpAction(PlayerController player, TcpAction action)

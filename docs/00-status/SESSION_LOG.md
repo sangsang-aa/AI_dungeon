@@ -543,4 +543,38 @@
 - **文档**：`STATE.md` / `NEXT.md` 更新为 P2 全绿、下一步 P3。无代码改动，无需 ADR。
 - **结论**：S2.5-P2 控制台 MVP 四项验收（A 离线 / B headless / C 实机 / D 性能）全部通过。下一步待用户确认进入 P3 难度面板（先写验收标准再动代码）。
 
+---
+
+## 2026-11-24 S3-A 实现（ADR-034）：15Hz / dt reward / 2D 动作
+
+- **用户路径**：先问「继续」→ 指出 P3 三条指标中两条依赖尚未开始的 PPO 模型；用户决定「根据现有 S3 文档执行」；AI 按协议复述 S3 范围并请确认，用户回「确认」。
+- **先冻结后实现**：`DECISIONS.md` 写 ADR-034；`S3-ppo.md` 追加 1.5 冻结验收（A 离线 / B 实机 60s / C 10 局基线 / D 600s soak，范围外：PPO 本体、P3/P4、hazard、obs 维度与 schema）；`NEXT.md` 任务 4 同步。
+- **代码改动**：
+  - `game/EtgGym/Plugin.cs`：`TickTcp` 拆分——每帧 `TryGetAction`/reset/`ApplyTcpAction`，obs 只在 `Time.time >= _nextDecisionTime` 发布；连接时初始化 `_nextDecisionTime = Time.time + 1/15`，到点用**赋值**而非 `+=`（落后直接丢弃，禁止补发）；新增 `[Training] Timescale`（默认 1、clamp 0.1–4），watchdog 与 `RestoreTrainingRenderState` 恢复配置值，不再写死 1f；启动日志打印 Timescale、连接日志 `[S3-A] decision clock started hz=15`。
+  - `python/etg_gym/env.py`：新增纯函数 `compute_dt_reward`（cap 200ms、clip `[-12,2]`、near_miss 恒 0、返回 `dt_clipped`），`reset/step` 维护 `_prev_game_time` 与 `dt_clipped_steps`，info 增 `dt/dt_clipped/dt_clipped_steps`；删掉旧 `+0.067 + 0.2 cap` reward。
+  - `python/etg_gym/wrappers.py`：新增 `DemoAActionWrapper(MultiDiscrete([9,2]))`，`roll=1 && move=0 → move=3 / aim=0`；发现 gymnasium `Wrapper` 不代理自定义属性，修 `TelemetryWrapper.last_raw_obs` 为遍历 wrapper 链（1.5 `CHANGELOG-1`），否则 S3-A 固定顺序下遥测/录制静默失效。
+  - `scripts/s3_acceptance.py`（新）：offline / live / baseline / soak 四模式，按 seq/步数与日志稳态取证，证据落 `artifacts/s3_acceptance_<mode>.json`。
+- **验证**：C# Debug/Release 编译 0 错 0 警；Release DLL 已部署，74240B，构建/部署 SHA256 一致 `99CB346F…5D30C13`。离线 A 全绿：动作映射 4 例逐条相等、dt 15 步合计 1.0、cap 0.2、clip `-12/+2`、near_miss 关闭；`p1_smoke`/`p1_wrap_test`/`p2_smoke`/`p2_live_frame_check` 回归全绿。
+- **待**：实机 B（60s 810–900 步 / 13.5–16.5Hz / `dt_clipped_steps=0` / `ts=1`）、C（10 局基线 `mean_steps≈300`）、D（600s soak）由用户布场后跑；未进 S3-B/PPO，未进 P3。
+
 - **同日追加（ADR-033，需求否决）**：用户反馈控制台缺坑洞/陷阱/障碍显示。只读调查确认非渲染 bug——`pack_step` 的 `room` 无 hazard 字段、`obs.grid_obs` 通道 3/4/5 空置，控制台无数据可画；游戏侧 `CellType.PIT` / `IsTrapZone` / `breakable` 可取但须改 C#。向用户提“加 room.hazards + 补 ADR-033”方案，用户两次拒绝（“不做，原因在于会打破之前的约束”/“不做”）。已按 ADR-033 记录否决，代码零改动。
+
+---
+
+## 2026-11-24 S3 计划 Stage 9 审查 + auto accept 修复
+
+- **审查目标**：`docs/20-tasks/S3-ppo.md`（全文件），模式 implementation-only。
+- **审查结果**：9 Blocker / 12 Major / 5 Nit；报告 `artifacts/reviews/S3/implementation_readiness_report.md`。
+- **解决**：`artifacts/reviews/S3/goldfish_review_report.md`；18 条 PROPOSE FIX 应用，2 条 CONTEST / 2 条 DECLINE。
+- **关键修复**：
+  - 拆 `TickTcp`：动作每帧应用，obs 到点发布，禁止补发；
+  - 新增 `[Training] Timescale`，watchdog 恢复配置值；
+  - 补前置配置 `DeathGuard=true` / `AutoBoot=false` / `KeepGameFocused=false`；
+  - `DemoAActionWrapper` 修正：roll-only 用 move=3，不用 aim=3；
+  - 7 通道 grid 改用自定义 `EtgFeaturesExtractor`；
+  - 50k 评估改为同一 env 分块执行，不用 `EvalCallback` 第二 env；
+  - 接入 `Monitor(TelemetryWrapper(DemoAActionWrapper(EtgGymEnv)))`；
+  - 补 `train_ppo.py` / `eval_ppo.py` / `s3_acceptance.py`、checkpoint/resume/seed/重连；
+  - 删除 `keep_etg_focus.ps1` 与“保持前台”，改后台验收。
+- **验证**：S3 文档代码围栏 16（偶数）；残留 `aim=3` 仅出现在“不要用”的说明里。
+- **下一步**：待用户决定 P3 难度面板或直接 S3-A；本批只改文档，未动代码。

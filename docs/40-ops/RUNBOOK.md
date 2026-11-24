@@ -329,3 +329,44 @@ Select-String -Path "D:\steam\steamapps\common\Enter the Gungeon\BepInEx\LogOutp
 | `p1_live_wrap_fixed.json` | `pass=true`，0 重连，UDP 全收 |
 
 > 若仍有黑屏：确认日志里 `[pix:entry-before]` 与 `[pix:entry-after]` 是否都出现；只有 `mode-before/after` 而没有 `entry-*` 说明加载的不是新 DLL。
+
+---
+
+## 16. S3-A 验收（15Hz / dt reward / 2D 动作，ADR-034）
+
+> 前置：`[Training] DeathGuard=true / AutoBoot=false / KeepGameFocused=false / PauseWatchdog=true / Timescale=1`，手动选 Pilot → 进 1-1 → `F4` 布场。不要用 `keep_etg_focus.ps1`。
+
+1. 离线（无需游戏）：
+
+```powershell
+cd D:\AI_dungen
+.\.venv\Scripts\python.exe .\scripts\s3_acceptance.py --mode offline
+```
+
+期望：`offline_pass=true`，动作映射 `(0,0)/(3,0)/(0,1)/(8,1)` 四条逐格相等，`reward_15_steps_sum=1.0`、`cap_clipped=true`、`clip_low=-12.0`、`clip_high=2.0`。
+
+2. 实机 60s（唯一 TCP 客户端；控制台可同时只读 8767）：
+
+```powershell
+.\.venv\Scripts\python.exe .\scripts\s3_acceptance.py --mode live --duration 60 --out artifacts/s3_acceptance_live.json
+```
+
+期望：`steps∈[810,900]`、`hz∈[13.5,16.5]`、`dt_clipped_steps=0`、`reconnects=0`、日志稳态 `paused_ok/ts_ok=true`、动作空间 `[9,2]` 且无射击。日志里应出现一条 `[S3-A] decision clock started hz=15`（连接时初始化）。
+
+3. 10 局随机基线（新口径）：
+
+```powershell
+.\.venv\Scripts\python.exe .\scripts\s3_acceptance.py --mode baseline --episodes 10 --out artifacts/s3_acceptance_baseline.json
+```
+
+期望：`mean_steps∈[250,350]`、`reward_matches=true`（`mean_reward ≈ survival - damage - 10*deaths`）。旧 46Hz 基线 `51.44/20.11s` 仅作历史参考。
+
+4. 10 分钟 soak：
+
+```powershell
+.\.venv\Scripts\python.exe .\scripts\s3_acceptance.py --mode soak --duration 600 --out artifacts/s3_acceptance_soak.json
+```
+
+期望：`reconnects=0`、`max_step_gap_s≤5`、稳态 `paused=False ts=<cfg>`。
+
+> 若 2x 训练（S3-B，cfg `Timescale=2`）：加 `--timescale 2` 再验；scaled 时间下每游戏秒仍 15 次决策，wall-clock 60s 约 120 游戏秒（步数约 1800）。

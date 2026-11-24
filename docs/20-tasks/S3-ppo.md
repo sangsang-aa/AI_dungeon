@@ -1,15 +1,16 @@
 # S3：PPO 训练（Demo A）
 
-> 状态：⬜ 未开始（2026-11-09）
+> 状态：🟡 计划已按 Stage 9 审查修订（2026-11-24），待实现
 > 上游：`docs/00-status/NEXT.md`
 > 目标：在 15Hz 决策 + dt 奖励 + 2D 动作下训练 PPO；20 局平均存活 >45 秒。
 > 不做：射击/清房/导航、AutoBoot、mid-game 快照。
+> 审查记录：`artifacts/reviews/S3/`
 
 ---
 
 ## 0. 起点与必须先修的问题
 
-S2 随机基线：
+S2 随机基线（旧口径，仅作参考）：
 
 ```text
 mean_reward   = 51.44
@@ -18,7 +19,7 @@ mean_steps    = 928.1
 deaths        = 10/10
 ```
 
-`928.1 / 20.11 ≈ 46.2 steps/s`，说明：
+`928.1 / 20.11 ≈ 46.2 steps/s`；P0 实测约 **44.9 obs/s**。这说明：
 
 - C# 的 `Time.frameCount % 4` 在约 185fps 下变成了 **46Hz**，不是设计的 15Hz。
 - `+0.067/step` 实际约 **3/秒**，不是 1/秒。
@@ -28,59 +29,133 @@ deaths        = 10/10
 
 ---
 
+## 0.1 前置配置（必须）
+
+游戏侧 `<游戏>\BepInEx\config\com.etggym.demo.cfg`：
+
+```ini
+[Training]
+DeathGuard = true          # 没有它 death_count 不增加，episode 永不结束
+AutoBoot = false           # 手动选 Pilot + 进门
+KeepGameFocused = false    # P0 后台训练
+PauseWatchdog = true
+Timescale = 1              # S3-A 用 1；S3-B 起用 2
+```
+
+启动流程：
+
+1. 手动选 Pilot，正常走门进 1-1；
+2. 按一次 `F4` 布场（3 敌）；
+3. 启动训练脚本（TCP 连接自动置 `TrainingMode=ON`）。
+
+> 不要运行 `keep_etg_focus.ps1`；P0 已用 `FocusPausePatch` + `PauseWatchdog` 取代抢焦点。
+
+---
+
 ## 1. S3-A：决策频率 + 奖励尺度 + 2D 动作
 
-### 1.1 C#：时间驱动 15Hz
+### 1.1 C#：拆 `TickTcp`，时间驱动 15Hz
+
+当前 `Plugin.cs` 的 `Time.frameCount % 4` 同时 gate 了**动作处理**和**obs 发布**。必须拆开：
 
 ```csharp
-private const float DecisionInterval = 1f / 15f; // 游戏时间 66.7ms
-private float _nextDecisionTime;
-
-// Update 里：
-if (Time.time >= _nextDecisionTime)
+// 每帧：动作总是应用最新值
+if (tcpClientConnected)
 {
-    _nextDecisionTime += DecisionInterval;
-    _tcp.PublishObservation(BuildObservation(player));
+    if (_tcp.TryGetAction(out action))
+    {
+        if (action.Reset != 0 && action.Seq != _lastResetSeq) { ... SoftReset ... }
+        ApplyTcpAction(player, action);
+        _lastAction = action;
+        _hasLastAction = true;
+    }
+
+    // 只在到点时发布 obs
+    if (Time.time >= _nextDecisionTime)
+    {
+        _nextDecisionTime = Time.time + DecisionInterval; // 不 +=，禁止补发
+        _tcp.PublishObservation(BuildObservation(player));
+    }
 }
 ```
 
 要求：
 
-- 用 **scaled `Time.time`**（2x 时每游戏秒仍 15 次决策，wall-clock 翻倍）。
-- 动作仍然每帧应用最新值，不要只在决策帧应用。
-- `last_action_seq` 语义不变。
-- 如果卡顿导致错过多个间隔，跳过而不是补发。
+- 在 TCP client 连接时初始化 `_nextDecisionTime = Time.time + DecisionInterval`。
+- 用 **scaled `Time.time`**：2x 时每游戏秒仍 15 次决策，wall-clock 翻倍。
+- 落后超过一个间隔时直接重置，不连续补发。
+- `Time.timeScale=0`（暂停/受击冻结）时 `Time.time` 不走；watchdog 必须恢复**配置的** timescale，而不是写死 `1f`。
+- `last_action_seq` 语义不变；动作每帧应用，只有 obs 按 15Hz 发布。
 
 ### 1.2 Python：dt 奖励
 
 ```python
-dt = max(0.0, game_time - prev_game_time)
+dt = min(max(0.0, game_time - prev_game_time), 3 * 0.0667)  # 上限 200ms
 reward = dt * 1.0 - 1.0 * damage - 10.0 * death_delta + near_miss
 ```
 
-- `near_miss` 先保持 0 或很小（≤0.05/步），避免早期 reward hacking。
-- `terminated = death_delta > 0`。
-- `truncated = game_time - start_time >= 60`。
+- 在 `reset()` 里初始化 `_prev_game_time`；在 `step()` 末尾更新。
+- `damage = max(0, prev_hp - hp)`；`death_delta = death_count - start_death_count`。
+- `terminated = death_delta > 0`；`truncated = game_time - start_time >= 60`。
+- `near_miss`：S3-A 基线设为 **0**；若启用，`≤0.01/步`，删除原来的 `0.2` cap。
 - reward clip 到 `[-12, 2]`。
+- 记录 `dt_clipped_steps`；S3-A 验收要求为 0。
 
 ### 1.3 动作：2D wrapper
 
 ```python
 class DemoAActionWrapper(gym.ActionWrapper):
     # action_space = MultiDiscrete([9, 2])  # move, roll
-    # 映射到 6 维: [move, 0, 0, roll, 0, 0]
+    # 映射到 6 维: [move, aim=0, shoot=0, roll, reload=0, interact=0]
 ```
 
-- `roll=1` 且 `move=0` 时，给一个默认方向（比如 aim=3 / 右），避免零向量翻滚失败。
+- `roll=1` 且 `move=0` 时，把 **move 设为 3（Dir8 的“右”）**，aim 保持 0；不要用 `aim=3`（`Dir16(3)` 是 67.5°，不是右）。
+- C# 已经会在 `move == 0` 时用 `aim` 作为翻滚方向；aim=0 就是右。
 - 6 维接口保留，S4 做清房时再放开。
+
+**Wrapper 顺序固定**：
+
+```python
+env = Monitor(TelemetryWrapper(DemoAActionWrapper(EtgGymEnv())))
+```
+
+`TelemetryWrapper` 在外层，P2 控制台记录的是 **2D 动作**。
 
 ### 1.4 验收
 
-- [ ] 60 秒 episode 约 900 步（15Hz ±10%）。
-- [ ] 10 局随机基线：`mean_steps ≈ 300`。
+- [ ] 60 秒 episode 约 **900 步**（容差 810–900；1 step = 1 decision = 1 action/obs）。
+- [ ] 10 局随机基线：`mean_steps ≈ 300`（约 20 秒）。
 - [ ] 10 局随机基线：`mean_reward ≈ survival_seconds - damage - 10×deaths`。
+- [ ] 实测频率 `15 ± 1.5 Hz`（60s / 步数）；`dt_clipped_steps=0`。
 - [ ] 动作空间 `[9,2]`；训练中不会射击。
-- [ ] 10 分钟 TCP 无断连；看门狗生效。
+- [ ] 10 分钟 TCP 无断连；后台运行 `paused=False ts=1`。
+- [ ] 用 `scripts/s3_acceptance.py` 输出证据 JSON。
+
+### 1.5 实现前冻结的验收标准（2026-11-24，ADR-034）
+
+> 实现不得缩水；变更必须在本节追加 `CHANGELOG:` 并注明原因。证据写 `artifacts/s3_acceptance.json`（artifacts 已 gitignore）。
+
+**CHANGELOG:**
+- `CHANGELOG-1`（2026-11-24，实现期）：`TelemetryWrapper.last_raw_obs` 改为遍历 wrapper 链查找；`DemoAActionWrapper` 也显式转发。原因：gymnasium 的 `Wrapper` 不代理自定义属性，S3-A 固定顺序 `TelemetryWrapper(DemoAActionWrapper(EtgGymEnv))` 下原来的单层 `getattr` 取不到 raw obs，会让遥测/JSONL 静默失效。仅修复转发，不改变 A/B/C/D 阈值。
+
+**A. 离线（无游戏，headless）**
+- [x] `DemoAActionWrapper.action_space == MultiDiscrete([9,2])`；`action_space.sample()` 产生的每个动作映射后为 `(6,)` 的 `int64` 向量且在 `EtgGymEnv.action_space` 内。
+- [x] 映射表逐条断言：`roll=0` 时 `(move,0,0,0,0,0)` 透传；`roll=1, move=0` → `[3,0,0,1,0,0]`（禁止 aim=3）；`roll=1, move=8` → `[8,0,0,1,0,0]`；`shoot/reload/interact` 恒 0。
+- [x] dt reward 纯函数测试：`game_time` 从 0 以 1/15 递增 15 步 → `dt=0.0667` / 合计 `≈1.0`；`dt=0.3` → 被 cap 到 `0.2` 且 `dt_clipped_steps+=1`；`clip` 上下界 `[-12,2]` 生效；`near_miss` 在 S3-A 恒 0。
+- [x] `scripts/s3_acceptance.py --mode offline` 全绿并输出 `offline_pass=true`。
+
+**B. 实机 60s（游戏已布场；需用户配合）**
+- [ ] `--mode live --duration 60`：步数落在 `[810,900]`；`hz = steps / 60 ∈ [13.5,16.5]`；`dt_clipped_steps=0`；`reconnects=0`；动作空间 `[9,2]` 且遥测里 `shoot` 恒 0。
+- [ ] 训练期日志稳态（只看 `[pix:tick]` / `[diag] ts=` / `[pix:watchdog-after]`）全 `paused=False ts=<cfg>`；控制台 P2 无回归。
+- [ ] 若为 S3-B 的 2x 配置（`Timescale=2`），断言稳态 `ts=2.00`，wall-clock 60s 约为 120 游戏秒（步数约 1800）——S3-A 默认 `Timescale=1`，此条不强制。
+
+**C. 随机基线（10 局，S3-A 新口径）**
+- [ ] `--mode baseline --episodes 10`：每局最长 60s；`mean_steps≈300`（容差 250–350，约 20s）；`mean_reward ≈ mean_survival_s - mean_damage - 10*mean_deaths`（无 near_miss 加成）。
+
+**D. 10 分钟 TCP soak**
+- [ ] `--mode soak --duration 600`：`reconnects=0`、`obs` 持续流动（无 >5s 停顿）、后台 `paused=False ts=<cfg>`、无未捕获异常。
+
+**范围外**：不做 S3-B 的 PPO 训练 / features extractor / 2x 训练、不做 P3/P4 难度面板与启停回放、不改 obs 维度、不改 payload schema（hazard 仍按 ADR-033 搁置）、不射击/清房/AutoBoot。
 
 ---
 
@@ -88,40 +163,63 @@ class DemoAActionWrapper(gym.ActionWrapper):
 
 ### 2.1 文件
 
-| 文件 | 作用 |
+| 文件 | 动作 |
 |---|---|
-| `python/etg_gym/wrappers.py` | `DemoAActionWrapper` |
-| `scripts/train_ppo.py` | 训练入口 |
-| `scripts/eval_ppo.py` | 20 局评估 |
-| `artifacts/ppo/` | checkpoint、评估 JSON、TensorBoard |
+| `python/etg_gym/wrappers.py` | **Modify**：新增 `DemoAActionWrapper` |
+| `python/etg_gym/env.py` | **Modify**：dt reward / `_prev_game_time` |
+| `python/etg_gym/policies.py` | **Create**：7 通道 CNN + 向量 MLP 的 `EtgFeaturesExtractor` |
+| `scripts/train_ppo.py` | **Create**：训练入口 |
+| `scripts/eval_ppo.py` | **Create**：20 局评估 |
+| `scripts/s3_acceptance.py` | **Create**：15Hz / 900 步 / 2D 动作断言 |
+| `artifacts/ppo/` | **Create**：checkpoint、eval JSON、TensorBoard |
+
+`train_ppo.py` 至少支持：
+
+```text
+--timesteps 100000
+--out artifacts/ppo
+--seed 20261108
+--resume artifacts/ppo/ckpt_100000.zip
+--record
+```
 
 ### 2.2 配置
 
-```yaml
-policy: MultiInputPolicy
-n_steps: 1024
-batch_size: 256
-learning_rate: 3e-4
-gamma: 0.99
-gae_lambda: 0.95
-clip_range: 0.2
-ent_coef: 0.01
-n_epochs: 4
-device: cuda
-total_timesteps: 500_000
+```python
+policy = "MultiInputPolicy"
+policy_kwargs = dict(
+    features_extractor_class=EtgFeaturesExtractor,
+    features_extractor_kwargs=dict(features_dim=256),
+)
+n_steps = 1024
+batch_size = 256
+learning_rate = 3e-4
+gamma = 0.99
+gae_lambda = 0.95
+clip_range = 0.2
+ent_coef = 0.01
+n_epochs = 4
+device = "cuda"
+total_timesteps = 500_000
 ```
+
+- **7 通道 grid 不会被 SB3 当图像**（`is_image_space` 只认 1/3/4 通道 uint8）；必须自定义 `EtgFeaturesExtractor`，输入 `grid (7,64,64)` float32，走一个小 CNN，再与 `scalars/rays` 的 MLP 拼接。
+- 不引入 PyYAML；参数直接放 `train_ppo.py` 的 dataclass/argparse。
 
 ### 2.3 流程
 
-1. 先跑 **100k**（2x 下约 1 小时），看 `ep_rew_mean` / `ep_len_mean` 是否上升。
-2. 每 50k 存 checkpoint + 跑 5 局评估。
-3. 500k 后跑 20 局评估（deterministic + stochastic），写 `artifacts/ppo/s3_eval_500k.json`。
+1. 先跑 **100k**（15Hz、2x 下约 1 小时），看 `ep_rew_mean` / `ep_len_mean`。
+2. 每 50k：`model.learn(50_000, reset_num_timesteps=False)` → **同一 env** 跑 5 局 eval → 存 `ckpt_<steps>.zip`。
+   - 不要用 `EvalCallback` 的第二个 env：TCP server 单客户端，会踢掉训练连接。
+3. 500k 后跑 20 局评估（10 deterministic + 10 sampled），写 `artifacts/ppo/s3_eval_500k.json`。
+4. Ctrl+C 要保存 checkpoint；`--resume` 继续。
 
 ### 2.4 验收
 
-- [ ] 100k 不崩、TCP 自动重连、游戏保持前台。
+- [ ] 100k 不崩；TCP 断连后自动重连并 `reset`；游戏在后台继续（`paused=False ts=1`）。
 - [ ] 500k 后 20 局平均存活 >30s（随机基线 20.11s）。
-- [ ] 训练曲线与评估结果落盘。
+- [ ] TensorBoard 落在 `artifacts/ppo/tb/`；eval JSON 含 `ep_rew_mean@100k`、`ep_len_mean@100k`、`mean_survival_s`、`pass`。
+- [ ] P2 控制台在训练期间能看到实时帧和 Episode 面板。
 
 ---
 
@@ -132,45 +230,54 @@ total_timesteps: 500_000
 按顺序排查：
 
 1. 看 `artifacts/obs_v2_wall_preview.png` 和实机录像，确认栅格/射线与游戏一致。
-2. 确认 reward 每局都有限、`terminated` 正确。
-3. 加 2 个子弹速度通道（7→9 channels）。
-4. 敌人从 3 降到 1–2，跑通后再加回 3。
-5. 去掉 near-miss，或降到 0.01。
-6. 试 `gamma=0.995`、`ent_coef=0.02`。
+2. 确认 reward 每局都有限、`terminated` 正确、`death_count` 递增。
+3. 确认 15Hz / 2D / dt reward 的验收都通过。
+4. 去掉 near-miss（设为 0）。
+5. 试 `gamma=0.995`、`ent_coef=0.02`。
+6. **条件实验（需先写 ADR）**：
+   - 7→9 通道（加子弹速度）：需要新的 `EtgFeaturesExtractor` 输入维度，旧 checkpoint 不兼容；
+   - 敌人从 3 降到 1–2：需要 `ArenaController.Setup` 增加数量参数。
+   不做这两项就跳过。
 
 ### 3.2 如果 500k 超过基线但不到 45s
 
 - 训练到 2M。
-- 2x 时间加速（先确认子弹/翻滚稳定）。
-- 可选：规则 bot（避最近子弹 + 靠近翻滚）作为 demo / 行为克隆来源。
+- 2x 时间加速：确认 `[Training] Timescale=2` 生效，验收 `ts=2.00`，且子弹/翻滚无明显穿模。
+- 规则 bot（避最近子弹 <1.5m 则翻滚）作为 demo / 行为克隆来源。
 
 ### 3.3 验收
 
 - [ ] 20 局平均存活 >45s，最好到 60s。
 - [ ] 有可复现的训练命令和评估 JSON。
+- [ ] 2x 运行证据（`ts=2.00`）或明确保持 1x。
 
 ---
 
 ## 4. 评估口径
 
-每次评估固定 20 局：
+每次评估固定 **20 局**：
 
-- `deterministic=True` 和采样各 10 局（或先只做 deterministic）。
-- 指标：`mean_survival_s`、`median_survival_s`、`death_rate`、`mean_damage`、`mean_reward`、`mean_steps`。
-- 与随机基线（20.11s）对比。
+- **10 局 `deterministic=True` + 10 局采样**；不要只做 deterministic。
+- 指标定义：
+  - `survival_s = min(episode_end_time - start_time, 60.0)`
+  - `mean_damage` = 每局 `Σ max(0, hp_prev - hp)` 的均值
+  - `death_rate = deaths / 20`
+  - `mean_steps` = 每局决策步数均值
+  - `mean_reward` = 每局 reward 总和均值
+- 与随机基线（20.11s）和规则 bot 对比。
 - 录 1–2 局视频，人工确认不是“贴墙转圈”或“卡住”。
 
 ---
 
-## 5. 训练预算（15Hz）
+## 5. 训练预算（15Hz，不含 eval/checkpoint）
 
 | steps | 1x | 2x |
 |---|---|---|
-| 100k | 1.9h | 0.9h |
-| 500k | 9.3h | 4.6h |
+| 100k | 1.85h | 0.93h |
+| 500k | 9.26h | 4.63h |
 | 2M | 37h | 18.5h |
 
-先跑 100k，不要一上来挂 2M。
+实际时间再加 eval/checkpoint/重连开销（约 10–20%）。先跑 100k，不要一上来挂 2M。
 
 ---
 
@@ -178,13 +285,13 @@ total_timesteps: 500_000
 
 | 风险 | 处理 |
 |---|---|
-| 游戏失焦暂停 | `keep_etg_focus.ps1` + `PauseWatchdog=true` |
-| TCP 断连 | env 重连 + 训练脚本重试 |
-| 观察不到死亡 | 用 `death_count`，不用 `hp<=0` |
+| 游戏失焦暂停 | `KeepGameFocused=false` + `FocusPausePatch` + `PauseWatchdog`；**不要** `keep_etg_focus.ps1` |
+| TCP 断连 | 训练脚本捕获 `ConnectionError/OSError` → close/reconnect/reset；加 kill-server 测试 |
+| 观察不到死亡 | 用 `death_count`，不用 `hp<=0`；确认 `DeathGuard=true` |
 | reward hacking（贴墙/转圈） | 看录像；必要时加“离墙距离”或“移动惩罚” |
-| 45Hz 旧基线不可比 | S3 重跑随机基线 |
+| 44Hz 旧基线不可比 | S3 用 15Hz 重跑随机基线 |
 | 训练太久 | 100k 决策门；不涨就停 |
-| 显存/CPU 瓶颈 | 小 CNN；game 是瓶颈，不是 GPU |
+| 显存/CPU 瓶颈 | 自定义小 CNN；**预期** game 是瓶颈，用实际 fps 验证 |
 
 ---
 
@@ -200,6 +307,7 @@ total_timesteps: 500_000
 ## 8. Demo A 最终验收
 
 - [ ] 20 局平均存活 >45s。
-- [ ] 至少 1 局达到 60s（或非常接近）。
+- [ ] 至少 1 局 `survival_s ≥ 59.0`。
 - [ ] 有 TensorBoard 曲线 + 评估 JSON + 1 段视频。
-- [ ] 随机 / PPO 对照表写入 `docs/00-status/STATE.md`。
+- [ ] 随机 / 规则 bot / PPO 对照表写入 `docs/00-status/STATE.md`。
+- [ ] 若最终不做规则 bot，在 `DECISIONS.md` 记录 ADR-012 的偏离原因。

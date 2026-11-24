@@ -4,8 +4,8 @@
 > 每次会话结束更新；新会话先读它，不要靠聊天记录回忆。
 
 - **更新时间**：2026-11-24
-- **当前阶段**：S2.5 P2 控制台 MVP **全部验收通过**（A/B 离线 + 实机 C + 性能 D），P2 完成，下一步 P3 难度面板
-- **一句话**：P0/P1/P1.5 + 黑屏修复全部实机通过；P2 只读控制台 `p2_smoke` A/B 10/10 全绿，实机 45s `44.85 obs/s / 0 重连 / 2 reset` + 帧对照 3 帧逐格 diff=0、稳态 102 样本全 `paused=False ts=1`；性能 D 同 seed 6×60s 中位数 `44.89（无）vs 44.91（有）`、比值 1.0004、`render_fps=30.04`，`p2_perf.json pass=true`。P2 全绿，未进 P3。
+- **当前阶段**：S2.5 全部收官；S3-A 已实现（ADR-034），离线 A 验收全绿、Release DLL 已部署，实机 B/C/D 待用户布场后跑
+- **一句话**：P0/P1/P1.5/P2 + 黑屏修复全部实机通过；S3-A 把 `frameCount%4`（≈46Hz）改为 scaled `Time.time` 15Hz（每帧应用动作、obs 到点发布、禁止补发），reward 改 dt 口径（cap 200ms、clip `[-12,2]`、near_miss=0），新增 `DemoAActionWrapper([9,2])`（roll+move=0 → move=3/aim=0）与 `s3_acceptance.py`；offline 全绿、C# Debug/Release 0 错 0 警、DLL 已部署（74240B，SHA256 `99CB346F…5D30C13`）；60s 900 步 / 15±1.5Hz / 10 局基线 / 10min soak 待实机。P3/P4 因依赖 PPO 模型延后。
 
 ---
 
@@ -41,7 +41,8 @@
 | S2.5-P2 Pygame 控制台 MVP | ✅ **全部通过**（A/B/C/D） | ADR-032：`python/console/`（`map_view` 统一投影链 / `receiver` 校验 / `app` headless pump / `ui` 1280×720 + 中文字体回退英文）+ `scripts/console.py`（第二实例 exit 2）+ `scripts/p2_smoke.py` + `p1_live_wrap --no-udp/--session-root/--resets` + `p2_live_frame_check.py`。**A/B**：`p2_smoke` 10/10 全绿（3 帧手算逐格一致、四通道 sum>0、`ticks_per_s=46863`、`106/101/5`、reset `traj 50→0`、`episode=2`、首包无 reset log）。**实机 C**：45.01s/2019 obs/44.85 obs/s/0 重连/2 reset/UDP 发 2021/JSONL 2019 行；控制台开+点击后 game `paused=False ts=1`（diag 45/45、`[pix:tick]` 45/45），`[pix:watchdog-before]` 12×ts=0→after 12×ts=1；帧对照 3 帧 seq 5/1014/2024 逐格 diff=0、四通道非空（`p2_live_frame_check.json pass=true`）。首跑 `pass=false` 是采样口径假阴性（3×entry-before + 12×watchdog-before 被当稳态），5.6 `CHANGELOG-2` 修正后重算 `pass=true`。**性能 D**：同 seed 20261108，无控制台 3×60s `44.92/44.89/44.78`、有控制台 3×60s `44.93/44.77/44.91`，中位数 `44.89 vs 44.91`（阈值 42.645、比值 1.0004），6 次全 `pass=true / 0 重连`；`render_fps=30.04≥10`（5s/151 帧）。证据 `artifacts/p2_perf.json pass=true` |
 | S2.5-P3 难度面板 | ⬜ 未开始 | 危险度 / entropy / value |
 | S2.5-P4 启停 + 回放 | ⬜ 未开始 | Start/Stop + JSONL 回放 |
-| S3-A 决策频率 15Hz + dt reward + 2D 动作 | ⏸ 等 S2.5 | 见 `docs/20-tasks/S3-ppo.md` |
+| S3 计划审查（Stage 9） | ✅ 完成（2026-11-24） | `artifacts/reviews/S3/`：9 Blocker / 12 Major；18 条 PROPOSE FIX 已写入 `docs/20-tasks/S3-ppo.md`（auto accept） |
+| S3-A 决策频率 15Hz + dt reward + 2D 动作 | 🟡 已实现 / 离线通过 / 实机待验 | ADR-034：C# `TickTcp` 每帧应用动作、scaled `Time.time` 15Hz 发布 obs（`_nextDecisionTime = Time.time + 1/15`，赋值不 `+=`）；新增 `[Training] Timescale`（默认 1），watchdog/入场恢复配置值；`env.py` dt reward（`DT_CAP=0.2`、`[-12,2]`、`near_miss=0`、`dt_clipped_steps`）；`wrappers.py::DemoAActionWrapper([9,2])`（roll+move=0→move=3/aim=0）；`scripts/s3_acceptance.py` 四模式。离线 A：动作映射 4 例逐条断言 + dt 15 步合计 1.0 + cap/clip/near_miss 全绿（`s3_acceptance_offline.json pass=true`）；C# Debug/Release 编译 0 错 0 警，Release DLL 已部署 74240B（构建/部署 SHA256 一致 `99CB346F…5D30C13`）；`p1_smoke`/`p1_wrap_test`/`p2_smoke`/`p2_live_frame_check` 回归全绿。**待**：实机 B 60s 810–900 步 / 13.5–16.5Hz / `dt_clipped_steps=0`、C 10 局基线 `mean_steps≈300`、D 600s soak |
 | S3-B 首次 PPO 500k + 20 局评估 | ⏸ 等 S2.5 | `scripts/train_ppo.py` / `eval_ppo.py` |
 | S3-C 调优 / 课程 | ⏸ 等 S2.5 | 目标 20 局平均存活 >45s |
 

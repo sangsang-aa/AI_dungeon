@@ -563,3 +563,28 @@
 - **替代（已否决）**：
   - 加 `room.hazards:[[x,y,type]]` 到 C# payload（否决：改 C# + 改 schema，打破 ADR-032）。
   - 只改显示层画空通道 3/4/5（否决：当前数据为空，无可见变化，属假修复）。
+
+---
+
+## ADR-034 S3-A：15Hz 决策 + dt 奖励 + 2D 动作（修 46Hz 基线）
+
+- **日期**：2026-11-24
+- **状态**：已采纳（用户确认「确认」，按 S3-ppo.md 执行 S3-A）
+- **背景**：
+  - S2 反推 `928.1/20.11≈46.2 步/秒`，P0 实测 `44.9 obs/s`，说明 C# `Time.frameCount % 4` 在约 185fps 下变成 46Hz，不是设计的 15Hz；`+0.067/step` 实际 3/秒；`gamma=0.99` 有效视野仅约 2.2 秒。
+  - S3 审查（`artifacts/reviews/S3/`）B1/B2/B3/M1/M2/M8/B8 要求先修频率、奖励尺度和动作语义，再做 PPO；文档把 S3-A 列在 S3-B 之前。
+- **决定**：
+  1. **C# `Plugin.cs`**：拆 `TickTcp` — 每帧 `TryGetAction` / reset / `ApplyTcpAction`（动作始终用最新值），只有到点才 `PublishObservation`。使用 scaled `Time.time`，`DecisionInterval = 1/15 s`；连接时初始化 `_nextDecisionTime = Time.time + DecisionInterval`；到点后**赋值** `Time.time + DecisionInterval`（禁止 `+=` 补发）；落后超过一个间隔也一样重置，不追帧。
+  2. **C# 配置**：新增 `[Training] Timescale`（默认 `1`，S3-B 起设 `2`）；`TickPauseWatchdog` 与 `RestoreTrainingRenderState` 恢复**配置值**，不再写死 `Time.timeScale = 1f`。F2 reset / boot 路径仍置 1，不属训练稳态。
+  3. **Python `env.py`**：dt 奖励 `dt = min(max(0, game_time - prev_game_time), 0.2)`；`reward = dt - damage - 10*death_delta + near_miss`，`near_miss` 在 S3-A 固定为 **0**（若启用须 ≤0.01/步，删除 0.2 cap）；clip `[-12, 2]`；`reset()` 初始化 `_prev_game_time`，`step()` 末尾更新；`info` 输出 `dt`、`dt_clipped_steps`，验收要求逐局为 0。
+  4. **Python `wrappers.py`**：新增 `DemoAActionWrapper(gym.ActionWrapper)`，`action_space=MultiDiscrete([9,2])`；`roll=1 && move=0` → 映射 6D 时把 move 置 **3（Dir8 的右）**、aim 保持 0（不用 aim=3）；其余动作透传，shoot/reload/interact 恒 0。Wrapper 顺序固定 `Monitor(TelemetryWrapper(DemoAActionWrapper(EtgGymEnv())))`，Telemetry 记录 2D 动作。
+  5. **验收**：新增 `scripts/s3_acceptance.py`，离线（wrapper 映射 / dt reward）+ 实机（60s≈900 步、15±1.5Hz、`dt_clipped_steps=0`、0 重连、稳态 `paused=False/ts=1`、动作 `[9,2]`、10 分钟 soak）产出证据 JSON。
+- **理由**：先把决策频率与奖励口径固定，S3-B 的 500k 训练才有可比性；Agent, 环境, 奖励, 动作四者必须同时冻结，否则 checkpoint 不可复现。
+- **后果**：
+  - 需要重编译并部署 C# DLL（用户需关游戏）；既有 cfg 缺 `Timescale` 时插件启动自动补默认 1，不影响 P2 已验收行为。
+  - 旧 46Hz 基线不可比；S2 的 `mean_reward=51.44` 仅作历史参考，S3-A 必须重跑随机基线。
+  - S3-B/C（PPO 本体、features extractor、2x 训练）不在本轮；P3/P4 难度面板与启停/回放继续延后。
+- **否决的替代**：
+  - 只改 Python 的 `+0.067→0.0667` 而不改 C# 频率（否决：reward 仍是 3/秒，gamma 视野仍太短）。
+  - 用 `aim=3` 表示翻滚方向（否决：`Dir16(3)` 是 67.5°，不是右；S3 审查 B8）。
+  - 用 `timeScale=2` 直接把频率提到 30Hz（否决：决策频率必须按 scaled 游戏时间计，wall-clock 翻倍不应改变每游戏秒的决策数）。

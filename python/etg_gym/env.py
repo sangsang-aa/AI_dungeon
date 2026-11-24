@@ -1,9 +1,7 @@
 """Gymnasium wrapper for the EtgGym TCP MVP.
 
-This is intentionally the S1-D MVP:
-- the C# plugin owns the room, enemies, and soft reset;
-- observations are fixed-shape arrays extracted from the current JSON dict;
-- rewards and the S2 grid/scalars/rays contract are not implemented yet.
+The C# plugin owns the room, enemies, and soft reset; observations are the
+S2 grid/scalars/rays contract. Reward is dt-based since S3-A (ADR-034).
 """
 
 from __future__ import annotations
@@ -17,6 +15,43 @@ from gymnasium import spaces
 
 from . import obs as obs_pack
 from .ipc import EtgClient
+
+# S3-A / ADR-034 reward constants. One decision is 1/15 game-second, so a
+# 200ms cap is 3 missed decisions; anything beyond that is a fault, not a
+# survival reward. near-miss is OFF for the S3-A baseline.
+DT_CAP = 3.0 / 15.0  # 0.2 s
+NEAR_MISS_WEIGHT = 0.0
+NEAR_MISS_STEP_CAP = 0.01
+REWARD_MIN, REWARD_MAX = -12.0, 2.0
+DEATH_PENALTY = 10.0
+
+
+def compute_dt_reward(
+    game_time: float,
+    prev_game_time: float,
+    hp: float,
+    prev_hp: float,
+    death_delta: int,
+    near_miss: int = 0,
+) -> tuple[float, float, bool, float]:
+    """Pure reward function (ADR-034 / S3-A).
+
+    Returns ``(reward, dt, dt_clipped, damage)``. ``dt`` is measured in scaled
+    game seconds and capped at 200ms; ``dt_clipped`` reports whether the cap
+    fired, so acceptance can assert it stayed zero at 15Hz.
+    """
+    raw_dt = max(0.0, float(game_time) - float(prev_game_time))
+    dt_clipped = raw_dt > DT_CAP + 1e-9
+    dt = min(raw_dt, DT_CAP)
+    damage = max(0.0, float(prev_hp) - float(hp))
+    bonus = (
+        min(NEAR_MISS_WEIGHT * int(near_miss), NEAR_MISS_STEP_CAP)
+        if NEAR_MISS_WEIGHT > 0.0
+        else 0.0
+    )
+    reward = dt - damage - DEATH_PENALTY * int(death_delta) + bonus
+    reward = float(np.clip(reward, REWARD_MIN, REWARD_MAX))
+    return reward, dt, dt_clipped, damage
 
 
 class EtgGymEnv(gym.Env):
@@ -62,7 +97,9 @@ class EtgGymEnv(gym.Env):
 
         self._start_time = 0.0
         self._prev_hp = 0.0
+        self._prev_game_time = 0.0
         self._start_death_count = 0
+        self.dt_clipped_steps = 0  # per-episode count; S3-A acceptance requires 0
         self._last_obs: dict[str, Any] | None = None
 
     @property
@@ -100,11 +137,14 @@ class EtgGymEnv(gym.Env):
             )
 
         self._start_time = float(raw.get("time", 0.0))
+        self._prev_game_time = self._start_time
         self._prev_hp = float(raw.get("player", {}).get("hp", 0.0))
         self._start_death_count = int((raw.get("events") or {}).get("death_count", 0))
+        self.dt_clipped_steps = 0
         self._last_obs = raw
         return self._pack_obs(raw), self._info(
-            raw, death_delta=0, near_miss=0, episode_reason="reset"
+            raw, dt=0.0, dt_clipped=False, death_delta=0, near_miss=0,
+            episode_reason="reset", dt_clipped_steps=self.dt_clipped_steps
         )
 
     def step(self, action):
@@ -132,17 +172,23 @@ class EtgGymEnv(gym.Env):
         death_count = int(events.get("death_count", 0))
         death_delta = max(0, death_count - self._start_death_count)
 
-        # Reward v1: survival, HP loss, death penalty, small near-miss bonus.
-        damage = max(0.0, self._prev_hp - hp)
-        near_miss = 0 if damage > 0.0 else obs_pack.near_miss_count(raw)
-        reward = 0.067 - 1.0 * damage + min(0.02 * near_miss, 0.2)
-        if death_delta > 0:
-            reward -= 10.0
-        reward = float(np.clip(reward, -12.0, 2.0))
+        # S3-A dt reward (ADR-034): survival scales with scaled GAME time, so
+        # 15Hz and 2x timescale both yield ~1.0 reward/second. near_miss=0.
+        game_time = float(raw.get("time", 0.0))
+        reward, dt, dt_clipped, damage = compute_dt_reward(
+            game_time=game_time,
+            prev_game_time=self._prev_game_time,
+            hp=hp,
+            prev_hp=self._prev_hp,
+            death_delta=death_delta,
+            near_miss=0,
+        )
+        if dt_clipped:
+            self.dt_clipped_steps += 1
         self._prev_hp = hp
+        self._prev_game_time = game_time
 
         terminated = bool(death_delta > 0)
-        game_time = float(raw.get("time", 0.0))
         truncated = bool(
             self.max_episode_seconds > 0.0
             and game_time - self._start_time >= self.max_episode_seconds
@@ -150,10 +196,13 @@ class EtgGymEnv(gym.Env):
         reason = "death" if terminated else ("timeout" if truncated else "running")
         return obs, float(reward), terminated, truncated, self._info(
             raw,
+            dt=dt,
+            dt_clipped=dt_clipped,
             death_delta=death_delta,
-            near_miss=near_miss,
+            near_miss=0,
             damage_taken=damage,
             episode_reason=reason,
+            dt_clipped_steps=self.dt_clipped_steps,
         )
 
     def render(self):
@@ -197,10 +246,13 @@ class EtgGymEnv(gym.Env):
     @staticmethod
     def _info(
         raw: dict[str, Any],
+        dt: float = 0.0,
+        dt_clipped: bool = False,
         death_delta: int = 0,
         near_miss: int = 0,
         damage_taken: float = 0.0,
         episode_reason: str = "running",
+        dt_clipped_steps: int = 0,
     ) -> dict[str, Any]:
         return {
             "seq": int(raw.get("seq", -1)),
@@ -210,6 +262,9 @@ class EtgGymEnv(gym.Env):
             "reset_ok": bool(raw.get("reset_ok", False)),
             "death_count": int((raw.get("events") or {}).get("death_count", 0)),
             "death_delta": int(death_delta),
+            "dt": float(dt),
+            "dt_clipped": bool(dt_clipped),
+            "dt_clipped_steps": int(dt_clipped_steps),
             "near_miss": int(near_miss),
             "damage_taken": float(damage_taken),
             "episode_reason": episode_reason,
