@@ -4,8 +4,8 @@
 > 每个任务必须先写验收标准，再写代码。
 
 - **更新时间**：2026-11-24
-- **当前阶段**：S2.5 全部收官；S3-A（15Hz 决策 + dt 奖励 + 2D 动作）四项验收 A/B/C/D 全部通过，下一步 **S3-B 首次 PPO 训练**；P3/P4 因依赖 PPO 模型延后
-- **总目标**：先把决策频率/奖励/动作口径冻结（ADR-034），再进入 S3-B PPO 训练；P3 难度面板依赖 PPO 模型，S3-B 之后再排。
+- **当前阶段**：S2.5 全部收官；S3-A 已正式收尾（A/B/D 通过 + C 已批准豁免），下一步 **S3-B 首次 PPO 训练**（验收标准已冻结，待用户批准实现）；P3/P4 因依赖 PPO 模型延后
+- **总目标**：ADR-034 已落地（15Hz / dt reward / 2D 动作）；S3-B 按 ADR-035 做 500k PPO + 20 局评估，验收见 `S3-ppo.md` 2.5；P3 难度面板依赖 PPO 模型，S3-B 之后再排。
 
 ---
 
@@ -171,11 +171,31 @@ recorder 2 episodes / 200 lines / 400200B / schema etggym.step.v1
 
 ---
 
+## 任务 5：S3-B 首次 PPO 500k + 20 局评估
+
+**状态**：🟡 验收标准已冻结（2026-11-24，ADR-035），**待用户批准实现**  
+**方案**：`docs/20-tasks/S3-ppo.md` 第 2 节；**冻结验收**：同文档 2.5 节；**决策**：ADR-035
+
+**前置**：S3-A 已收尾（A/B/D ✅ + C 豁免）；环境 torch 2.11+cu128 / CUDA RTX 5060 Ti 16GB / SB3 2.9.2 / gymnasium 1.4.0 已核实。
+
+**文件**
+- `python/etg_gym/policies.py`（新建）：`EtgFeaturesExtractor`（7 通道 grid 小 CNN + scalars/rays MLP → 256）
+- `scripts/train_ppo.py`（新建）：`MultiInputPolicy` + argparse + 50k 分块 + checkpoint/resume + Ctrl+C 保存
+- `scripts/eval_ppo.py`（新建）：20 局评估（10 deterministic + 10 sampled）→ `s3_eval_500k.json`
+
+**验收摘要（详见 2.5）**
+- [ ] A 离线：extractor forward shape `(B,256)` 无 NaN；SB3 可构造；CLI 参数齐全；`py_compile` + `s3_acceptance --mode offline` 回归
+- [ ] B 100k 实机：cfg `Timescale=2`、稳态 `ts=2.00`、0 重连、`ckpt_50000/100000.zip` + TensorBoard + `s3_eval_100k.json`
+- [ ] C 500k + 20 局：`mean_survival_s>30`（S3-A 基线 17.397s）、控制台并行只读、`--resume` 连续、Ctrl+C 存 `ckpt_interrupt.zip`
+
+**不做**：不改 C# / obs 维度 / payload schema；不用 `EvalCallback` 第二 env；不做 S3-C 调优、P3/P4、hazard（ADR-033）。
+
+---
+
 ## S3 后续（暂不进 NEXT）
 
-1. S3-B 首次 PPO 500k + 20 局评估（依赖 S3-A 全绿）
-2. S3-C 调优 / 课程
-3. P3 难度面板 / P4 启停回放（依赖 PPO 模型存在）
+1. S3-C 调优 / 课程
+2. P3 难度面板 / P4 启停回放（依赖 S3-B 产出的 PPO 模型）
 
 ---
 

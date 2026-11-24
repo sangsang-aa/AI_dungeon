@@ -588,3 +588,31 @@
   - 只改 Python 的 `+0.067→0.0667` 而不改 C# 频率（否决：reward 仍是 3/秒，gamma 视野仍太短）。
   - 用 `aim=3` 表示翻滚方向（否决：`Dir16(3)` 是 67.5°，不是右；S3 审查 B8）。
   - 用 `timeScale=2` 直接把频率提到 30Hz（否决：决策频率必须按 scaled 游戏时间计，wall-clock 翻倍不应改变每游戏秒的决策数）。
+
+---
+
+## ADR-035 S3-B：首次 PPO 500k（自定义 extractor + 同 env 分块训练 + 2x 游戏时间）
+
+- **日期**：2026-11-24
+- **状态**：待用户确认（S3-A 已收尾：A/B/D 通过 + C 已批准豁免 `de1c251`）
+- **背景**：
+  - S3-A 已冻结 agent/env/reward/action：scaled `Time.time` 15Hz、dt reward（cap 200ms、clip `[-12,2]`、near_miss=0）、`DemoAActionWrapper([9,2])`，实机 B/D 全绿。
+  - S3 审查 B4/B5/B9 + M5/M8：`EvalCallback` 第二 env 会被 TCP 单客户端踢线；7 通道 float32 grid 不会被 SB3 当图像，必须自定义 extractor；需 `--resume` / checkpoint / TensorBoard / 固定 eval JSON keys。
+  - 环境已核实：Python 3.12.16 / torch 2.11.0+cu128 / CUDA 可用（RTX 5060 Ti 16GB）/ stable-baselines3 2.9.2 / gymnasium 1.4.0。
+- **决定**：
+  1. **新增 `python/etg_gym/policies.py::EtgFeaturesExtractor(BaseFeaturesExtractor)`**：`grid (7,64,64)` float32 → 3 层小 CNN（32/64/64，3×3 + ReLU + stride 2）展平 → 与 `scalars (20,)` / `rays (32,)` 的 MLP 拼接 → `features_dim=256`。不使用 aim/shoot 以外的动作分支。
+  2. **新增 `scripts/train_ppo.py`**：`MultiInputPolicy` + 上述 extractor；argparse 至少 `--timesteps / --out / --seed / --resume / --record / --timescale`（默认 2，S3-B 用 2x 游戏时间；仍按 scaled 游戏秒 15Hz，wall-clock 步数约翻倍）。超参按 `S3-ppo.md` 2.2：`n_steps=1024 / batch=256 / lr=3e-4 / gamma=0.99 / gae=0.95 / clip=0.2 / ent_coef=0.01 / n_epochs=4 / device=cuda / total=500_000`。
+  3. **分块训练**：外层 `for chunk in range(0, 500_000, 50_000)`，`model.learn(50_000, reset_num_timesteps=False)` → **同一 env** 跑 5 局 eval（临时中断训练，不用第二 env）→ 存 `ckpt_<steps>.zip` → 记录 `ep_rew_mean@steps` / `ep_len_mean@steps`。Ctrl+C / 异常时用 `try/finally` 存 `ckpt_interrupt.zip`。`--resume` 载入 ckpt + `set_random_seed`。
+  4. **新增 `scripts/eval_ppo.py`**：载入 ckpt 在同一 env 跑 20 局（10 deterministic + 10 sampled），记录 `mean_survival_s` / `mean_reward` / `deaths`，写 `artifacts/ppo/s3_eval_500k.json`（固定 keys 含 `pass`）。
+  5. **cfg**：训练前把游戏侧 `Timescale` 从 1 改为 **2**；S3-B 稳态日志断言 `ts=2.00`、wall-clock 60s 约 120 游戏秒（步数约 1800）。不改 C#、不改 obs 维度、不改 payload schema。
+  6. **验收（冻结见 `S3-ppo.md` 2.5）**：离线（无游戏）验证 extractor forward shape + SB3 构造 + CLI 参数；实机 100k 不崩 / 0 重连 / 稳态 `paused=False ts=2`；500k 后 20 局 `mean_survival_s > 30`（S3-A 随机基线 17.397s）且 TensorBoard + eval JSON 落盘。
+- **理由**：S3-A 已把决策频率/奖励/动作固定，500k 训练才有可比性；extractor 必须匹配 obs 实际形状（7×64×64 float32），否则 SB3 会把它当普通向量展平而丢失空间结构。2x 游戏时间让 500k 步在墙钟时间内可行，但每游戏秒决策数仍是 15。
+- **后果**：
+  - 训练需游戏持续运行（用户布场后不关），单 TCP 客户端被本训练进程独占；P2 控制台可只读 8767 并行观看。
+  - 100k 在 2x 下约 1 小时（500k 约 5 小时），需分阶段跑并允许 `--resume` 中断续训。
+  - checkpoint/eval/TensorBoard 写 `artifacts/ppo/`（已 gitignore，不入库）。
+  - 不进 P3/P4（仍依赖 PPO 模型存在，S3-B 产出后才解锁）。
+- **否决的替代**：
+  - `EvalCallback` 第二 env（否决：TCP server 单客户端，第二 env 会踢掉训练连接 — S3 审查 B4）。
+  - 把 grid 改成 3 通道 uint8 让 SB3 内建 CNN 处理（否决：会丢掉 7 通道语义、需改 obs 契约，违反 S3-A 冻结）。
+  - 用 `timeScale=2` 把决策频率提到 30Hz（否决：S3-A 已定 scaled 时间 15Hz，wall-clock 加速不改每游戏秒决策数）。

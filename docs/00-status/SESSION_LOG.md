@@ -606,3 +606,14 @@
 - **结论**：S3-A 四项验收全部通过。下一步 **S3-B 首次 PPO 500k + 20 局评估**（依赖 S3-A 全绿已满足），按协议先写验收标准再动代码。P3/P4 仍延后。
 
 - **收尾补记（2026-11-24 23:36，用户叮嘱）**：用户指示「S3-A 正式收尾进入 S3-B；以后重跑 C 记得把 `steps_ok` 改成 `hz_ok`，否则 artifact 仍是 pass=false」。已**直接落实代码**：`run_baseline` 的 `pass` 改用 `hz_ok`（`mean_hz=mean(steps/survival_s)∈[13.5,16.5]`），`steps_ok` 降为信息字段；现有 10 局回放 `mean_hz=14.284 → hz_ok=true`，未来重跑自动 `pass=true`，无需再手动改。`S3-ppo.md` CHANGELOG-2 已补此条。
+
+---
+
+## 2026-11-24 S3-B 启动准备（ADR-035 + 冻结验收，待批准）
+
+- **用户指令**：「S3-A 正式收尾，进入 S3-B」，并叮嘱「以后重跑 C 记得把 steps_ok 改成 hz_ok」（已在上一条直接落实代码）。
+- **只读环境调查**：Python 3.12.16 / torch 2.11.0+cu128 / CUDA 可用（RTX 5060 Ti 16GB）/ stable-baselines3 2.9.2 / gymnasium 1.4.0；`policies.py` / `train_ppo.py` / `eval_ppo.py` 均不存在；cfg `Timescale=1`（S3-A 口径，S3-B 需改 2）。
+- **写 ADR-035**：7 通道 grid 自定义 `EtgFeaturesExtractor` + scalars/rays MLP → 256；`MultiInputPolicy` + 2x 游戏时间（scaled 15Hz 不变）；50k 分块 + 同 env 5 局 eval + checkpoint（禁 `EvalCallback` 第二 env，TCP 单客户端）；20 局评估确定性/采样各 10；cfg `Timescale=2` 断言 `ts=2.00`。
+- **冻结 `S3-ppo.md` 2.5**：A 离线 extractor shape/SB3 构造/CLI/回归；B 100k 不崩 + ckpt + TensorBoard + `s3_eval_100k.json`；C 500k + 20 局 `mean_survival_s>30`（S3-A 基线 17.397s）+ Ctrl+C/`--resume` 连续。同步修正 2.4 过时值（`ts=1`→`ts=2`、基线 20.11s→17.397s）。
+- **`NEXT.md`**：新增任务 5（S3-B，状态「验收标准已冻结 / 待用户批准实现」）。
+- **代码零改动**，等用户确认后按 A/B/C 顺序实现。

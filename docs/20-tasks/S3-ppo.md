@@ -217,10 +217,33 @@ total_timesteps = 500_000
 
 ### 2.4 验收
 
-- [ ] 100k 不崩；TCP 断连后自动重连并 `reset`；游戏在后台继续（`paused=False ts=1`）。
-- [ ] 500k 后 20 局平均存活 >30s（随机基线 20.11s）。
+- [ ] 100k 不崩；TCP 断连后自动重连并 `reset`；游戏在后台继续（`paused=False ts=2`，S3-B 2x）。
+- [ ] 500k 后 20 局平均存活 >30s（S3-A 新随机基线 17.397s；旧 46Hz 基线 20.11s 仅历史参考）。
 - [ ] TensorBoard 落在 `artifacts/ppo/tb/`；eval JSON 含 `ep_rew_mean@100k`、`ep_len_mean@100k`、`mean_survival_s`、`pass`。
 - [ ] P2 控制台在训练期间能看到实时帧和 Episode 面板。
+
+### 2.5 实现前冻结的验收标准（2026-11-24，ADR-035）
+
+> 实现不得缩水；变更必须在本节追加 `CHANGELOG:` 并注明原因。S3-B 前置：S3-A A/B/D 通过 + C 已批准豁免（`de1c251`）。
+
+**A. 离线（无游戏，headless）**
+- [ ] `EtgFeaturesExtractor`：`grid (B,7,64,64)` float32 + `scalars (B,20)` + `rays (B,32)` forward 输出 `(B,256)`，无 NaN；SB3 `PPO("MultiInputPolicy", ...)` 可用该 extractor 构造且 `policy.observation_space` 与 `EtgGymEnv` 的 Dict space 一致。
+- [ ] `scripts/train_ppo.py --help` 含 `--timesteps/--out/--seed/--resume/--record/--timescale`；`--resume` 指向不存在 ckpt 时明确报错退出（非静默新建）。
+- [ ] `scripts/eval_ppo.py --help` 含 `--ckpt/--episodes/--deterministic/--out`；离线不连游戏时明确报错。
+- [ ] `python/etg_gym/policies.py` / `scripts/train_ppo.py` / `scripts/eval_ppo.py` 全部 `py_compile` 通过；`s3_acceptance.py --mode offline` 回归仍全绿。
+
+**B. 100k 首段实机（游戏布场；Timescale=2）**
+- [ ] cfg `Timescale=2`；日志出现 `[S3-A] decision clock started ... timescale=2.00`；稳态 `[diag]/[pix:tick]/[pix:watchdog-after]` 全 `paused=False ts=2.00`；0 重连、`max_step_gap≤5s`。
+- [ ] `model.learn(100_000)` 不崩；自动生成 `artifacts/ppo/ckpt_50000.zip` / `ckpt_100000.zip`；`artifacts/ppo/tb/` 有事件文件。
+- [ ] 100k 结束写 `artifacts/ppo/s3_eval_100k.json`，含固定 keys `ep_rew_mean@100k` / `ep_len_mean@100k` / `mean_survival_s` / `pass`。
+
+**C. 500k + 20 局评估**
+- [ ] 500k 完成（可多次 `--resume` 拼接，每次重置 `reset_num_timesteps=False`）；`artifacts/ppo/s3_eval_500k.json` 含 20 局明细（10 deterministic + 10 sampled）、`mean_survival_s`、`mean_reward`、`pass`。
+- [ ] `mean_survival_s > 30.0`（S3-A 随机基线 17.397s；严格优于旧 46Hz 基线 20.11s）。
+- [ ] P2 控制台训练期间可读 UDP 8767 实时帧；关闭控制台不影响训练（`--no-udp` 口径）。
+- [ ] Ctrl+C 生成 `ckpt_interrupt.zip`；`--resume` 后 `ep_rew_mean` 连续（不从 0 重启）。
+
+**范围外**：不改 C#、不改 obs 维度/payload schema、不射击/清房/AutoBoot、不做 P3/P4 难度面板与启停回放、不做 S3-C 调优/课程、不用 `EvalCallback` 第二 env。
 
 ---
 
