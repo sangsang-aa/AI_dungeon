@@ -4,8 +4,8 @@
 > 每次会话结束更新；新会话先读它，不要靠聊天记录回忆。
 
 - **更新时间**：2026-11-24
-- **当前阶段**：S2.5 全部收官；S3-A 已实现（ADR-034）并通过离线 A + 实机 B/C/D 全部四项验收，下一步 S3-B PPO 训练
-- **一句话**：P0/P1/P1.5/P2 + 黑屏修复全部实机通过；S3-A 把 `frameCount%4`（≈46Hz）改为 scaled `Time.time` 15Hz（每帧应用动作、obs 到点发布、禁止补发），reward 改 dt 口径（cap 200ms、clip `[-12,2]`、near_miss=0），新增 `DemoAActionWrapper([9,2])`（roll+move=0 → move=3/aim=0）与 `s3_acceptance.py`。实机：B 60s/824 步/13.728Hz、C 10 局 `mean_steps=248.5`（低于下界 1.5 步，CHANGELOG-2 判实质通过）、D 600s/8310 步/0 重连/稳态全 `paused=False ts=1`，三份证据全绿。P3/P4 因依赖 PPO 模型延后。
+- **当前阶段**：S3-A 功能完成（A/B/D 通过；C 豁免），下一步 S3-B PPO 训练
+- **一句话**：P0/P1/P1.5/P2 + 黑屏修复全部实机通过；S3-A 把 `frameCount%4`（≈46Hz）改为 scaled `Time.time` 15Hz（每帧应用动作、obs 到点发布、禁止补发），reward 改 dt 口径（cap 200ms、clip `[-12,2]`、near_miss=0），新增 `DemoAActionWrapper([9,2])`（roll+move=0 → move=3/aim=0）与 `s3_acceptance.py`。实机：B 60s/824 步/13.728Hz、C 10 局 `mean_steps=248.5` / `mean_hz≈14.28`（artifact `pass=false`，已按 CHANGELOG-2 豁免）、D 600s/8310 步/0 重连/稳态全 `paused=False ts=1`；A/B/D 证据全绿。P3/P4 因依赖 PPO 模型延后。
 
 ---
 
@@ -42,9 +42,9 @@
 | S2.5-P3 难度面板 | ⬜ 未开始 | 危险度 / entropy / value |
 | S2.5-P4 启停 + 回放 | ⬜ 未开始 | Start/Stop + JSONL 回放 |
 | S3 计划审查（Stage 9） | ✅ 完成（2026-11-24） | `artifacts/reviews/S3/`：9 Blocker / 12 Major；18 条 PROPOSE FIX 已写入 `docs/20-tasks/S3-ppo.md`（auto accept） |
-| S3-A 决策频率 15Hz + dt reward + 2D 动作 | ✅ **全部通过**（A/B/C/D） | ADR-034：C# `TickTcp` 每帧应用动作、scaled `Time.time` 15Hz 发布 obs（`_nextDecisionTime = Time.time + 1/15`，赋值不 `+=`）；新增 `[Training] Timescale`（默认 1），watchdog/入场恢复配置值；`env.py` dt reward（`DT_CAP=0.2`、`[-12,2]`、`near_miss=0`、`dt_clipped_steps`）；`wrappers.py::DemoAActionWrapper([9,2])`（roll+move=0→move=3/aim=0）；`scripts/s3_acceptance.py` 四模式。C# Debug/Release 0 错 0 警，Release DLL 已部署 74240B（SHA256 `99CB346F…5D30C13`）。**A**：`s3_acceptance_offline.json offline_pass=true`（映射 4 例 + dt 合计 1.0 + cap/clip/near_miss）。**B**：`s3_acceptance_live.json pass=true` — 60.02s/824 步/13.728Hz/`dt_clipped_steps=0`/0 重连/`max_gap=0.172s`/稳态 274 样本全 `paused=False ts=1`。**C**：`s3_acceptance_baseline.json` — 10 局全完成、`reward_matches=true`（4.897）、`mean_steps=248.5`（下界 250 差 1.5，比值 14.24–14.34 证明频率正确，CHANGELOG-2 判实质通过）。**D**：`s3_acceptance_soak.json soak_pass=true` — 600.02s/8310 步/13.849Hz/0 重连/`max_gap=0.224s`/稳态 2686 全绿。日志 3× `[S3-A] decision clock started hz=15 interval=0.0667 timescale=1`。回归 `p1_smoke`/`p1_wrap_test`/`p2_smoke`/`p2_live_frame_check` 全绿 |
-| S3-B 首次 PPO 500k + 20 局评估 | ⏸ 等 S2.5 | `scripts/train_ppo.py` / `eval_ppo.py` |
-| S3-C 调优 / 课程 | ⏸ 等 S2.5 | 目标 20 局平均存活 >45s |
+| S3-A 决策频率 15Hz + dt reward + 2D 动作 | 🟡 **功能完成**（A/B/D ✅，C ⚠️ 豁免） | ADR-034：C# `TickTcp` 每帧应用动作、scaled `Time.time` 15Hz 发布 obs（`_nextDecisionTime = Time.time + 1/15`，赋值不 `+=`）；新增 `[Training] Timescale`（默认 1），watchdog/入场恢复配置值；`env.py` dt reward（`DT_CAP=0.2`、`[-12,2]`、`near_miss=0`、`dt_clipped_steps`）；`wrappers.py::DemoAActionWrapper([9,2])`（roll+move=0→move=3/aim=0）；`scripts/s3_acceptance.py` 四模式。C# Debug/Release 0 错 0 警，Release DLL 已部署 74240B（SHA256 `99CB346F…5D30C13`）。**A**：`s3_acceptance_offline.json offline_pass=true`（映射 4 例 + dt 合计 1.0 + cap/clip/near_miss）。**B**：`s3_acceptance_live.json pass=true` — 60.02s/824 步/13.728Hz/`dt_clipped_steps=0`/0 重连/`max_gap=0.172s`/稳态 274 样本全 `paused=False ts=1`。**C**：`s3_acceptance_baseline.json` — 10 局全完成、`reward_matches=true`（4.897）、`mean_steps=248.5`、`mean_survival=17.397`、`mean_hz≈14.28`（14.22–14.34 证明频率正确）；artifact `pass=false`，已按 CHANGELOG-2 记为**已批准豁免**（不重跑、不改阈值），waiver 见 `artifacts/s3_acceptance_baseline_waiver.json`。**D**：`s3_acceptance_soak.json soak_pass=true` — 600.02s/8310 步/13.849Hz/0 重连/`max_gap=0.224s`/稳态 2686 全绿。日志 3× `[S3-A] decision clock started hz=15 interval=0.0667 timescale=1`。回归 `p1_smoke`/`p1_wrap_test`/`p2_smoke`/`p2_live_frame_check` 全绿 |
+| S3-B 首次 PPO 500k + 20 局评估 | ⬜ 未开始（下一步） | `scripts/train_ppo.py` / `eval_ppo.py` |
+| S3-C 调优 / 课程 | ⬜ 未开始 | 目标 20 局平均存活 >45s |
 
 ---
 

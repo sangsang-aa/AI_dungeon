@@ -124,7 +124,7 @@ env = Monitor(TelemetryWrapper(DemoAActionWrapper(EtgGymEnv())))
 ### 1.4 验收
 
 - [ ] 60 秒 episode 约 **900 步**（容差 810–900；1 step = 1 decision = 1 action/obs）。
-- [ ] 10 局随机基线：`mean_steps ≈ 300`（约 20 秒）。
+- [ ] 10 局随机基线：`mean_hz = mean(steps / survival_s) ∈ [13.5, 16.5]`；`mean_steps` 仅信息字段（不再要求 `≈300`，该值依赖存活时间）。
 - [ ] 10 局随机基线：`mean_reward ≈ survival_seconds - damage - 10×deaths`。
 - [ ] 实测频率 `15 ± 1.5 Hz`（60s / 步数）；`dt_clipped_steps=0`。
 - [ ] 动作空间 `[9,2]`；训练中不会射击。
@@ -137,7 +137,7 @@ env = Monitor(TelemetryWrapper(DemoAActionWrapper(EtgGymEnv())))
 
 **CHANGELOG:**
 - `CHANGELOG-1`（2026-11-24，实现期）：`TelemetryWrapper.last_raw_obs` 改为遍历 wrapper 链查找；`DemoAActionWrapper` 也显式转发。原因：gymnasium 的 `Wrapper` 不代理自定义属性，S3-A 固定顺序 `TelemetryWrapper(DemoAActionWrapper(EtgGymEnv))` 下原来的单层 `getattr` 取不到 raw obs，会让遥测/JSONL 静默失效。仅修复转发，不改变 A/B/C/D 阈值。
-- `CHANGELOG-2`（2026-11-24，实机验收后，用户批准）：**C 项判定为实质通过，阈值 250–350 不改**。实测 `mean_steps=248.5`（低于下界 1.5 步 / 0.6%），根因是冻结标准假设"随机策略存活约 20s"，而实测均值 17.4 游戏秒（10 局 `steps/survival` 比值稳定 14.24–14.34，证明决策频率正确、无 46Hz 回归；其中一局仅活 13.6s 拉低均值，去掉后 254.4 过线）。`reward_matches=true / dt_clipped_steps=0 / reconnects=0 / 10 局全完成` 全绿，判定为小样本随机波动，不重跑、不改阈值。用户选择"判定实质通过并记录偏差"。同时修 `game_seconds` 字段：原来用 `game_end - game_start`，但每次 soft reset 会重写 `game_time` 原点导致只显示末局时长（live=9.43 / soak=5.55）；改为逐帧累加 `info["dt"]`，预期 60s@15Hz ≈55 游戏秒。此字段不进 pass 判定。旧证据文件 `s3_acceptance_live.json` / `s3_acceptance_soak.json` 里的 `game_seconds` 仍是修复前口径，**pass 判定不受影响**。
+- `CHANGELOG-2`（2026-11-24，实机验收后，用户批准）：**C 项记为“已批准豁免（accepted deviation）”，阈值 250–350 不改、不重跑**。实测 `mean_steps=248.5`、`mean_survival=17.397`、`mean_hz≈14.28`（每局 `steps/survival` 14.22–14.34，证明决策频率正确、无 46Hz 回归）；冻结标准假设“随机策略存活约 20s”，但 2D 随机策略不射击、实测 17.4s，因此 `mean_steps` 是“频率 × 存活”的混合量，不应单独作为频率门槛。`reward_matches=true / dt_clipped_steps=0 / reconnects=0 / 10 局全完成` 全绿。C 的 artifact 保持 `pass=false`，另存 `artifacts/s3_acceptance_baseline_waiver.json`；后续若重跑，判据改为 `mean_hz ∈ [13.5,16.5]`，`mean_steps` 仅信息字段。**2026-11-24 收尾时已按用户叮嘱落实**：`scripts/s3_acceptance.py::run_baseline` 的 `pass` 判据由 `steps_ok` 改为 `hz_ok`（`mean_hz=mean(steps/survival_s)`），`steps_ok` 降为信息字段；用现有 10 局回放 `mean_hz=14.284`、`hz_ok=true`、重跑将 `pass=true`，无需再手动改代码。同时修 `game_seconds` 字段：原来用 `game_end - game_start`，但每次 soft reset 会重写 `game_time` 原点导致只显示末局时长（live=9.43 / soak=5.55）；改为逐帧累加 `info["dt"]`（cap 200ms 后的游戏秒），预期 60s@15Hz ≈55 游戏秒；此字段不进 pass 判定。旧证据 JSON 里的 `game_seconds` 仍是修复前口径，已在文档标注废弃。
 
 **A. 离线（无游戏，headless）**
 - [x] `DemoAActionWrapper.action_space == MultiDiscrete([9,2])`；`action_space.sample()` 产生的每个动作映射后为 `(6,)` 的 `int64` 向量且在 `EtgGymEnv.action_space` 内。
@@ -150,8 +150,8 @@ env = Monitor(TelemetryWrapper(DemoAActionWrapper(EtgGymEnv())))
 - [x] 训练期日志稳态 274 样本全 `paused=False ts=1.00`（`steady_paused_true=0 / steady_ts_bad=0`）；控制台 P2 无回归。
 - [ ] 2x 配置（`Timescale=2`）断言：S3-A 默认 `Timescale=1`，此条不强制，留 S3-B。
 
-**C. 随机基线（✅ 2026-11-24 实质通过，见 CHANGELOG-2）**
-- [x] `--mode baseline --episodes 10`：10 局全完成、`reconnects=0`、`reward_matches=true`（4.897 vs 期望 4.897）；`mean_steps=248.5` 低于 250 下界 1.5 步（0.6%），按 CHANGELOG-2 判为小样本随机波动实质通过。证据 `artifacts/s3_acceptance_baseline.json`。
+**C. 随机基线（⚠️ 2026-11-24 已批准豁免，见 CHANGELOG-2）**
+- [~] `--mode baseline --episodes 10`：10 局全完成、`reconnects=0`、`reward_matches=true`（4.897）；`mean_steps=248.5`、`mean_survival=17.397`、`mean_hz≈14.28`（14.22–14.34）。artifact `pass=false`（`steps_ok=false`）；按 CHANGELOG-2 记为豁免，不重跑、不改阈值。证据 `artifacts/s3_acceptance_baseline.json`；waiver `artifacts/s3_acceptance_baseline_waiver.json`。
 
 **D. 10 分钟 TCP soak（✅ 2026-11-24 通过）**
 - [x] `--mode soak --duration 600`：8310 步、`hz=13.849`、`reconnects=0`、`max_step_gap=0.224s`、稳态 2686 样本全 `paused=False ts=1.00`、无未捕获异常。证据 `artifacts/s3_acceptance_soak.json soak_pass=true`。

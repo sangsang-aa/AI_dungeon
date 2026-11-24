@@ -591,5 +591,18 @@
 - **D 10min soak ✅**：600.02s / 8310 步 / `hz=13.849` / 0 重连 / `max_gap=0.224s` / 稳态 2686 样本全 `paused=False ts=1.00` / 无异常。`s3_acceptance_soak.json soak_pass=true`。
 - **日志证据**：`[S3-A] decision clock started hz=15 interval=0.0667 timescale=1` 出现 3 次（live/baseline/soak 各一），cfg `Timescale=1` 正确。
 - **附带修复（用户批准）**：`s3_acceptance.py` 的 `game_seconds` 原来用 `game_end - game_start`，soft reset 重写 `game_time` 原点导致只显示末局（live=9.43/soak=5.55）；改为逐帧累加 `info["dt"]`，假环境回放 104249 步→6949.93 游戏秒（=步数/15）验证口径正确。此字段不进 pass，旧证据 JSON 里的 `game_seconds` 仍是旧口径、判定不受影响。
+
+---
+
+## 2026-11-24 S3-A C 项口径修正（实质通过 → 已批准豁免）
+
+- **背景**：上一条把 C 写成“实质通过”，但 `s3_acceptance_baseline.json` 仍是 `pass=false`；为避免证据与 STATE 漂移，改为 **accepted deviation**。
+- **判据修正**：C 是决策频率 sanity check；正确指标是 `mean_hz = mean(steps/survival_s)`，实测 **14.28Hz**（14.22–14.34），在 `[13.5,16.5]` 内。`mean_steps=248.5` 是“频率 × 存活”的混合量，冻结标准的 250–350 按“约 20s”假设，而 2D 随机策略实测只活 17.397s。
+- **处理**：本轮不重跑、不改阈值；artifact 保持 `pass=false`；新增 `artifacts/s3_acceptance_baseline_waiver.json`；`S3-ppo.md` C 项标 `[~]`，后续重跑改用 `mean_hz` 判据。
+- **文档**：`STATE.md` 改为“A/B/D ✅，C ⚠️ 豁免”，S3-B/C 从“等 S2.5”改为“未开始”。
+- **game_seconds 备注**：`info["dt"]` 是 cap 200ms 后的游戏秒；只有 `dt_clipped_steps=0` 时才等于真实时长。旧 live/soak JSON 的 9.43/5.55 为旧口径，已标废弃、不进 pass。
+- **未改代码**：仅文档 + waiver 证据。
 - **文档**：`S3-ppo.md` 1.5 追加 `CHANGELOG-2` 并勾选 B/C/D；`STATE.md` / `NEXT.md` 更新为 S3-A 全绿、下一步 S3-B。
 - **结论**：S3-A 四项验收全部通过。下一步 **S3-B 首次 PPO 500k + 20 局评估**（依赖 S3-A 全绿已满足），按协议先写验收标准再动代码。P3/P4 仍延后。
+
+- **收尾补记（2026-11-24 23:36，用户叮嘱）**：用户指示「S3-A 正式收尾进入 S3-B；以后重跑 C 记得把 `steps_ok` 改成 `hz_ok`，否则 artifact 仍是 pass=false」。已**直接落实代码**：`run_baseline` 的 `pass` 改用 `hz_ok`（`mean_hz=mean(steps/survival_s)∈[13.5,16.5]`），`steps_ok` 降为信息字段；现有 10 局回放 `mean_hz=14.284 → hz_ok=true`，未来重跑自动 `pass=true`，无需再手动改。`S3-ppo.md` CHANGELOG-2 已补此条。
