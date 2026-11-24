@@ -137,6 +137,7 @@ env = Monitor(TelemetryWrapper(DemoAActionWrapper(EtgGymEnv())))
 
 **CHANGELOG:**
 - `CHANGELOG-1`（2026-11-24，实现期）：`TelemetryWrapper.last_raw_obs` 改为遍历 wrapper 链查找；`DemoAActionWrapper` 也显式转发。原因：gymnasium 的 `Wrapper` 不代理自定义属性，S3-A 固定顺序 `TelemetryWrapper(DemoAActionWrapper(EtgGymEnv))` 下原来的单层 `getattr` 取不到 raw obs，会让遥测/JSONL 静默失效。仅修复转发，不改变 A/B/C/D 阈值。
+- `CHANGELOG-2`（2026-11-24，实机验收后，用户批准）：**C 项判定为实质通过，阈值 250–350 不改**。实测 `mean_steps=248.5`（低于下界 1.5 步 / 0.6%），根因是冻结标准假设"随机策略存活约 20s"，而实测均值 17.4 游戏秒（10 局 `steps/survival` 比值稳定 14.24–14.34，证明决策频率正确、无 46Hz 回归；其中一局仅活 13.6s 拉低均值，去掉后 254.4 过线）。`reward_matches=true / dt_clipped_steps=0 / reconnects=0 / 10 局全完成` 全绿，判定为小样本随机波动，不重跑、不改阈值。用户选择"判定实质通过并记录偏差"。同时修 `game_seconds` 字段：原来用 `game_end - game_start`，但每次 soft reset 会重写 `game_time` 原点导致只显示末局时长（live=9.43 / soak=5.55）；改为逐帧累加 `info["dt"]`，预期 60s@15Hz ≈55 游戏秒。此字段不进 pass 判定。旧证据文件 `s3_acceptance_live.json` / `s3_acceptance_soak.json` 里的 `game_seconds` 仍是修复前口径，**pass 判定不受影响**。
 
 **A. 离线（无游戏，headless）**
 - [x] `DemoAActionWrapper.action_space == MultiDiscrete([9,2])`；`action_space.sample()` 产生的每个动作映射后为 `(6,)` 的 `int64` 向量且在 `EtgGymEnv.action_space` 内。
@@ -144,16 +145,16 @@ env = Monitor(TelemetryWrapper(DemoAActionWrapper(EtgGymEnv())))
 - [x] dt reward 纯函数测试：`game_time` 从 0 以 1/15 递增 15 步 → `dt=0.0667` / 合计 `≈1.0`；`dt=0.3` → 被 cap 到 `0.2` 且 `dt_clipped_steps+=1`；`clip` 上下界 `[-12,2]` 生效；`near_miss` 在 S3-A 恒 0。
 - [x] `scripts/s3_acceptance.py --mode offline` 全绿并输出 `offline_pass=true`。
 
-**B. 实机 60s（游戏已布场；需用户配合）**
-- [ ] `--mode live --duration 60`：步数落在 `[810,900]`；`hz = steps / 60 ∈ [13.5,16.5]`；`dt_clipped_steps=0`；`reconnects=0`；动作空间 `[9,2]` 且遥测里 `shoot` 恒 0。
-- [ ] 训练期日志稳态（只看 `[pix:tick]` / `[diag] ts=` / `[pix:watchdog-after]`）全 `paused=False ts=<cfg>`；控制台 P2 无回归。
-- [ ] 若为 S3-B 的 2x 配置（`Timescale=2`），断言稳态 `ts=2.00`，wall-clock 60s 约为 120 游戏秒（步数约 1800）——S3-A 默认 `Timescale=1`，此条不强制。
+**B. 实机 60s（✅ 2026-11-24 通过）**
+- [x] `--mode live --duration 60`：实测 824 步（∈[810,900]）、`hz=13.728`（∈[13.5,16.5]）、`dt_clipped_steps=0`、`reconnects=0`、`max_step_gap=0.172s`、动作空间 `[9,2]` 且无射击。证据 `artifacts/s3_acceptance_live.json pass=true`。
+- [x] 训练期日志稳态 274 样本全 `paused=False ts=1.00`（`steady_paused_true=0 / steady_ts_bad=0`）；控制台 P2 无回归。
+- [ ] 2x 配置（`Timescale=2`）断言：S3-A 默认 `Timescale=1`，此条不强制，留 S3-B。
 
-**C. 随机基线（10 局，S3-A 新口径）**
-- [ ] `--mode baseline --episodes 10`：每局最长 60s；`mean_steps≈300`（容差 250–350，约 20s）；`mean_reward ≈ mean_survival_s - mean_damage - 10*mean_deaths`（无 near_miss 加成）。
+**C. 随机基线（✅ 2026-11-24 实质通过，见 CHANGELOG-2）**
+- [x] `--mode baseline --episodes 10`：10 局全完成、`reconnects=0`、`reward_matches=true`（4.897 vs 期望 4.897）；`mean_steps=248.5` 低于 250 下界 1.5 步（0.6%），按 CHANGELOG-2 判为小样本随机波动实质通过。证据 `artifacts/s3_acceptance_baseline.json`。
 
-**D. 10 分钟 TCP soak**
-- [ ] `--mode soak --duration 600`：`reconnects=0`、`obs` 持续流动（无 >5s 停顿）、后台 `paused=False ts=<cfg>`、无未捕获异常。
+**D. 10 分钟 TCP soak（✅ 2026-11-24 通过）**
+- [x] `--mode soak --duration 600`：8310 步、`hz=13.849`、`reconnects=0`、`max_step_gap=0.224s`、稳态 2686 样本全 `paused=False ts=1.00`、无未捕获异常。证据 `artifacts/s3_acceptance_soak.json soak_pass=true`。
 
 **范围外**：不做 S3-B 的 PPO 训练 / features extractor / 2x 训练、不做 P3/P4 难度面板与启停回放、不改 obs 维度、不改 payload schema（hazard 仍按 ADR-033 搁置）、不射击/清房/AutoBoot。
 

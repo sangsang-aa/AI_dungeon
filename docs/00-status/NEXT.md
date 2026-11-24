@@ -4,7 +4,7 @@
 > 每个任务必须先写验收标准，再写代码。
 
 - **更新时间**：2026-11-24
-- **当前阶段**：S2.5 全部收官；P3/P4 因依赖不存在的 PPO 模型而延后，现按用户确认进入 **S3-A（15Hz 决策 + dt 奖励 + 2D 动作）**
+- **当前阶段**：S2.5 全部收官；S3-A（15Hz 决策 + dt 奖励 + 2D 动作）四项验收 A/B/C/D 全部通过，下一步 **S3-B 首次 PPO 训练**；P3/P4 因依赖 PPO 模型延后
 - **总目标**：先把决策频率/奖励/动作口径冻结（ADR-034），再进入 S3-B PPO 训练；P3 难度面板依赖 PPO 模型，S3-B 之后再排。
 
 ---
@@ -153,8 +153,8 @@ recorder 2 episodes / 200 lines / 400200B / schema etggym.step.v1
 
 ## 任务 4：S3-A 决策频率 + 奖励尺度 + 2D 动作
 
-**状态**：🟡 已实现，离线 A 全绿 + Release DLL 已部署；实机 B/C/D 待用户布场后跑（2026-11-24）  
-**方案**：`docs/20-tasks/S3-ppo.md` 第 1 节；**冻结验收**：同文档 1.5 节；**决策**：ADR-034
+**状态**：✅ **全部通过**（A/B/C/D，2026-11-24）；下一步 S3-B  
+**方案**：`docs/20-tasks/S3-ppo.md` 第 1 节；**冻结验收**：同文档 1.5 节（含 CHANGELOG-1/2）；**决策**：ADR-034
 
 **改什么**
 - C# `Plugin.cs`：拆 `TickTcp`（每帧应用动作、scaled `Time.time` 15Hz 发布 obs，禁止补发）；新增 `[Training] Timescale`，watchdog/入场恢复配置值。
@@ -163,9 +163,9 @@ recorder 2 episodes / 200 lines / 400200B / schema etggym.step.v1
 
 **验收（摘要，详见 1.5）**
 - [x] A 离线：动作映射 4 例逐条断言、dt 15 步合计 1.0 / cap 0.2 / clip `[-12,2]` / near_miss=0；`s3_acceptance_offline.json pass=true`。
-- [ ] B 实机 60s：810–900 步、13.5–16.5Hz、`dt_clipped_steps=0`、0 重连、稳态 `paused=False ts=<cfg>`、无射击。
-- [ ] C 随机基线 10 局：`mean_steps≈300`（250–350）、reward 口径核对。
-- [ ] D 10 分钟 soak：0 重连、obs 间隔 ≤5s。
+- [x] B 实机 60s：824 步、13.728Hz、`dt_clipped_steps=0`、0 重连、`max_gap=0.172s`、稳态 274 样本全 `paused=False ts=1`、`s3_acceptance_live.json pass=true`。
+- [x] C 随机基线 10 局：`mean_steps=248.5`（低于 250 下界 1.5 步 / 0.6%，比值 14.24–14.34 证明频率正确，CHANGELOG-2 经用户批准判实质通过）、`reward_matches=true`（4.897）、0 重连。
+- [x] D 10 分钟 soak：8310 步、13.849Hz、0 重连、`max_gap=0.224s`、稳态 2686 全绿、`s3_acceptance_soak.json soak_pass=true`。
 
 **不做**：S3-B PPO 本体 / 2x 训练、P3/P4、hazard（ADR-033）、改 obs 维度或 payload schema。
 

@@ -206,10 +206,12 @@ def run_live(args) -> dict:
     dt_clipped_steps = 0
     last_step_at = 0.0
     max_gap = 0.0
-    game_start = game_end = 0.0
+    # Accumulate per-step dt (scaled game seconds) instead of differencing
+    # game_time endpoints: every soft reset rewrites game_time's origin, so
+    # game_end - game_start only measures the final episode (CHANGELOG-2).
+    total_game_seconds = 0.0
     try:
         _, info = env.reset()
-        game_start = float(info.get("game_time", 0.0))
         t0 = time.perf_counter()
         last_step_at = t0
         while time.perf_counter() - t0 < args.duration:
@@ -224,14 +226,13 @@ def run_live(args) -> dict:
                 continue
             steps += 1
             dt_clipped_steps = max(dt_clipped_steps, int(info.get("dt_clipped_steps", 0)))
-            game_end = float(info.get("game_time", game_end))
+            total_game_seconds += float(info.get("dt", 0.0))
             now = time.perf_counter()
             max_gap = max(max_gap, now - last_step_at)
             last_step_at = now
             if terminated or truncated:
                 try:
                     _, info = env.reset()
-                    game_start = float(info.get("game_time", 0.0))
                 except RuntimeError:
                     break
         elapsed = time.perf_counter() - t0
@@ -251,7 +252,7 @@ def run_live(args) -> dict:
         "hz": round(hz, 3),
         "step_ok": bool(step_ok),
         "hz_ok": bool(hz_ok),
-        "game_seconds": round(game_end - game_start, 2),
+        "game_seconds": round(total_game_seconds, 2),
         "dt_clipped_steps": dt_clipped_steps,
         "reconnects": reconnects,
         "max_step_gap_s": round(max_gap, 3),

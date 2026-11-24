@@ -578,3 +578,18 @@
   - 删除 `keep_etg_focus.ps1` 与“保持前台”，改后台验收。
 - **验证**：S3 文档代码围栏 16（偶数）；残留 `aim=3` 仅出现在“不要用”的说明里。
 - **下一步**：待用户决定 P3 难度面板或直接 S3-A；本批只改文档，未动代码。
+
+---
+
+## 2026-11-24 S3-A 实机验收通过（A/B/C/D 全绿收官，进 S3-B）
+
+- **用户跑完三组实机**：`s3_acceptance_live/baseline/soak.json` 全部产出。
+- **B 实机 60s ✅**：60.02s / 824 步（∈[810,900]）/ `hz=13.728`（∈[13.5,16.5]）/ `dt_clipped_steps=0` / 0 重连 / `max_step_gap=0.172s` / 动作 `[9,2]`。日志稳态 274 样本全 `paused=False ts=1.00`（`steady_paused_true=0 / steady_ts_bad=0`），瞬态 3×paused/20×ts 为入场前快照，不进 pass。`s3_acceptance_live.json pass=true`。
+- **C 随机基线 ⚠→✅ 实质通过**：10 局全完成 / `reconnects=0` / `reward_matches=true`（4.897 vs 期望 4.897）；`mean_steps=248.5`，低于冻结下界 250 仅 1.5 步（0.6%）。
+  - **诊断（数据证据）**：10 局 `steps/survival` 比值稳定 14.24–14.34（近 15，边界截断小偏差）→ 决策频率正确、无 46Hz 回归；实测随机策略平均存活 17.4 游戏秒，而冻结标准按"约 20s"假设推的 250–350 步偏高；其中一局仅活 13.6s（195 步）拉低均值，去掉后 254.4 过线。属小样本随机波动。
+  - **用户批准**：`判定实质通过并记录偏差`（不重跑、不改阈值）。
+- **D 10min soak ✅**：600.02s / 8310 步 / `hz=13.849` / 0 重连 / `max_gap=0.224s` / 稳态 2686 样本全 `paused=False ts=1.00` / 无异常。`s3_acceptance_soak.json soak_pass=true`。
+- **日志证据**：`[S3-A] decision clock started hz=15 interval=0.0667 timescale=1` 出现 3 次（live/baseline/soak 各一），cfg `Timescale=1` 正确。
+- **附带修复（用户批准）**：`s3_acceptance.py` 的 `game_seconds` 原来用 `game_end - game_start`，soft reset 重写 `game_time` 原点导致只显示末局（live=9.43/soak=5.55）；改为逐帧累加 `info["dt"]`，假环境回放 104249 步→6949.93 游戏秒（=步数/15）验证口径正确。此字段不进 pass，旧证据 JSON 里的 `game_seconds` 仍是旧口径、判定不受影响。
+- **文档**：`S3-ppo.md` 1.5 追加 `CHANGELOG-2` 并勾选 B/C/D；`STATE.md` / `NEXT.md` 更新为 S3-A 全绿、下一步 S3-B。
+- **结论**：S3-A 四项验收全部通过。下一步 **S3-B 首次 PPO 500k + 20 局评估**（依赖 S3-A 全绿已满足），按协议先写验收标准再动代码。P3/P4 仍延后。
