@@ -617,3 +617,109 @@
 - **冻结 `S3-ppo.md` 2.5**：A 离线 extractor shape/SB3 构造/CLI/回归；B 100k 不崩 + ckpt + TensorBoard + `s3_eval_100k.json`；C 500k + 20 局 `mean_survival_s>30`（S3-A 基线 17.397s）+ Ctrl+C/`--resume` 连续。同步修正 2.4 过时值（`ts=1`→`ts=2`、基线 20.11s→17.397s）。
 - **`NEXT.md`**：新增任务 5（S3-B，状态「验收标准已冻结 / 待用户批准实现」）。
 - **代码零改动**，等用户确认后按 A/B/C 顺序实现。
+
+---
+
+## 2026-11-25 S3-B 实现完成（用户批准；离线 A 通过）
+
+- **用户指令**：「批准」——按 ADR-035 / `S3-ppo.md` 2.5 开始实现 S3-B。
+- **新增 `python/etg_gym/policies.py`**：`EtgFeaturesExtractor` 用 3 层小 CNN（7→32/64/64，stride 2）处理 `grid (7,64,64)`，展平 3136 维与 `scalars(20)+rays(32)` 拼接，经 256 隐藏层输出 `features_dim=256`；维度从 observation_space 推导，不写死。
+- **新增 `scripts/train_ppo.py`**：`MultiInputPolicy` + 冻结超参（`n_steps=1024/batch=256/lr=3e-4/gamma=0.99/gae=0.95/clip=0.2/ent=0.01/epochs=4`）；wrapper 链 `ReconnectWrapper(Monitor(TelemetryWrapper(DemoAActionWrapper(EtgGymEnv))))`；50k 分块、同 env 5 局 eval、每块 checkpoint、`eval_history.json`、100k/500k 固定 key JSON、TensorBoard `<out>/tb`；TCP 断连自动 close/reconnect/reset；Ctrl+C/异常存 `ckpt_interrupt.zip`；`--resume` 继续绝对步数。`--timesteps` 定义为本次新增决策数。
+- **新增 `scripts/eval_ppo.py`**：预检 TCP（未启动时 exit 2 明确报错），默认 20 局 = 10 deterministic + 10 sampled，`--deterministic` 诊断模式；输出逐局明细 + `mean_survival_s/mean_reward/pass`。
+- **离线 A ✅**：`artifacts/ppo/s3b_offline.json pass=true` — extractor 输出 `(4,256)` 全有限、SB3 `PPO("MultiInputPolicy",...)` 可构造且与 `EtgGymEnv` Dict space 一致、train/eval CLI 参数齐全、`--resume` 缺失 ckpt 明确报错、eval 断网明确报错、`py_compile` 三文件通过、`s3_acceptance --mode offline` 回归 `offline_pass=true`。实际 wrapper 链离线构造确认 action `[9,2]`。
+- **文档**：ADR-035 状态改已采纳；`S3-ppo.md` 顶部状态 / 2.1 文件表 / 2.5-A 勾选 + `CHANGELOG-1`（CUDA 不可用回退 cpu 与 `--timesteps` 语义）；`STATE.md` / `NEXT.md` 看板与任务 5 同步；`RUNBOOK.md` S3 命令改为 `--ckpt` / `--timescale 2`；`GLOSSARY.md` 补 S3-B 术语。
+- **假环境烟测（非实机证据）**：用 fake Dict env 跑通完整 `train_ppo.main()`：50k 分块产出 `ckpt_32/64.zip`、`eval_history.json`、`s3b_train_summary.json`；快进 500k 验证 `s3_eval_100k.json`（含 `ep_rew_mean@100k`/`ep_len_mean@100k`/`mean_survival_s`/`pass`）与 `s3_eval_500k.json`（20 局 10+10、`pass`）均生成；`--resume ckpt_100000.zip --timesteps 50000` 得到 `start_step=100000 → end_step=150000`、`ckpt_150000.zip`，绝对步数不回零。
+- **未做（留待实机）**：cfg `Timescale=2` 由用户改；B 100k / C 500k + 20 局、P2 并行观看、Ctrl+C 续训连续性均需游戏布场后跑。P3/P4、S3-C、hazard 仍不做。
+
+---
+
+## 2026-11-25 S3-B 首跑崩溃诊断与 ADR-036 修复（用户批准完整修复 + 从 0 重跑）
+
+- **用户报错**：`[train_ppo] --resume checkpoint not found: artifacts\ppo\ckpt_100000.zip`、`[eval_ppo] checkpoint not found: artifacts\ppo\ckpt_500000.zip`。
+- **只读诊断**：不是路径/CLI bug。`artifacts/ppo/s3b_train_summary.json` 显示首跑 `target_step=100000 / end_step=702 / fatal=ValueError: ... logits ... nan`，只写了 `ckpt_interrupt.zip`；目录里没有正式分块 ckpt。录制 JSONL 两次运行各有 1 条 `player.vx/vy=NaN`（翻滚 + 无敌帧），C# `F()` 原样序列化 NaN，Python `scalar_obs` 直接归一化后送入 policy。另：cfg `Timescale=2` 且决策钟 `timescale=2.00`，但 `[pix:tick]` 77 条中 69 条 `ts=1.00`，`ts_ok=false`；旧 watchdog 只处理 `ts<=0.001`，覆盖不到 1。`ckpt_interrupt.zip` 用 SB3 加载确认权重全有限，但含污染数据，不作为干净基线。
+- **用户批准**：ADR-036 完整修复（C# + Python + 文档），修复后从 0 全新重跑，不 resume 旧 ckpt。
+- **失败证据归档**：`ckpt_interrupt.zip`、`s3b_train_summary.json`、`sessions/`、`tb/` 原样移到 `artifacts/ppo/failed_20261125_1111/`；未删改内容。
+- **C# 改动（`game/EtgGym/Plugin.cs`）**：`F(float)` 对 NaN/Infinity 输出 `0.000`；新增 `ApplyTrainingTimescale()`（清所有 BraveTime 乘数 → cfg>1 时注册插件 GameObject 为来源的持久乘数 → 写 `Time.timeScale=cfg`）和 `ClearTrainingTimescale()`（训练 OFF 清自己的乘数并回 1）；`RestoreTrainingRenderState` 改用 helper；`TickPauseWatchdog` 从“仅 ts=0”扩展为“偏离 cfg 即修复”，日志分 `unfreeze`/`restore` 且 2s 限流。`dotnet build game/EtgGym/EtgGym.csproj -c Release -v minimal`：0 错 0 警；产物 `game/EtgGym/bin/Release/EtgGym.dll` 74752 bytes，SHA256 `72867B9653596533F4B8F946C9D40F38B2D716852C46EB7CC039983C2DBCD022`。
+- **Python 改动**：`env.py` 新增 `_sanitize_raw()` 在 IPC 边界递归把非有限 float 归零并累计 `nonfinite_obs_fields`/`nonfinite_obs_fields_step`，reset/step/info 全链路带上计数；`obs.py::pack_obs` 对三路 obs 再做 `np.nan_to_num` 兜底；`train_ppo.py` 的 `ReconnectWrapper.stats()` 透出计数，`s3_eval_100k.json`/`s3_eval_500k.json`/summary 的 `pass` 增加 `nonfinite_obs_fields==0`；`eval_ppo.py` 同步新增字段与判据。
+- **离线验收 ✅**：`artifacts/ppo/s3b_offline.json pass=true`，10 项全绿，新增 `nonfinite_obs_fallback=true`（注入 3 个非有限字段、全部归零、packed obs 全有限）与 `evidence_nonfinite_field=true`；`s3_acceptance --mode offline` 回归 `offline_pass=true`；fake env 跑通 100k 分块并验证 `summary/eval pass=true`；C# 编译 0 错 0 警。
+- **文档**：新增 ADR-036；`S3-ppo.md` 顶部状态 / 2.5-A / CHANGELOG-2 / B/C 判据 / 范围外同步；`STATE.md`、`NEXT.md` 任务 5、`RUNBOOK.md` 第 11 节、`GLOSSARY.md` 同步为“部署后先 60 秒 2x 预检，再从 0 重跑”。
+- **下一步（用户侧）**：重开游戏，cfg `Timescale=2`，手动 Pilot → 1-1 → F4 → 跑 `--mode live --duration 60 --timescale 2` 预检 → 全绿后从 0 跑 100k/500k。P3/P4、S3-C、hazard 仍不做。
+
+## 2026-11-25 ADR-036 DLL 部署（用户关闭游戏后由代理执行）
+
+- **前置**：用户确认游戏已关闭；`Get-Process EtG/…` 返回 `NO_GAME_PROCESS`，无 DLL 占用。
+- **旧版本留档**：部署前把目标目录的 `EtgGym.dll`（74240B，SHA256 `99CB346F…5D30C13`）与 `EtgGym.pdb` 原样备份到 `artifacts/deploy_backup/20261125_pre_ADR036/`，未删改。
+- **部署**：`game/EtgGym/bin/Release/EtgGym.dll` → `D:\steam\steamapps\common\Enter the Gungeon\BepInEx\plugins\EtgGym\EtgGym.dll`，同步覆盖 `EtgGym.pdb`。
+- **校验**：部署后 `cmp -s` 一致；DLL 74752B，构建/部署 SHA256 同为 `72867B9653596533F4B8F946C9D40F38B2D716852C46EB7CC039983C2DBCD022`；PDB SHA256 同为 `A85F9F9380D54DD295DD646D3EDAEDCFCA1C99B6A1A3D93F027314EBFD4DF0A7`。`DEPLOY_VERIFY=OK`。
+- **下一步（用户侧）**：重开游戏确认 cfg `Timescale=2` → 手动 Pilot → 1-1 → F4 → 60 秒 2x 预检 → 全绿后从 0 跑 100k/500k。
+
+## 2026-11-25 ADR-037 预检口径修正（用户批准「修正并重跑」）
+
+- **用户报告**：「预检测完成」。核验 `artifacts/s3_precheck_2x.json`：60.04s / 1537 步 / `game_seconds=112.44` / `hz=25.6` / `expected_steps=[810,900]` / `step_ok=false` / `hz_ok=false` / `pass=false`；但 `steady_ts_bad=0`、`paused_ok=true`、`ts_ok=true`、0 重连、`dt_clipped_steps=0`、`max_gap=0.164s`。
+- **只读核验**：`grep` 决策钟 `hz=15 interval=0.0667 timescale=2.00`；最近 60 条 `[pix:tick]` 全 `ts=2.00/paused=False`；BepInEx 仅见游戏自身 `Tried to spawn a BulletMan…` 与 `DELETING CURRENT MID GAME SAVE`，与 NaN 无关。ADR-036 的 2x 维持与 NaN 源头归零在实机生效。
+- **根因**：`scripts/s3_acceptance.py::run_live` 把 `expected=15*duration`、`hz=steps/elapsed` 写死为 wall-clock 1x，`--timescale` 只喂日志稳态检查。按 scaled 时间 `1537/112.44=13.67Hz`，与 S3-A 1x 的 `13.728Hz` 一致，决策钟正常；失败纯属判据口径。预检也未输出 `nonfinite_obs_fields`。
+- **用户批准**：ADR-037（修正并重跑），否决「只改判据不补证据」与「豁免直接开训」。
+- **改动**：`DECISIONS.md` 新增 ADR-037（并把 ADR-036 状态更新为 DLL 已部署）；`s3_acceptance.py::run_live` 新增 `hz_scaled=steps/game_seconds`、`expected=15*game_seconds`，`step_ok/hz_ok` 改用 scaled 口径，`hz` 保留 wall-clock 信息字段并新增 `expected_steps_wall`，artifact 新增 `nonfinite_obs_fields` 且进入 `pass`，`run_soak::soak_pass` 同步；`wrappers.py` 抽出 `_find_env_attr()`，`DemoAActionWrapper` / `TelemetryWrapper` 显式转发 `nonfinite_obs_fields`。
+- **验证**：`py_compile` 通过；`s3_acceptance --mode offline` 输出写到 `artifacts/s3_acceptance_offline_adr037.json` `offline_pass=true`；受控时钟单测复现本次 2x 场景得 `steps=1537 / hz=25.6 / hz_scaled=13.67 / expected_steps=[1518,1687] / pass=true`，注入 2 个 NaN 得 `pass=false`；wrapper 链转发测试 `forwarded_nonfinite=3`。首轮 `pass=false` 证据保留，未覆盖。
+- **文档**：`S3-ppo.md` 状态 / CHANGELOG-3 / B 预检判据、`STATE.md`、`NEXT.md` 任务 5、`RUNBOOK.md` 第 11 节、`GLOSSARY.md` 同步 ADR-037。
+- **下一步（用户侧）**：重开游戏（当前 `Get-Process EtG` 为 `NO_GAME_PROCESS`），cfg `Timescale=2`，手动 Pilot → 1-1 → F4 → 重跑 60 秒预检；全绿后从 0 跑 100k/500k。P3/P4、S3-C、hazard 仍不做。
+
+## 2026-11-25 ADR-037 预检重跑通过（用户确认「通过」）
+
+- **证据**：`artifacts/s3_precheck_2x_fixed.json` `pass=true` — 60.00s / 1537 步 / `game_seconds=112.67` / `hz=25.615` / `hz_scaled=13.641` / `expected_steps=[1521,1690]` / `step_ok=true` / `hz_ok=true` / `nonfinite_obs_fields=0` / 0 重连 / `max_gap=0.143s` / `steady_ts_bad=0` / `paused_ok=true` / `ts_ok=true`。
+- **结论**：ADR-036 的 2x 维持与 NaN 源头归零、ADR-037 的 scaled 频率口径同时在实机通过。首轮 `artifacts/s3_precheck_2x.json`（`pass=false`，1x 判据误报）保留未覆盖，两份证据并存。
+- **文档**：`S3-ppo.md` B 预检勾选、`STATE.md`、`NEXT.md` 任务 5 同步为「预检通过，待从 0 跑 B/C」。
+- **状态**：核验时 `Get-Process EtG` 为 `NO_GAME_PROCESS`；开 100k 前仍需用户重开游戏 + cfg `Timescale=2` + 手动 Pilot → 1-1 → F4 布场。
+
+## 2026-11-25 100k 实机训练完成 + ADR-038 验收口径（用户批准「ADR-038 并继续 400k」）
+
+- **结果**：`artifacts/ppo/s3b_train_summary.json` `pass=true` — `end_step=100352`、`seed=20261108`、`device=cuda`、0 重连、`nonfinite_obs_fields=0`、`telemetry_sent=103158`/`failed=0`、`recorder_steps=102825`、`fatal=null`、`interrupted=false`；稳态 18266 样本 `paused_ok=true/ts_ok=true/steady_ts_bad=0`、`decision_clock_ok=true`。
+- **评估**：`s3_eval_100k.json pass=true` — `ep_rew_mean@100k=12.074`、`ep_len_mean@100k=335.51`、`mean_survival_s=17.4968`、5 局（3 det + 2 sampled）全 death、`nonfinite_obs_fields=0`；`eval_history.json` 两个 chunk 50176/100352 的 ep_rew_mean 11.49→12.07。
+- **只读诊断两处偏差**：(1) `max_step_gap_s=16.244` vs B 项 ≤5s — 录制 `episode_0004.jsonl` 284→285 行 `seq 2595→3033` / wall 16.226s / game 32.055s / after `episode_reason=death`，日志同步 `[BOOT] watchdog unfreeze ... timescale=0.00 → ApplyTrainingTimescale target=2.00`，判定死亡→软重置瞬态；(2) checkpoint `ckpt_50176/100352.zip` vs 文档 `50000/100000` — SB3 `n_steps=1024` 使 `learn(50000)` 实际跑 49 rollout=50176 步。
+- **用户批准 ADR-038**：B 项 gap 判据改为「仅 steady/running 段 ≤5s，死亡软重置瞬态单独记录」；checkpoint 按实际步数命名；不改超参与 C 项阈值。文档 `S3-ppo.md` B ✅ + CHANGELOG-4、`STATE.md`、`NEXT.md` 任务 5 同步。
+- **下一步**：游戏仍在运行（PID 17492，12:57 启动），从 `ckpt_100352.zip` `--timesteps 400000 --record` 续训到 ~500k，再 20 局评估。不再 resume 失败 run 的 `ckpt_interrupt.zip`。
+
+## 2026-11-25 400k 续训中：C 项风险预判（用户选「跑完再正式评估」）
+
+- **只读核验**：400k 后台任务运行中，核验时约 `118784/500352` 步（已 12 分钟，按 ~25 步/秒约剩 4 小时）；游戏 PID 17492 仍在，最近 200 条 `[pix:tick]` 全 `ts=2.00/paused=False`，无 fatal/重连记录。
+- **用户观察**：「C 项大概率不通过，现在 50 局了还没到指标」。澄清：用户看到的 episode_0055 是**训练采样局**，不是 C 项的正式 20 局评估；C 项要等 500k 完成后由最终 checkpoint 跑 10 deterministic + 10 sampled。
+- **趋势数据**：100k 5 局评估 `mean_survival_s=17.4968`（3 局 deterministic 均值 13.91s、2 局 sampled 均值 22.88s）；训练录制第一会话最后 20 局均值 23.47s，第二会话最后 20 局均值 27.09s（6/20 达 30s）；TensorBoard `ep_len_mean` 从 100k 时 335.51 升至 118784 步时 355.10。策略在缓慢变强，但正式评估含一半表现更差的确定性局，按当前斜率外推 500k 的 20 局均值约 22–25s，`mean_survival_s>30` 大概率不达标。
+- **用户决策（三选一）**：选择「跑完再正式评估」——继续到 500352 步，按冻结口径跑正式 20 局评估，如实记录 C 项通过/失败，不提前改阈值；若失败再按 `S3-ppo.md` 第 3 节进入 S3-C 调优。
+- **本次未改任何代码/文档判据，未打断训练**；仅记录预判与决策，等后台任务完成后再执行评估与结果归档。
+
+## 2026-11-25 400k 续训中断（TCP 超时）+ 用户选「不重启直接续训」
+
+- **用户报告**：「游戏卡死了」。只读核验：`EtG` PID 17492 `Responding=True`，BepInEx 日志 16:51:20→16:51:30 仍增长（20409765→20412493 bytes），游戏循环未硬死；但工作集约 4.86GB，训练断开后插件执行 `TrainingMode=OFF reason=tcp-disconnect`、ts 从 2 回落到 1，并有焦点切换/软重置/掉血记录，画面表现为停住。
+- **训练结果**：后台任务 `bi6BhZ` 在 **355,933 / 500,352 步**退出（exit 0，但 `fatal=RuntimeError: TCP observation failed: timed out`）。`s3b_train_summary.json pass=false`：`end_step=355933`、1 次重连、`max_step_gap_s=14.933`、`nonfinite_obs_fields=0`、稳态 42758 样本 `paused_ok/ts_ok=true`、`decision_clock_ok=true`、`telemetry_failed=0`；无 `s3_eval_500k.json`。分块 checkpoint 到 `ckpt_351232.zip`，异常兜底保存 `ckpt_interrupt.zip`。
+- **检查点验证**：`ckpt_interrupt.zip` 可由 SB3 正常加载，`num_timesteps=355933`，42 个权重张量全有限（无 NaN）；可直接续训。
+- **用户决策（三选一）**：选「不重启直接续训」。已于 16:52 启动后台任务 `AMRZET`：`train_ppo.py --timesteps 144419 --out artifacts/ppo --seed 20261108 --timescale 2 --resume artifacts/ppo/ckpt_interrupt.zip --record`，日志 `artifacts/ppo/train_resume.log`（不覆盖原 `train_400k.log`）。`start_step=355933 target=500352`，游戏侧 `TrainingMode=ON reason=tcp-connect`、决策钟 `timescale=2.00`、最近 tick 全 `ts=2.00`，确认接入正常。
+- **下一步**：等续训到 500352 后跑正式 20 局评估（10 deterministic + 10 sampled），如实归档 C 结果；不改 C 阈值。若再次 TCP 超时，先让用户彻底重启游戏再续训。
+
+## 2026-11-25 续训完成 + S3-C 失败诊断 + ADR-039
+
+- **续训结果**：后台任务 `AMRZET` 完成（exit 0）：`s3b_train_summary.json pass=true`，`start_step=355933 / target=500352 / end_step=501341`（`n_steps=1024` 对齐超出），0 重连、`nonfinite_obs_fields=0`、`fatal=null`、`interrupted=false`、稳态 25342 样本全绿、决策钟 `timescale=2.00`。检查点 `ckpt_406109/456285/501341.zip`。
+- **C 项失败**：`s3_eval_500k.json mean_survival_s=25.055 < 30`、`pass=false`（正确）；DET 18.34s / SMP 31.77s，`ep_rew_mean` 在 406k/456k/501k = 19.4/18.7/19.2 平台化。训练 summary 的 `pass=true` 仅表示流程健康，不是性能通过。
+- **逐帧诊断**（`sessions/20261125_165244_296667/` 评估 20 局）：DET move 熵 0.569 vs SMP 1.808、70% 锁死 `move=7`；DET 冻结 68% / 无效翻滚 19.1% vs SMP 17.8%/7.7%；右墙局 `x=153.6/base=134/dims=20` + roll-only 写死 `move=3`（右）→ 零位移、hp=0.5 冻结 55 步后死亡。SMP median=28.0 / min=14.56 / max=55.9（均值被单局 55.9s 拉高）。
+- **用户修正**：明确「策略权重没问题」结论错误——SMP 31.77s<45s 是独立第 3 层根因，与 DET 崩溃不能混谈；要求三层独立处理。
+- **ADR-039 批准并落盘**：三层根因 + C+A→B→D 顺序 + 3 条补充（fallback 中心零向量/reset/train-eval 同 wrapper、分项 median/min/max、Dir8 冻结映射与墙格退轴）；S3-C 口径 `smp>=45 AND det>=30 AND ratio>=0.75`；历史 `pass=false` 与 `s3_eval_100k.json` 数值不改（后者加 label）。
+- **离线实现**：`wrappers.py` 新增 `_safe_roll_dir8` 纯函数（朝房间中心 + `room.walls` 墙格检查 + `_last_nonzero_move` 回退 + reset 清零）；`tests/__init__.py` + `tests/test_action_wrapper.py` 9 用例全绿（含 train/eval wrapper 链断言）；`train_ppo.py::evaluate_same_env` 加 det/smp 分项与每局 move 熵，`eval_ppo.py` 写分项 + `s3c_pass`；`s3_eval_100k.json` 加 label。全量 `py_compile` 通过。
+- **当前阻塞**：用户已关闭游戏，实机重评未执行。待启动游戏后按 `docs/20-tasks/S3-C-recovery.md` 跑 `eval_ppo.py --ckpt ckpt_501341.zip --out s3_eval_500k_reval.json`，再按结果决定是否触发 B。
+
+## ADR-040：v1×v2 OOD 归因修正 + 降熵续训启动
+
+- **重评结果**：`s3_eval_500k_reval.json` DET 14.43 / SMP 24.16 / 混合 19.30、`s3c_pass=false`、流程健康（0 重连、0 NaN）。用户观察两种失败态（只朝左走至死；左下角翻滚至死）；离线回放旧录制证明新 fallback 选向无 6(左下)，两态均为策略 argmax 直接输出 move=7 / move=6+roll，fallback 只在 roll=1 && move=0 介入。
+- **用户修正归因**：v1 权重在 v2 wrapper 下评价是 OOD，不能判「fallback 修复失败」；Step 1 正确结论为「C 修好 roll-only 撞墙但不足以救 DET，B 触发成立」。旧 v1 评价保留，JSON 必须标 `wrapper_semantics`。
+- **ADR-040 批准并落盘**：wrapper v2 固定；所有新 eval JSON 写 `wrapper_semantics=v2`、旧证据标 v1；`ent_coef` 0.01→0.003 先跑 500k，DET 仍低再退火 0.001（新 ADR）；从 `ckpt_501341` 续训 1M–2M，每 50k 5 det+5 smp 带录制，1M/2M 各一次完整 20 局；停止规则（连续 2 次双降则停；DET 坍缩而 SMP 不升则转 Step 3）；不改 C#/obs/payload/P2。
+- **代码**：`train_ppo.py` 加 `--ent-coef`（resume 后覆盖，离线验证 0.01→0.003）、`--full-eval-every`（完整 20 局写 `s3_eval_v2_<step>.json`）、每 50k 改 5 det+5 smp、所有 eval JSON 带 `wrapper_semantics`、**修掉续训覆盖 v1 `s3_eval_500k.json`/`s3_eval_100k.json` 的漏洞**；`eval_ppo.py` 加 `--record` + `wrapper_semantics`；单测 9/9、`py_compile` 通过。
+- **训练已启动**：后台 `CbQXP8`，`start_step=501341 target=1501341 chunk=50000 device=cuda`，日志 `artifacts/ppo/train_s3c_b.log`；游戏 `EtG` 响应正常、`TrainingMode=ON reason=tcp-connect`、8765 监听。未提交。
+- **第 1 个 50k 检查点（step 551517）**：DET 16.31s（H=0.614）/ SMP 34.33s（H=1.598），混合 25.32s，10 局全死、0 重连 0 NaN。熵起点 2.46（旧 run 早期 2.73），降熵方向符合预期。
+- **逐检查点趋势**：601693 起 DET 跳到 60s 上限（`reason=timeout`、`death=0`、883 步 ≈ 59 游戏秒，是真活满而非评估截断），651869 十局全 60s，752221 DET 回落到 29.46s（detH 0.460），802397 恢复 DET 60.00s（detH 0.685）。训练策略熵从 2.46 降到 ~1.3–1.6。
+- **停止规则豁免（用户决定）**：702045 → 752221 连续 2 次 DET/SMP 双降形式上触发 ADR-040 停止规则；因 60→55 是上限回落、802397 已恢复，用户判"继续"，跑到增量 500k 完整 20 局（step ~1001341）再定。规则不改，一次性豁免留痕于 `S3-C-recovery.md`。22:47 进度 836189 步，训练正常。
+
+## S3-C 恢复达成（2026-11-26）
+
+- **训练完成**：后台 `CbQXP8` 退出码 0，`s3b_train_summary.json` `stage=S3-C-B-resume`、`wrapper_semantics=v2`、`ent_coef=0.003`、`start=501341 → end=1501789`（目标 1501341，n_steps 对齐超出）、`pass=true`、`interrupted=false`、`fatal=null`；0 重连、nonfinite=0、193218 稳态样本 ts=2.00、decision_clock_ok。
+- **增量 500k 完整 20 局**（`s3_eval_v2_1003101.json`，01:05）：DET 60.000 / SMP 59.657 / ratio 1.0057、detH 0.668 / smpH 1.107、19 局活满 60s（1 局 SMP 56.57s 死亡）、`s3c_pass=true`。
+- **增量 1M 最终 20 局**（`s3_eval_v2_1501789.json`，07:54）：DET 53.524（中位 58.95 / min 35.48）/ SMP 59.953（中位 59.955 / min 59.89）/ ratio 0.8928、detH 0.689 / smpH 1.170、10 局 SMP 全活满、DET 5 局死亡但仍远超门槛、`s3c_pass=true`。
+- **判定**：ADR-039 S3-C 分项口径两次全部满足；停止规则豁免后未再触发双降；DET 未坍缩、SMP 稳定 → 不进 Step 3；DET 已达标 → 无需退火 0.001。S3-C 恢复任务达成。
+- **文档同步**：`S3-C-recovery.md` §2.6 最终结果表 + 第 2 步清单勾选；`STATE.md` / `NEXT.md` 当前阶段与任务 6 标 ✅。v1 历史证据（`s3_eval_500k.json pass=false` 等）保持不改。工作区改动未提交。

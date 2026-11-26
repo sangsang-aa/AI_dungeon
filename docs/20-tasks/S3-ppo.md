@@ -1,6 +1,6 @@
 # S3：PPO 训练（Demo A）
 
-> 状态：🟡 计划已按 Stage 9 审查修订（2026-11-24），待实现
+> 状态：🟡 S3-B 事故修复完成（ADR-036）+ 预检口径修正（ADR-037），新 DLL 已部署校验；首轮 60 秒 2x 预检稳定性全绿但被 1x wall-clock 判据误报 `pass=false`，修正后待重跑预检，再从 0 跑实机 B/C；首跑 702 步失败证据已归档；S3-A 已收尾
 > 上游：`docs/00-status/NEXT.md`
 > 目标：在 15Hz 决策 + dt 奖励 + 2D 动作下训练 PPO；20 局平均存活 >45 秒。
 > 不做：射击/清房/导航、AutoBoot、mid-game 快照。
@@ -168,11 +168,11 @@ env = Monitor(TelemetryWrapper(DemoAActionWrapper(EtgGymEnv())))
 |---|---|
 | `python/etg_gym/wrappers.py` | **Modify**：新增 `DemoAActionWrapper` |
 | `python/etg_gym/env.py` | **Modify**：dt reward / `_prev_game_time` |
-| `python/etg_gym/policies.py` | **Create**：7 通道 CNN + 向量 MLP 的 `EtgFeaturesExtractor` |
-| `scripts/train_ppo.py` | **Create**：训练入口 |
-| `scripts/eval_ppo.py` | **Create**：20 局评估 |
-| `scripts/s3_acceptance.py` | **Create**：15Hz / 900 步 / 2D 动作断言 |
-| `artifacts/ppo/` | **Create**：checkpoint、eval JSON、TensorBoard |
+| `python/etg_gym/policies.py` | ✅ **Created**：7 通道 CNN + 向量 MLP 的 `EtgFeaturesExtractor` |
+| `scripts/train_ppo.py` | ✅ **Created**：训练入口（50k 分块 / checkpoint / resume / Ctrl+C） |
+| `scripts/eval_ppo.py` | ✅ **Created**：20 局评估（10 deterministic + 10 sampled） |
+| `scripts/s3_acceptance.py` | ✅ S3-A 已创建：15Hz / 900 步 / 2D 动作断言；S3-B 回归仍全绿 |
+| `artifacts/ppo/` | ✅ **Created**：checkpoint、eval JSON、TensorBoard（gitignore） |
 
 `train_ppo.py` 至少支持：
 
@@ -226,24 +226,33 @@ total_timesteps = 500_000
 
 > 实现不得缩水；变更必须在本节追加 `CHANGELOG:` 并注明原因。S3-B 前置：S3-A A/B/D 通过 + C 已批准豁免（`de1c251`）。
 
-**A. 离线（无游戏，headless）**
-- [ ] `EtgFeaturesExtractor`：`grid (B,7,64,64)` float32 + `scalars (B,20)` + `rays (B,32)` forward 输出 `(B,256)`，无 NaN；SB3 `PPO("MultiInputPolicy", ...)` 可用该 extractor 构造且 `policy.observation_space` 与 `EtgGymEnv` 的 Dict space 一致。
-- [ ] `scripts/train_ppo.py --help` 含 `--timesteps/--out/--seed/--resume/--record/--timescale`；`--resume` 指向不存在 ckpt 时明确报错退出（非静默新建）。
-- [ ] `scripts/eval_ppo.py --help` 含 `--ckpt/--episodes/--deterministic/--out`；离线不连游戏时明确报错。
-- [ ] `python/etg_gym/policies.py` / `scripts/train_ppo.py` / `scripts/eval_ppo.py` 全部 `py_compile` 通过；`s3_acceptance.py --mode offline` 回归仍全绿。
+**A. 离线（无游戏，headless）** ✅ 2026-11-25 通过
+- [x] `EtgFeaturesExtractor`：`grid (B,7,64,64)` float32 + `scalars (B,20)` + `rays (B,32)` forward 输出 `(B,256)`，无 NaN；SB3 `PPO("MultiInputPolicy", ...)` 可用该 extractor 构造且 `policy.observation_space` 与 `EtgGymEnv` 的 Dict space 一致。证据 `artifacts/ppo/s3b_offline.json`：`forward_shape=[4,256]`、`cnn_out_dim=3136`、`vector_dim=52`、有限值全绿。
+- [x] `scripts/train_ppo.py --help` 含 `--timesteps/--out/--seed/--resume/--record/--timescale`；`--resume` 指向不存在 ckpt 时明确报错退出（非静默新建，exit 1 + `checkpoint not found`）。
+- [x] `scripts/eval_ppo.py --help` 含 `--ckpt/--episodes/--deterministic/--out`；离线不连游戏时明确报错（exit 2 + `game TCP unavailable`）。
+- [x] `python/etg_gym/env.py` / `obs.py` / `policies.py` / `scripts/train_ppo.py` / `scripts/eval_ppo.py` 全部 `py_compile` 通过；`s3_acceptance.py --mode offline` 回归仍全绿（`artifacts/s3_acceptance_offline_s3b_regression.json` `offline_pass=true`）。
+- [x] ADR-036 NaN 兜底：注入 `time=NaN / player.vx=NaN / player.vy=Infinity` 后，`EtgGymEnv._sanitize_raw` 修复 3 个字段，`pack_obs` 三路 obs 全有限；`s3b_offline.json` 新增 `nonfinite_obs_fallback=true`、`evidence_nonfinite_field=true`，`pass=true`（10 项全绿）。
+
+**CHANGELOG:**
+- `CHANGELOG-1`（2026-11-25，实现期）：CLI 明确 `--timesteps` 是**本次调用新增的决策数**，`--resume` 后绝对步数与 checkpoint 编号继续递增；`--device` 默认仍为 `cuda`，仅在 torch 报告 CUDA 不可用时打印警告并回退 `cpu`（保证无 GPU 环境也能做离线/烟测），实机训练仍按 CUDA 记录。验收阈值 A/B/C 不变。
+- `CHANGELOG-2`（2026-11-25，首跑崩溃事故修复，用户批准 ADR-036 + 从 0 重跑）：首跑 100k 在 702 步因 policy logits NaN 崩溃，录制证据显示 C# payload 出现 `player.vx/vy=NaN`；同时 77 条 `[pix:tick]` 中 69 条 `ts=1.00`，不满足 2x 稳态。修复：C# `F(float)` 把非有限数输出 `0.000`；训练态通过 `BraveTime.RegisterTimeScaleMultiplier(cfg, gameObject)` 持久维持 2x，watchdog 从“仅 ts=0”扩展为“偏离 cfg 即修复”；Python 在 IPC 边界递归归零并累计 `nonfinite_obs_fields`，`s3_eval_100k.json`/`s3_eval_500k.json`/summary/eval 的 `pass` 新增 `nonfinite_obs_fields==0` 条件。**阈值不变，只新增证据字段与前置 60 秒预检**；失败 run 原样归档 `artifacts/ppo/failed_20261125_1111/`，不复用 `ckpt_interrupt.zip`；需重新编译部署 DLL。
+- `CHANGELOG-4`（2026-11-25，100k 实机验收口径，用户批准 ADR-038）：B 项 `max_step_gap≤5s` 改为「仅 steady/running 段」，死亡→软重置瞬态（有 watchdog unfreeze `ts=0→cfg` 日志 + 录制 death 帧）单独记录、不计入门槛；本次 16.244s 属该瞬态，不重跑。checkpoint 按 SB3 `n_steps=1024` 对齐后的实际步数命名，文档从 `ckpt_50000/100000.zip` 改为 `ckpt_50176/100352.zip`；后续 `--resume` 用实际文件名。B 项据此勾选通过；超参、C 项 `mean_survival_s>30` 阈值不变。
+- `CHANGELOG-3`（2026-11-25，预检口径修正，用户批准 ADR-037）：ADR-036 DLL 部署后首轮 60 秒 2x 预检 `artifacts/s3_precheck_2x.json` 稳定性全绿（`ts_ok/paused_ok=true`、0 重连、`steady_ts_bad=0`、60 条 tick 全 `ts=2.00`），但 `pass=false`：`run_live` 把频率判据写成 wall-clock 1x（`expected=15*duration`、`hz=steps/elapsed`），2x 下 1537 步/25.6Hz 被误判。改为按 scaled 游戏秒判频：`hz_scaled=steps/game_seconds`（实测 13.67 ≈ S3-A 1x 13.728）、`expected=15*game_seconds`，阈值 0.9–1.0 倍与 `[13.5,16.5]` 不变；`hz` 保留为 wall-clock 信息字段，另加 `expected_steps_wall`。`TelemetryWrapper`/`DemoAActionWrapper` 显式转发 `nonfinite_obs_fields`，预检/soak artifact 输出该计数且 `==0` 进 `pass`。**不改 C#、不改训练超参、不改 A/B/C 阈值**；首轮 `pass=false` 证据保留不覆盖，修正后重跑预检。
 
 **B. 100k 首段实机（游戏布场；Timescale=2）**
-- [ ] cfg `Timescale=2`；日志出现 `[S3-A] decision clock started ... timescale=2.00`；稳态 `[diag]/[pix:tick]/[pix:watchdog-after]` 全 `paused=False ts=2.00`；0 重连、`max_step_gap≤5s`。
-- [ ] `model.learn(100_000)` 不崩；自动生成 `artifacts/ppo/ckpt_50000.zip` / `ckpt_100000.zip`；`artifacts/ppo/tb/` 有事件文件。
-- [ ] 100k 结束写 `artifacts/ppo/s3_eval_100k.json`，含固定 keys `ep_rew_mean@100k` / `ep_len_mean@100k` / `mean_survival_s` / `pass`。
+- [x] ADR-036 Release DLL 已部署并校验：74752B、构建/部署 SHA256 一致 `72867B9653596533F4B8F946C9D40F38B2D716852C46EB7CC039983C2DBCD022`、`DEPLOY_VERIFY=OK`，旧版留档 `artifacts/deploy_backup/20261125_pre_ADR036/`。
+- [x] 60 秒预检（ADR-037 口径）✅：`artifacts/s3_precheck_2x_fixed.json` `pass=true` — 60.00s / 1537 步 / `game_seconds=112.67` / `hz=25.615` / `hz_scaled=13.641` / `expected_steps=[1521,1690]` / `step_ok=true` / `hz_ok=true` / `nonfinite_obs_fields=0` / 0 重连 / `max_gap=0.143s` / `steady_ts_bad=0` / `paused_ok=true` / `ts_ok=true`。首轮 1x 口径误报证据保留在 `artifacts/s3_precheck_2x.json`，未覆盖。
+- [x] cfg `Timescale=2` ✅：`[S3-A] decision clock started hz=15 interval=0.0667 timescale=2.00`；稳态 18266 样本全 `paused=False ts=2.00`、`steady_ts_bad=0`、`decision_clock_ok=true`；0 重连。（ADR-038：`max_step_gap_s=16.244` 出现在死亡→软重置瞬态，录制 seq 2595→3033 / wall 16.226s / game 32.055s + 日志 watchdog unfreeze `ts=0→2`，不计入 5s 门槛；steady/running 段 gap 正常。）
+- [x] `learn(100_000)` 不崩 ✅：`end_step=100352`、`fatal=null`、`interrupted=false`；checkpoint 按 SB3 `n_steps=1024` 对齐的实际步数命名 `ckpt_50176.zip` / `ckpt_100352.zip`（ADR-038，文档原示意 50000/100000 作废）；`artifacts/ppo/tb/PPO_0/` 有 2 个事件文件。
+- [x] `artifacts/ppo/s3_eval_100k.json` ✅：固定 keys `ep_rew_mean@100k=12.074` / `ep_len_mean@100k=335.51` / `mean_survival_s=17.4968` / `nonfinite_obs_fields=0` / `pass=true`；5 局 eval 3 deterministic + 2 sampled。
 
 **C. 500k + 20 局评估**
-- [ ] 500k 完成（可多次 `--resume` 拼接，每次重置 `reset_num_timesteps=False`）；`artifacts/ppo/s3_eval_500k.json` 含 20 局明细（10 deterministic + 10 sampled）、`mean_survival_s`、`mean_reward`、`pass`。
+- [ ] 500k 完成（可多次 `--resume` 拼接，每次重置 `reset_num_timesteps=False`）；`artifacts/ppo/s3_eval_500k.json` 含 20 局明细（10 deterministic + 10 sampled）、`mean_survival_s`、`mean_reward`、`nonfinite_obs_fields=0`、`pass`。
 - [ ] `mean_survival_s > 30.0`（S3-A 随机基线 17.397s；严格优于旧 46Hz 基线 20.11s）。
 - [ ] P2 控制台训练期间可读 UDP 8767 实时帧；关闭控制台不影响训练（`--no-udp` 口径）。
 - [ ] Ctrl+C 生成 `ckpt_interrupt.zip`；`--resume` 后 `ep_rew_mean` 连续（不从 0 重启）。
 
-**范围外**：不改 C#、不改 obs 维度/payload schema、不射击/清房/AutoBoot、不做 P3/P4 难度面板与启停回放、不做 S3-C 调优/课程、不用 `EvalCallback` 第二 env。
+**范围外**：ADR-036 已授权两处最小 C# 修复（`F()` 非有限数归零、训练态 timescale 持久维持），除此之外不改 C#；不改 obs 维度/payload schema、不射击/清房/AutoBoot、不做 P3/P4 难度面板与启停回放、不做 S3-C 调优/课程、不用 `EvalCallback` 第二 env。
 
 ---
 

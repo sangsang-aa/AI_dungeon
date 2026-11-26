@@ -594,7 +594,7 @@
 ## ADR-035 S3-B：首次 PPO 500k（自定义 extractor + 同 env 分块训练 + 2x 游戏时间）
 
 - **日期**：2026-11-24
-- **状态**：待用户确认（S3-A 已收尾：A/B/D 通过 + C 已批准豁免 `de1c251`）
+- **状态**：已采纳（2026-11-25 用户确认「批准」；S3-A 已收尾：A/B/D 通过 + C 已批准豁免 `de1c251`）
 - **背景**：
   - S3-A 已冻结 agent/env/reward/action：scaled `Time.time` 15Hz、dt reward（cap 200ms、clip `[-12,2]`、near_miss=0）、`DemoAActionWrapper([9,2])`，实机 B/D 全绿。
   - S3 审查 B4/B5/B9 + M5/M8：`EvalCallback` 第二 env 会被 TCP 单客户端踢线；7 通道 float32 grid 不会被 SB3 当图像，必须自定义 extractor；需 `--resume` / checkpoint / TensorBoard / 固定 eval JSON keys。
@@ -616,3 +616,165 @@
   - `EvalCallback` 第二 env（否决：TCP server 单客户端，第二 env 会踢掉训练连接 — S3 审查 B4）。
   - 把 grid 改成 3 通道 uint8 让 SB3 内建 CNN 处理（否决：会丢掉 7 通道语义、需改 obs 契约，违反 S3-A 冻结）。
   - 用 `timeScale=2` 把决策频率提到 30Hz（否决：S3-A 已定 scaled 时间 15Hz，wall-clock 加速不改每游戏秒决策数）。
+
+---
+
+## ADR-036 S3-B 首跑崩溃修复：非有限观测归零 + 训练态 2x timescale 持久维持
+
+- **日期**：2026-11-25
+- **状态**：已采纳并已实现（2026-11-25 用户批准完整修复；失败 run 归档 `artifacts/ppo/failed_20261125_1111/`；C# 编译 0 错 0 警，离线回归 10 项全绿；**DLL 已于 2026-11-25 12:30 部署并 hash 校验通过，从 0 全新重跑前须先过 60 秒 2x 预检**）
+- **背景**：
+  - S3-B 首次 100k 实机在 **702 步**崩溃：`s3b_train_summary.json` 记录 `fatal=ValueError: Expected parameter logits ... found invalid values: tensor([[nan, ...]])`，只留下 `ckpt_interrupt.zip`，没有 `ckpt_100000.zip` / `ckpt_500000.zip`，所以后续 `--resume` 与 `eval_ppo --ckpt` 报 checkpoint not found。
+  - P1 录制铁证：`sessions/20261125_111132_063282/episode_0002.jsonl` 与 `sessions/20261125_111237_676053/episode_0003.jsonl` 各有一条 `player.vx/vy=NaN`，都发生在翻滚 + 无敌帧；`obs.scalar_obs()` 把 `vx/vy` 归一化后未做有限性检查，NaN 经 `EtgFeaturesExtractor` 进入 policy logits。
+  - 独立问题：cfg `Timescale=2`、决策钟打印 `timescale=2.00`，但本次 `[pix:tick]` 77 条里 69 条是 `ts=1.00`，`ts_ok=false`。ADR-034/035 只在事件点写 `Time.timeScale=2`，训练稳态被游戏侧/BraveTime 覆盖回 1；watchdog 旧条件只处理 `ts<=0.001`，覆盖不到 1。
+  - `ckpt_interrupt.zip` 经 SB3 加载确认全部张量有限，技术上可续，但 702 步含 NaN 观测和大量 1x 时间，不作为干净基线。
+- **决定**：
+  1. **C# `F(float)` 增加有限性保护**：`NaN` / `±Infinity` 统一输出 `"0.000"`。不改 payload schema、不改字段名，只是把传感器偶发的非法数在序列化源头归零。
+  2. **C# 增加 `ApplyTrainingTimescale()` helper**：训练态入场、watchdog 修复时先 `BraveTime.ClearAllMultipliers()`，随后在 `_configuredTimescale > 1` 时注册以插件自身 `gameObject` 为来源的持久乘数，再写 `Time.timeScale = _configuredTimescale`；训练 OFF 时用 `BraveTime.ClearMultiplier(gameObject)` 清掉自己的乘数并恢复 `Time.timeScale = 1f`。这样 2x 不再依赖一次性赋值。
+  3. **watchdog 从“仅 ts=0”扩展为“偏离配置值即修复”**：训练中且 `!gm.IsPaused && !gm.IsLoadingLevel` 时，只要 `|Time.timeScale - cfg| > 0.01f` 就走同一修复路径；日志仍按 2s 限流，文案区分 `unfreeze` / `restore`。
+  4. **Python 侧兜底**：`EtgGymEnv` 在接收 raw obs 后递归把非有限 float 替换为 0，`_pack_obs()` 输出再做 `np.nan_to_num` 保证有限；累计 `nonfinite_obs_fields`，写进 `info` 与训练 summary/eval 证据。UDP/JSONL 不再出现非法 NaN 字面量。`s3_eval_100k.json` / `s3_eval_500k.json` 的 `pass` 额外要求 `nonfinite_obs_fields == 0`。
+  5. **重跑口径**：本次 702 步失败 run 原样归档到 `artifacts/ppo/failed_20261125_1111/`；部署新 DLL 并从 0 重跑 100k/500k，不复用 `ckpt_interrupt.zip`。
+- **理由**：NaN 是数据源非法值，必须在最接近源头处归零，同时在 Python 侧保留最后一道防线；2x 是 ADR-035 冻结的验收条件，不能靠“恰好没被覆盖”维持。归档而非删除失败证据，符合用户的数据完整性要求。
+- **后果**：
+  - 需要重新编译并部署 C# DLL；用户必须先彻底关闭游戏，再覆盖 `BepInEx/plugins/EtgGym/EtgGym.dll` 并校验 hash。
+  - 多一次 `BraveTime` 乘数注册；普通游玩（TrainingMode OFF）不受影响，手动 Esc 仍由 ADR-029b 放行。
+  - 100k/500k 证据 JSON 新增 `nonfinite_obs_fields` 字段，`pass` 判据收紧；旧 `s3b_offline.json` 需要重跑更新。
+- **否决的替代**：
+  - 只在 Python `scalar_obs` 里 `np.nan_to_num`（否决：raw JSONL/UDP 仍带 NaN，C# 源头未修，且 ts=1 问题无解）。
+  - 继续用 `ckpt_interrupt.zip` 续训（否决：702 步已受 NaN/1x 污染；虽然权重有限，但基线不干净）。
+  - 把 cfg `Timescale` 改回 1 并修改验收口径（否决：打破 ADR-035 冻结的 2x 与 wall-clock 预算）。
+  - 直接改 `s3_acceptance.py` 让 `ts_ok` 接受 1（否决：掩盖问题，不是修复）。
+
+---
+
+## ADR-037 S3-B 预检口径：频率按 scaled 游戏时间判定，2x 下 artifact 直接带 NaN 证据
+
+- **日期**：2026-11-25
+- **状态**：已采纳（用户批准「修正并重跑」）
+- **背景**：
+  - ADR-036 DLL 部署后首轮 60 秒 2x 预检 `artifacts/s3_precheck_2x.json`：`reconnects=0`、`dt_clipped_steps=0`、`max_step_gap=0.164s`、`steady_ts_bad=0`、`paused_ok=true`、`ts_ok=true`，决策钟打印 `timescale=2.00`，游戏日志最近 60 条 `[pix:tick]` 全为 `ts=2.00/paused=False` —— 稳定性与 2x 维持全部达标。
+  - 但 artifact 仍为 `pass=false`：`steps=1537`、`hz=25.6`、`expected_steps=[810,900]`，`step_ok=false` 且 `hz_ok=false`。
+  - 根因是 `scripts/s3_acceptance.py::run_live` 把 `expected = 15.0 * duration`、`hz = steps / elapsed` 写死为 wall-clock 1x 口径；`--timescale` 只喂给 `log_evidence()` 做稳态检查，没参与频率判据。2x 下 wall-clock 步数自然翻倍，判据误报。
+  - 按 scaled 时间计算 `1537 / 112.44 = 13.67Hz`，与 S3-A 1x 实测 `824/60.02 = 13.728Hz` 基本一致，证明 ADR-034 的 15Hz 决策钟在 2x 下行为正确。
+  - 另：预检脚本未输出 `nonfinite_obs_fields`，缺少 ADR-036 修复的直接证据字段（训练脚本已通过 `ReconnectWrapper.stats()` 输出）。
+- **决定**：
+  1. **`run_live` 频率判据改为 scaled 游戏时间**：新增 `hz_scaled = steps / total_game_seconds`（`total_game_seconds` 是逐 step 累加的 `info["dt"]`），`expected = 15.0 * total_game_seconds`；`step_ok` / `hz_ok` 基于这两个值，阈值不变（0.9–1.0 倍、`13.5–16.5Hz`）。
+  2. **保留 wall-clock `hz` 与 `expected_steps` 之外的信息字段** `expected_steps_wall`，避免历史 artifact 语义断裂；新增 `hz_scaled` 作为判据字段。
+  3. **`TelemetryWrapper` / `DemoAActionWrapper` 显式转发 `nonfinite_obs_fields`**（同 `last_raw_obs` 的 wrapper 链遍历方式），预检 artifact 输出该计数并把 `== 0` 纳入 `pass`；`run_soak` 的 `soak_pass` 同步纳入。
+  4. 修正后从 0 重跑 60 秒 2x 预检，artifact 全绿才开 100k；不复用本次 `pass=false` 的证据作为放行依据，但原文件保留，不覆盖。
+- **理由**：ADR-034/035 冻结的 15Hz 是 **scaled 游戏时间**概念，wall-clock 加速不应改变每游戏秒决策数；判据必须与实际语义同口径。NaN 证据前置到预检，可以在开 500k 之前就发现回归，而不是等训练崩了再查。
+- **后果**：
+  - `s3_acceptance.py` live/soak artifact 新增 `hz_scaled`、`expected_steps_wall`、`nonfinite_obs_fields`；`hz` 仍表示 wall-clock 频率（信息字段，不再是判据）。
+  - `run_baseline` 早已按 `steps / survival_s`（scaled）判频，无需改动；S3-A 既有 artifact 不回溯修改。
+  - 不改 C# / obs schema / 训练超参；ADR-035 的 B/C 阈值不变。
+- **否决的替代**：
+  - 按 `--timescale` 把 wall-clock 期望线性放大 2 倍（否决：实测 scaled 有效倍率 1.873，不等于配置值；直接测 `game_seconds` 更稳）。
+  - 用 CHANGELOG 豁免本次 `pass=false` 直接开训（否决：以后每次 2x 预检都会误报，且缺 NaN 直接证据）。
+  - 把 15Hz 判据改成 30Hz wall-clock（否决：违背 ADR-034「按 scaled 时间计」的冻结口径）。
+
+---
+
+## ADR-038 S3-B 100k 验收：死亡软重置不计入 step gap，checkpoint 按 SB3 实际步数命名
+
+- **日期**：2026-11-25
+- **状态**：已采纳（用户批准「ADR-038 并继续 400k」）
+- **背景**：
+  - 100k 实机训练成功：`artifacts/ppo/s3b_train_summary.json` `pass=true`，`end_step=100352`、`fatal=null`、`interrupted=false`、0 重连、`nonfinite_obs_fields=0`、稳态 18266 样本全 `paused=False ts=2.00`、`decision_clock_ok=true`、`telemetry_failed=0`、`recorder_steps=102825`。
+  - 但与冻结验收文字有两处不一致：
+    1. `flow.max_step_gap_s=16.244`，B 项写 `≤5s`。
+    2. checkpoint 文件是 `ckpt_50176.zip` / `ckpt_100352.zip`，B 项写 `ckpt_50000.zip` / `ckpt_100000.zip`。
+  - 录制证据：`sessions/20261125_130035_641054/episode_0004.jsonl` 第 284→285 行，`seq 2595→3033`、`wall_gap=16.226s`、`game_gap=32.055s`，after 帧 `episode_reason=death`；BepInEx 日志同时出现 `[BOOT] watchdog unfreeze paused=False timescale=0.00 -> ApplyTrainingTimescale, target=2.00`。判定为死亡→软重置期间游戏侧 ts 归零的重建开销，全程 `reconnects=0`，不是 TCP 断流。
+  - `n_steps=1024`（ADR-035 冻结超参），`learn(50000)` 必须跑满 49 个 rollout = 50176 步才能返回；`100000` 对应 98 个 rollout = 100352 步，checkpoint 按 `model.num_timesteps` 实际值命名。
+- **决定**：
+  1. **B 项 `max_step_gap≤5s` 判据改为「仅 steady/running 段的 step gap ≤5s；死亡→软重置瞬态（日志同时有 watchdog unfreeze/ts=0→cfg）单独记录，不计入 5s 门槛」**。本次实测 16.244s 有录制 + 日志双重证据，记为已接受的瞬态，不重跑。
+  2. **checkpoint 命名按 SB3 实际步数**：文档统一写 `ckpt_50176.zip` / `ckpt_100352.zip`，并说明 `learn(50k)` 因 `n_steps=1024` 对齐实际为 50176；后续 `--resume` 一律用实际文件名，不硬编码 50000/100000。
+  3. B 项据此勾选通过；`s3_eval_100k.json` 的 `pass=true` 与 `mean_survival_s=17.4968`、`ep_rew_mean@100k=12.074` 保留原值，不改判据。
+  4. 续训从 `ckpt_100352.zip` 起，`--timesteps 400000` 到绝对步数 500352（对齐后约 500k 预算），不复用失败 run 的 `ckpt_interrupt.zip`。
+- **理由**：训练本身全绿，两处偏差都是冻结文字没覆盖 SB3 分块语义与死亡软重置开销；按既有口径硬判会让通过的实机证据被误标失败。与 ADR-037 一致，修正文档口径而非放宽训练行为，且保留原始证据。
+- **后果**：
+  - `S3-ppo.md` 2.5-B 文字与 CHANGELOG-4 更新，`STATE.md` / `NEXT.md` / `SESSION_LOG.md` / `RUNBOOK.md` 同步。
+  - 不改 C# / obs / 训练超参 / 评估阈值；C 项 `mean_survival_s>30` 不变。
+  - 500k 验收需检查最终 checkpoint 实际编号（预计 `ckpt_500480.zip` 左右），不再以 500000 字面为准。
+- **否决的替代**：
+  - 把 `n_steps` 改成能整除 50000 的值（否决：ADR-035 冻结超参，且改了会让本次 100k 证据不可比）。
+  - 把 16.244s 判为失败并重跑 100k（否决：录制+日志证明是死亡软重置瞬态、0 重连、稳态全绿，重跑浪费且无收益）。
+  - 静默勾选 B 不改文档（否决：口径不一致会留给下次训练，用户要求文档与证据一致）。
+
+## ADR-039 S3-C 失败诊断与修正：三层根因、安全 fallback、det/smp 分项评估
+
+- **日期**：2026-11-25
+- **状态**：已采纳（用户批准「ADR-039 + 3 条补充」，并指定落盘顺序）
+- **背景**：
+  - `s3_eval_500k.json`（`ckpt_501341`，20 局 10 det + 10 smp）：`mean_survival_s=25.055 < 30`，`pass=false` **正确**；`s3b_train_summary.json pass=true` 仅表示**训练流程健康**，不是 S3-B 性能通过。S3-B 的 20 局混合均值 25.06s 不达标；性能门槛统一由 S3-C 的 det/smp 分项判。
+  - 逐帧诊断（`sessions/20261125_165244_296667/` 评估 20 局，录制与 JSON 步数逐局对齐）：
+
+    | 层 | 结论 | 关键证据 |
+    |---|---|---|
+    | 1 | **策略本身不够强**（独立成立） | sampled 31.77s < 45s；`ep_rew_mean` 406k/456k/501k = 19.4/18.7/19.2 已平台化。改评估口径不能让它变强 |
+    | 2 | **argmax 坍缩** | 策略熵 2.4–2.6 / 最大 2.89（`MultiDiscrete([9,2])`）；DET move 熵 0.569 vs SMP 1.808，DET 70% 锁死 `move=7`；DET 冻结 68.0% / SMP 17.8%；无效翻滚 19.1% / 7.7% |
+    | 3 | **fallback 撞墙（真 bug）** | `DemoAActionWrapper` roll-only → `move` 写死 3（右，`Dir8(3)=right`，`Plugin.cs:1831`）；DET 右墙局 `x=153.6 / base=134 / dims=20`，向右翻滚零位移、hp=0.5 冻结 55 步后死亡 |
+
+  - 口径冲突：`S3-ppo.md` 总目标 45s（5/283/342 行、`STATE.md:47`）vs S3-B 阶段判据 30s（221/251 行、`train_ppo.py:460`、ADR-038）。本 ADR 明确：**S3-C 用 45s 分项门槛，S3-B 的 30s 判据保留为历史，两者不混用**。
+  - 随机基线 17.4s（S2/S3-A）；sampled 31.77s = +14.4s，仍不足 45s。
+- **决定**：
+  1. **执行顺序 C+A（不重训）→ B（条件触发）→ D（最后手段）**。三层根因独立处理：fallback 是真 bug 立即修；策略强度靠 B；观测改造放最后。
+  2. **C：修 `DemoAActionWrapper.action()` 的 roll-only fallback**（安全方向属**环境语义**，见决定 3）：
+     - `if roll and move == 0` 时，用 `self.last_raw_obs`（`_find_env_attr` 已转发）读 `room.base_x/base_y/dims_x/dims_y` 与 `player.x/y`，算房间中心方向 `dx = center_x - player_x`、`dy = center_y - player_y`。
+     - **中心零向量**：`if abs(dx) < 0.2 and abs(dy) < 0.2` → 用 `_last_nonzero_move`，再不行用默认 3。
+     - 否则按 dominant 分量映射 Dir8。**Dir8 索引冻结为**：1 上、2 右上、3 右、4 右下、5 下、6 左下、7 左、8 左上（`Plugin.cs:1825-1839`）；y 轴向上为正。
+     - **状态**：`__init__` 与 `reset()` 都清 `_last_nonzero_move=0`；每次 `move != 0` 时更新它（包括 roll 同时有 move 的情况）。
+     - **无 obs**：回退 `_last_nonzero_move`，为 0 则默认 3。
+     - **墙格检查**：wrapper 层拿到的是 C# 原始 `last_raw_obs`，**不是** pack 后的 `grid` 数组；"grid 通道 0 是墙"在此层等价为"目标点所在 1m 格 ∈ `room.walls`"（世界格 = `base + cell`）。若中心方向首步落墙格，按与中心方向夹角依次尝试邻近 Dir8（优先另一轴），选首个不撞墙方向。
+     - **边界**：中心方向只保证"不朝最近墙"，**不保证**避开内部柱子/坑（那类障碍不在 `room.walls`）；若 C+B 后仍靠墙/障碍死，才走 D。
+  3. **fallback 同时用于训练与评估**：安全 fallback 是 `DemoAActionWrapper` 的环境语义，`train_ppo.py` 与 `eval_ppo.py` **必须**使用同一 wrapper 链（`TelemetryWrapper(DemoAActionWrapper(EtgGymEnv))`）。禁止只加在评估侧——否则 train/eval 分布不一致，DET 改善不可信。
+  4. **A：评估改为 det/smp 分项报告，不混合均值判 pass**：
+     - `s3_eval_500k.json` 增加 `det_mean/median/min/max_survival`、`smp_mean/median/min/max_survival`、`det_smp_ratio`、`det_move_entropy`、`smp_move_entropy`。
+     - **pass 仍按 mean 判**；median/min 用来识别"均值被单局 55.9s 拉高"（本次 SMP 有 14.6s 与 55.9s 两极值）。
+     - **不改历史 `pass=false`**。
+  5. **S3-C pass 口径**（统一性能门槛）：
+     `sampled_mean_survival >= 45 AND det_mean_survival >= 30 AND det/smp >= 0.75 AND 20 局全完成 AND 0 重连 AND nonfinite_obs_fields==0`。
+     理由：sampled 是训练分布（衡量"学会没有"），deterministic 是部署模式（衡量"能否稳定演示"）；差距过大本身就是缺陷，不应被平均掉。
+  6. **第 1 步验收动作**：用 `ckpt_501341.zip` 重评 20 局（10 det + 10 smp），看 DET 是否从 18.3s 提升，据此量化 fallback vs 熵各占多少。
+  7. **B（条件触发）**：若第 1 步后 DET<30s 或 SMP<45s → 从 `ckpt_501341` 续训，`ent_coef` 0.01→0.003（或退火至 0.001），1M–2M steps，每 50k 记录 det/smp 各 5 局 + 熵。
+  8. **D/action mask（最后手段）**：仅当 C+B 后仍靠墙死 → 加 scalars 墙距或动作 mask；需新 ADR + obs 版本（旧 ckpt 不兼容）。
+  9. **证据卫生**：`s3_eval_100k.json` 的 `step=406109` 加 `label` 字段（如 `"resume-run first chunk, not absolute 100k"`），不改原数值/文件名；`s3_eval_500k.json` 的 `pass=false` 保持。
+  10. **测试**：标准库 `unittest` 放 `tests/`（零新依赖），命令 `.\.venv\Scripts\python.exe -m unittest discover -s tests -v`。至少覆盖右墙/左墙/上墙/下墙/房间中心/无 obs/reset 清零/训练评估同 wrapper 顺序八例。
+- **理由**：三层根因相互独立，改口径不能让策略变强；fallback 是可立即修的真 bug；DET/SMP 分报才能暴露退化；历史证据不篡改；训练/评估同 wrapper 是归因可信的前提。
+- **后果**：
+  - 改 `python/etg_gym/wrappers.py`、评估输出结构、`scripts/train_ppo.py` / `scripts/eval_ppo.py`（同 wrapper 顺序断言）；新增 `tests/`；文档 `DECISIONS.md` / `S3-C-recovery.md` / `S3-ppo.md` / `STATE.md` / `NEXT.md` / `SESSION_LOG.md` 同步。
+  - 不改 C# DLL、不改 obs schema、不改 ADR-035 冻结超参；第 7 条触发才动 `ent_coef`。
+  - 第 1 步重评需游戏在 TCP 8765 就绪（用户已关闭游戏，待启动后执行）。
+- **否决的替代**：
+  - 只改评估口径为 sampled 并标 pass（否决：31.8s<45s，未达标；且掩盖 DET 退化）。
+  - 把 det/smp 混成单一均值（否决：掩盖 argmax 崩溃）。
+  - 只把 fallback 加在评估侧（否决：train/eval 分布不一致，改善不可信）。
+  - 现在就改 obs 加墙距（否决：旧 ckpt 不兼容，grid 已有墙通道，D 放最后）。
+  - 删掉/改写 `s3_eval_500k.json` 的 `pass=false`（否决：历史证据完整性）。
+
+## ADR-040：S3-C 恢复——保留 wrapper v2，降熵续训，语义版本化
+
+- **日期**：2026-11-25　**状态**：已批准（用户选 1）　**前置**：ADR-039
+- **背景**：
+  - ADR-039 第 1 步重评 `s3_eval_500k_reval.json`：DET 14.43s（原 18.34）、SMP 24.16s（原 31.77）、混合 19.30s，`s3c_pass=false`；流程健康（0 重连、`nonfinite_obs_fields=0`、`max_step_gap=1.027s`）。
+  - **归因修正**：这不是"fallback 修复失败"。`ckpt_501341` 在 wrapper v1（roll-only 恒 `move=3`）下训练；重评用 v2（朝中心 + 墙感知）属于 **OOD**，SMP 下降是语义迁移代价，不能当作 v2 质量判据。
+  - DET 主因已由离线回放坐实：argmax 锁死方向动作（`move=7`；或 `move=6 + roll`），fallback 仅在 `roll=1 && move=0` 介入，管不到。v1 评价与 v2 评价必须分开存证，不能直比。
+
+- **决定**：
+  1. **wrapper 语义固定 v2**：`train_ppo.py` / `eval_ppo.py` 均使用 `TelemetryWrapper(DemoAActionWrapper(EtgGymEnv))` 的 v2 fallback。所有新 eval JSON 写 `"wrapper_semantics": "v2"`；历史 `s3_eval_500k.json` / 旧录制标 `wrapper_semantics: "v1"`，**不与 v2 直接比较**。
+  2. **`ent_coef` 0.01 → 0.003**：从 `ckpt_501341.zip` 续训，`reset_num_timesteps=False`；先固定跑 500k，若 DET 仍明显低于 SMP 再退火至 0.001（需新 ADR）。每次 eval 记录 `det_move_entropy` / `smp_move_entropy`。
+  3. **续训规模与评估节奏**：目标 1M–2M steps；每 50k 存 checkpoint + 跑 5 det + 5 smp 评估并带 `--record`；1M / 2M 各跑一次完整 20 局（10 det + 10 smp）。
+  4. **S3-C 通过口径沿用 ADR-039**：`sampled_mean>=45 AND det_mean>=30 AND det/smp>=0.75 AND 20 局全完成 AND 0 重连 AND nonfinite_obs_fields==0`；不再用混合均值判 pass。
+  5. **停止规则**：
+     - 连续 2 次 50k eval 中 DET 与 SMP **都下降** → 停，检查是否"降熵把 move=7 锁更死"；
+     - 若 DET 继续坍缩而 SMP 不升 → 进入 Step 3（墙距 obs / action mask），**不再盲目降 ent_coef**。
+  6. **不改**：C# DLL、obs schema、payload schema、P2 控制台。
+
+- **理由**：回退 v1 会保留"靠墙向右滚"的错误习惯，未来合并 v2 仍要再迁移一次（两次代价）；单独加 `--record` 重跑 20 局不改变决策，只在下次训练评估开启；v1/v2 语义版本化是跨 checkpoint 比较的前提，防止把 OOD 迁移误判为修复失败。
+
+- **后果**：
+  - 改 `scripts/train_ppo.py`（`--ent-coef` CLI + eval JSON `wrapper_semantics`）、`scripts/eval_ppo.py`（`--record` + `wrapper_semantics`）、`docs/20-tasks/S3-C-recovery.md`（OOD 标注）、旧证据 JSON 加 `wrapper_semantics: "v1"`。
+  - 训练产出的 quick/full eval、100k/500k summary 全部带 `wrapper_semantics: "v2"`。
+  - 不改 wrapper 逻辑本身、不改 ADR-039 的 S3-C 性能门槛。
+
+- **否决的替代**：回退 v1 再纯降熵（两次迁移，保留已知 bug）；单独重跑 20 局只加录制（不改变决策，浪费等待）；把 OOD 结果判为 fallback 失败（错误归因）。
+

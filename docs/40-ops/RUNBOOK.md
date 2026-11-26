@@ -180,32 +180,48 @@ Test-Path "D:\steam\steamapps\common\Enter the Gungeon\BepInEx\plugins\EtgGym\Et
 
 ---
 
-## 11. S3 训练（待实现）
+## 11. S3-B 训练（ADR-036 修复完成且 DLL 已部署，待 60 秒预检后从 0 重跑）
 
-> 以下命令对应 `docs/20-tasks/S3-ppo.md`；脚本尚未创建，先记录，避免以后猜路径。
+> 对应 `docs/20-tasks/S3-ppo.md` 2.x / ADR-035 + ADR-036；离线 A 已更新（`artifacts/ppo/s3b_offline.json pass=true`，10 项）。ADR-036 Release DLL 已部署到 `<游戏>\BepInEx\plugins\EtgGym\EtgGym.dll`（74752B，SHA256 `72867B9653596533F4B8F946C9D40F38B2D716852C46EB7CC039983C2DBCD022`，`DEPLOY_VERIFY=OK`；旧版留档 `artifacts/deploy_backup/20261125_pre_ADR036/`）。首跑 702 步失败证据在 `artifacts/ppo/failed_20261125_1111/`，**不要**用旧 `ckpt_interrupt.zip` 续训。
 
 ```powershell
 cd D:\AI_dungen
 
-# 训练（先 100k 看趋势）
-.\.venv\Scripts\python.exe .\scripts\train_ppo.py --timesteps 100000 --out artifacts/ppo
+# 0) 离线回归（不需要游戏）
+.\.venv\Scripts\python.exe .\scripts\train_ppo.py --resume artifacts\ppo\missing.zip --timesteps 1
+.\.venv\Scripts\python.exe .\scripts\eval_ppo.py --ckpt artifacts\ppo\missing.zip --port 18765
+.\.venv\Scripts\python.exe .\scripts\s3_acceptance.py --mode offline
 
-# 继续到 500k
-.\.venv\Scripts\python.exe .\scripts\train_ppo.py --timesteps 500000 --out artifacts/ppo
+# 0.5) DLL 已部署；重开游戏 + cfg Timescale=2 + 手动 1-1 F4 布场后，跑 60 秒 2x 预检（必须全绿）
+.\.venv\Scripts\python.exe .\scripts\s3_acceptance.py --mode live --duration 60 --timescale 2 --out artifacts/s3_precheck_2x.json
 
-# 20 局评估
-.\.venv\Scripts\python.exe .\scripts\eval_ppo.py --model artifacts/ppo/best_model.zip --episodes 20
+# 1) 从 0 跑 100k（先跑这段看趋势；Timescale=2）
+.\.venv\Scripts\python.exe .\scripts\train_ppo.py --timesteps 100000 --out artifacts/ppo --seed 20261108 --timescale 2 --record
 
-# TensorBoard
-.\.venv\Scripts\tensorboard.exe --logdir tb
+# 2) Ctrl+C 或分段续训（绝对步数继续，不回零）
+.\.venv\Scripts\python.exe .\scripts\train_ppo.py --timesteps 100000 --out artifacts/ppo --seed 20261108 --timescale 2 --resume artifacts\ppo\ckpt_100000.zip
+
+# 3) 独立 20 局评估（10 deterministic + 10 sampled）
+.\.venv\Scripts\python.exe .\scripts\eval_ppo.py --ckpt artifacts\ppo\ckpt_500000.zip --episodes 20 --out artifacts/ppo/s3_eval_500k.json
+
+# 4) TensorBoard
+.\.venv\Scripts\tensorboard.exe --logdir artifacts\ppo\tb
+
+# 5) P2 只读控制台（可与训练/评估并行；只读 UDP 8767，不占 TCP 8765）
+.\.venv\Scripts\python.exe .\scripts\console.py
+#   可选：--port 8767 --fps 30 --window-pos 1920,0（副屏）
+#   第二个实例 bind 失败会打印错误并 exit 2；关控制台不影响训练
 ```
 
 训练前检查：
 
-- 游戏已手动进 1-1，`F4` 已生成 3 敌。
-- 配置（`BepInEx\config\com.etggym.demo.cfg`）：`AutoBoot=false`、`DeathGuard=true`、`EnableTcp=true`、`KeepGameFocused=false`、`PauseWatchdog=true`、`Windowed=true`。
+- **先彻底关闭游戏**，把 `game/EtgGym/bin/Release/EtgGym.dll`（74752 bytes，SHA256 `72867B9653596533F4B8F946C9D40F38B2D716852C46EB7CC039983C2DBCD022`）覆盖到 `<游戏>\BepInEx\plugins\EtgGym\EtgGym.dll` 并校验 hash；旧 DLL 会重新引入 NaN 与 `ts=1` 漂移。
+- 游戏已手动选 Pilot → 进 1-1，`F4` 已生成 3 敌。
+- 配置（`BepInEx\config\com.etggym.demo.cfg`）：`AutoBoot=false`、`DeathGuard=true`、`EnableTcp=true`、`KeepGameFocused=false`、`PauseWatchdog=true`、`Windowed=true`、**`Timescale=2`**（S3-B 用 2x；S3-A 的 1x 已收尾）。
+- 60 秒预检必须 `ts_ok=true / paused_ok=true / 0 重连 / nonfinite_obs_fields=0 / hz_scaled∈[13.5,16.5] / pass=true`（ADR-037：频率按 scaled 游戏秒判，`hz` 是 wall-clock 信息字段，2x 下约 25Hz 属正常）；不通过不要开 100k。
 - **不要**运行 `keep_etg_focus.ps1`；训练可后台运行，焦点切到 VS Code 也不暂停。
-- 先跑 100k；不涨就停，不要直接挂 2M。
+- 本训练进程独占 TCP 8765；P2 控制台只读 UDP 8767，按上方命令块第 5 条启动，可并行开；关控制台不影响训练（训练/评估可加 `--no-udp`）。
+- 先跑 100k；不涨就停，不要直接挂 2M。证据：`ckpt_*.zip`、`eval_history.json`、`s3_eval_100k.json`、`s3_eval_500k.json`、`s3b_train_summary.json`。
 
 ---
 

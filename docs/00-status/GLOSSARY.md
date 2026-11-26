@@ -140,3 +140,17 @@
 | implicit reset | 丢掉 reset 包时的兜底 | `episode` 缺失/≤当前值或 `seq` 回退 → 清空并记日志 |
 
 | hazard / 环境危险物 | 坑洞/陷阱/障碍 | 控制台 P2 **不显示**（ADR-033：C# 未采集，通道 3/4/5 空置）；游戏侧对应 CellType.PIT / IsTrapZone / breakable |
+
+## S3-B 新增
+
+| 术语 | 一句话 | 在本项目里 |
+|---|---|---|
+| `EtgFeaturesExtractor` | 把 7 通道 grid 当空间信号处理，而不是展平成向量 | 3 层 CNN（3136 维）+ `scalars/rays` 52 维 → 256；SB3 `MultiInputPolicy` 专用（ADR-035） |
+| 同 env eval | 用训练进程自己的唯一 TCP 连接做评估 | 禁用 `EvalCallback` 第二 env（会被单客户端 server 踢线）；每 50k 块后跑 5 局，最终 20 局 10+10 |
+| 分块训练 | 每次 `learn` 固定 50k 步，块间 eval/checkpoint | `--timesteps` 是本次新增步数；`--resume` 后绝对步数与 `ckpt_<step>.zip` 编号继续 |
+| `ckpt_interrupt.zip` | Ctrl+C / 异常时的止损 checkpoint | `--resume` 可继续；`num_timesteps` 不回零 |
+| 2x 游戏时间 | cfg `Timescale=2` 下 scaled `Time.time` 翻倍 | 每游戏秒仍 15 次决策；wall-clock 吞吐约翻倍，日志稳态断言 `ts=2.00` |
+| `--no-udp` | 不让训练进程向 P2 控制台发 UDP 帧 | 控制台关闭时训练照常；默认开启遥测供并行只读观看 |
+| `nonfinite_obs_fields` | IPC/obs 边界修复的 NaN/Infinity 字段累计数 | ADR-036：训练/评估证据 JSON 必须 `=0`；统计来自 `EtgGymEnv` 递归兜底，C# `F()` 是源头修复 |
+| ADR-036 timescale 乘数 | 训练态用 BraveTime 持久维持配置倍率，不再靠一次性 `Time.timeScale=2` | watchdog 从“仅 ts=0”扩展为“偏离 cfg 即修复”；普通游玩（TrainingMode OFF）恢复 1 并清掉插件自己的乘数 |
+| `hz_scaled` / `hz`（ADR-037） | `hz_scaled=steps/game_seconds` 是 15Hz 判据；`hz=steps/elapsed` 只是 wall-clock 信息 | 2x 下 `hz≈25.6` 而 `hz_scaled≈13.67`，两者都正常；预检 artifact 带 `expected_steps`（scaled）与 `expected_steps_wall` |
