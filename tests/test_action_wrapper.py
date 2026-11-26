@@ -1,0 +1,133 @@
+"""ADR-039 roll-only fallback tests (8 cases).
+
+Run: .\\.venv\\Scripts\\python.exe -m unittest discover -s tests -v
+No game, no TCP, no pytest needed.
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+import unittest
+from pathlib import Path
+from typing import Any
+
+import gymnasium as gym
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "python"))
+
+from etg_gym.wrappers import (  # noqa: E402
+    DIR8_VECTORS,
+    DemoAActionWrapper,
+    _dominant_dir8,
+    _safe_roll_dir8,
+)
+
+
+def make_raw(px: float, py: float, *, base: tuple[int, int] = (0, 0),
+             dims: tuple[int, int] = (20, 20), walls: list[list[int]] | None = None
+             ) -> dict[str, Any]:
+    """Build a minimal C#-v2-shaped observation for pure wrapper tests."""
+    return {
+        "player": {"x": px, "y": py},
+        "room": {
+            "base_x": base[0], "base_y": base[1],
+            "dims_x": dims[0], "dims_y": dims[1],
+            "walls": walls if walls is not None else [],
+        },
+    }
+
+
+class StubEnv(gym.Env):
+    """Minimal gym env: only reset() is needed for wrapper reset tests."""
+
+    def __init__(self, raw: dict[str, Any] | None = None) -> None:
+        super().__init__()
+        self._raw = raw
+        self.reset_calls = 0
+
+    @property
+    def last_raw_obs(self) -> dict[str, Any] | None:
+        return self._raw
+
+    def reset(self, **kwargs: Any):
+        self.reset_calls += 1
+        return None, {}
+
+
+class SafeRollFallbackTests(unittest.TestCase):
+    def test_01_right_wall_roll_only_not_right(self) -> None:
+        # Player pinned to right wall; dominant direction is left (7), never 3.
+        raw = make_raw(19.0, 10.0, walls=[[20, y] for y in range(-2, 23)])
+        out = _safe_roll_dir8(raw, 0)
+        self.assertNotEqual(out, 3)
+        self.assertEqual(out, 7)
+
+    def test_02_left_wall_roll_only_not_left(self) -> None:
+        raw = make_raw(1.0, 10.0, walls=[[-1, y] for y in range(-2, 23)])
+        out = _safe_roll_dir8(raw, 0)
+        self.assertNotEqual(out, 7)
+        self.assertEqual(out, 3)
+
+    def test_03_top_wall_roll_only_not_up(self) -> None:
+        raw = make_raw(10.0, 19.0, walls=[[x, 20] for x in range(-2, 23)])
+        out = _safe_roll_dir8(raw, 0)
+        self.assertNotEqual(out, 1)
+        self.assertEqual(out, 5)
+
+    def test_04_bottom_wall_roll_only_not_down(self) -> None:
+        raw = make_raw(10.0, 1.0, walls=[[x, -1] for x in range(-2, 23)])
+        out = _safe_roll_dir8(raw, 0)
+        self.assertNotEqual(out, 5)
+        self.assertEqual(out, 1)
+
+    def test_05_room_center_uses_last_nonzero_move(self) -> None:
+        raw = make_raw(10.0, 10.0)  # exact centre -> zero vector
+        self.assertEqual(_safe_roll_dir8(raw, 6), 6)
+        self.assertEqual(_safe_roll_dir8(raw, 0), 3)
+
+    def test_06_no_obs_uses_last_nonzero_move(self) -> None:
+        self.assertEqual(_safe_roll_dir8(None, 8), 8)
+        self.assertEqual(_safe_roll_dir8({}, 0), 3)
+
+    def test_07_reset_clears_last_nonzero_move_and_action_uses_safe_dir(self) -> None:
+        stub = StubEnv(make_raw(19.0, 10.0, walls=[[20, y] for y in range(-2, 23)]))
+        wrapper = DemoAActionWrapper(stub)  # type: ignore[arg-type]
+
+        wrapper.action([6, 0])  # update last_nonzero_move via non-roll action
+        self.assertEqual(wrapper._last_nonzero_move, 6)
+
+        out = wrapper.action([0, 1])
+        self.assertEqual(out.tolist(), [7, 0, 0, 1, 0, 0])  # centre-directed left
+
+        wrapper.reset()
+        self.assertEqual(wrapper._last_nonzero_move, 0)
+        self.assertEqual(stub.reset_calls, 1)
+        # After reset with no remembered move, right wall should still avoid 3.
+        self.assertNotEqual(wrapper.action([0, 1])[0], 3)
+
+    def test_08_train_eval_share_same_wrapper_chain(self) -> None:
+        """ADR-039: fallback must be environment semantics, not eval-only."""
+        scripts = ROOT / "scripts"
+        train = (scripts / "train_ppo.py").read_text(encoding="utf-8")
+        eval_ = (scripts / "eval_ppo.py").read_text(encoding="utf-8")
+        # Normalise whitespace: the two scripts format build_env differently.
+        pattern = re.compile(r"TelemetryWrapper\s*\(\s*DemoAActionWrapper\s*\(\s*base\s*\)")
+        self.assertIsNotNone(pattern.search(train), "train_ppo.py wrapper chain changed")
+        self.assertIsNotNone(pattern.search(eval_), "eval_ppo.py wrapper chain changed")
+
+    def test_09_dominant_dir8_frozen_mapping(self) -> None:
+        expected = {
+            (0.0, 1.0): 1, (1.0, 1.0): 2, (1.0, 0.0): 3,
+            (1.0, -1.0): 4, (0.0, -1.0): 5, (-1.0, -1.0): 6,
+            (-1.0, 0.0): 7, (-1.0, 1.0): 8,
+        }
+        for (dx, dy), direction in expected.items():
+            self.assertEqual(_dominant_dir8(dx, dy), direction)
+            self.assertIn(direction, DIR8_VECTORS)
+        self.assertEqual(_dominant_dir8(0.0, 0.0), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

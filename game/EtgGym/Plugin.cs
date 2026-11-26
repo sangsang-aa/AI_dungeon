@@ -453,6 +453,34 @@ namespace EtgGym
                 + " (watchdog=" + (enabled && _pauseWatchdog ? "active" : "idle") + ")");
             LogPixelator("mode-after:" + reason);
             if (enabled) RestoreTrainingRenderState(reason);
+            else ClearTrainingTimescale();
+        }
+
+        // ADR-036: BraveTime recomputes Time.timeScale from its multiplier list, so a
+        // one-off assignment gets overwritten back to 1 during steady-state play.
+        // Keep the configured S3-B timescale as a persistent multiplier owned by this
+        // plugin GameObject; clear it when training stops so normal play is untouched.
+        private void ApplyTrainingTimescale()
+        {
+            BraveTime.ClearAllMultipliers();
+            if (_configuredTimescale > 1.001f)
+            {
+                BraveTime.RegisterTimeScaleMultiplier(_configuredTimescale, gameObject);
+            }
+            Time.timeScale = _configuredTimescale;
+        }
+
+        private void ClearTrainingTimescale()
+        {
+            try
+            {
+                BraveTime.ClearMultiplier(gameObject);
+            }
+            catch (Exception ex)
+            {
+                LogSource.LogWarning("[BOOT] clear training timescale multiplier failed: " + ex.Message);
+            }
+            Time.timeScale = 1f;
         }
 
         // ADR-031: one-time sanitization at the OFF->ON training boundary. The game can
@@ -472,10 +500,9 @@ namespace EtgGym
                     gm.ForceUnpause();
                     LogSource.LogInfo("[BOOT] training entry: ForceUnpause (was paused)");
                 }
-                BraveTime.ClearAllMultipliers();
-                // ADR-034: restore the CONFIGURED steady-state timescale, not a
-                // hardcoded 1f (S3-B runs at Timescale=2).
-                Time.timeScale = _configuredTimescale;
+                // ADR-034/036: restore the CONFIGURED steady-state timescale and keep
+                // it alive via a persistent BraveTime multiplier (S3-B runs at 2x).
+                ApplyTrainingTimescale();
 
                 if (Pixelator.HasInstance && Pixelator.Instance != null)
                 {
@@ -520,26 +547,23 @@ namespace EtgGym
             // logs (879 vs 1 in the 30min run), so this check loses no real coverage.
             if (gm.IsPaused) return;
 
-            if (Time.timeScale <= 0.001f)
+            // ADR-029 handled the 0f freeze; ADR-036 also covers the 2x->1x drift
+            // seen in the first S3-B run (69/77 tick samples were ts=1.00). Any
+            // deviation from the configured training timescale is a fault here.
+            if (Mathf.Abs(Time.timeScale - _configuredTimescale) <= 0.01f) return;
+
+            bool log = Time.realtimeSinceStartup - _lastWatchdogLog > 2f;
+            string kind = Time.timeScale <= 0.001f ? "unfreeze" : "restore";
+            if (log)
             {
-                bool log = Time.realtimeSinceStartup - _lastWatchdogLog > 2f;
-                if (log)
-                {
-                    _lastWatchdogLog = Time.realtimeSinceStartup;
-                    Logger.LogInfo("[BOOT] watchdog unfreeze paused=False"
-                        + " timescale=" + Time.timeScale.ToString("F2")
-                        + " -> ClearAllMultipliers, restore=" + _configuredTimescale.ToString("F2"));
-                    LogPixelator("watchdog-before");
-                }
-                // Root cause (ADR-029): damage/death sequences register a 0f multiplier on
-                // non-GameManager GameObjects. ForceUnpause only clears GameManager's own
-                // multiplier, so timeScale kept snapping back to 0. Clear every multiplier
-                // to fully release the freeze; this is training-only and never touches a
-                // genuine pause (already returned above).
-                BraveTime.ClearAllMultipliers();
-                Time.timeScale = _configuredTimescale;
-                if (log) LogPixelator("watchdog-after");
+                _lastWatchdogLog = Time.realtimeSinceStartup;
+                Logger.LogInfo("[BOOT] watchdog " + kind + " paused=False"
+                    + " timescale=" + Time.timeScale.ToString("F2")
+                    + " -> ApplyTrainingTimescale, target=" + _configuredTimescale.ToString("F2"));
+                LogPixelator("watchdog-before");
             }
+            ApplyTrainingTimescale();
+            if (log) LogPixelator("watchdog-after");
         }
 
         private void ApplyTrainingWindow()
@@ -1786,8 +1810,15 @@ namespace EtgGym
                 && p.isActiveAndEnabled;
         }
 
+        // ADR-036: a transient NaN/Infinity from the game physics must never be
+        // serialized as a bare JSON literal. Emitting 0.000 keeps the v2 schema
+        // unchanged and stops bad sensor values from reaching the policy.
         private static string F(float value)
         {
+            if (float.IsNaN(value) || float.IsInfinity(value))
+            {
+                return "0.000";
+            }
             return value.ToString("F3", CultureInfo.InvariantCulture);
         }
 

@@ -29,35 +29,170 @@ from .recorder import SessionRecorder
 from .telemetry import Telemetry
 
 
+def _find_env_attr(env: Any, name: str, default: Any = None) -> Any:
+    """Walk a gym wrapper chain for a custom attribute.
+
+    ``gymnasium.Wrapper`` does not proxy arbitrary attributes, so anything
+    defined only on ``EtgGymEnv`` (``last_raw_obs``, ``nonfinite_obs_fields``)
+    must be found by traversing ``.env`` explicitly.
+    """
+    node = env
+    seen: set[int] = set()
+    while node is not None and id(node) not in seen:
+        seen.add(id(node))
+        value = getattr(node, name, None)
+        if value is not None:
+            return value
+        node = getattr(node, "env", None)
+    return default
+
+
+# ADR-039: Dir8 index -> (dx, dy), y positive up. Frozen to match Plugin.cs
+# Dir8() at game/EtgGym/Plugin.cs:1825-1839.
+DIR8_VECTORS: dict[int, tuple[float, float]] = {
+    1: (0.0, 1.0),
+    2: (0.7071, 0.7071),
+    3: (1.0, 0.0),
+    4: (0.7071, -0.7071),
+    5: (0.0, -1.0),
+    6: (-0.7071, -0.7071),
+    7: (-1.0, 0.0),
+    8: (-0.7071, 0.7071),
+}
+# Candidate order when the dominant direction points into a wall: the main
+# axis first, then the other axis (ADR-039 "退到离墙更远的轴"), then diagonals.
+_DIR8_CANDIDATES: tuple[int, ...] = (3, 1, 7, 5, 2, 4, 6, 8)
+_CENTER_EPS = 0.2
+_WALL_MARGIN = 1.0  # metres; look one C# wall cell ahead when checking a roll
+
+
+def _dominant_dir8(dx: float, dy: float) -> int:
+    """Map a 2D vector to the nearest Dir8 index (ADR-039).
+
+    The larger absolute component picks the primary sign; when the smaller
+    component is at least half as large the diagonal is used. Never returns 0.
+    """
+    ax, ay = abs(dx), abs(dy)
+    if ax < _CENTER_EPS and ay < _CENTER_EPS:
+        return 0
+    sx = 1 if dx >= 0 else -1
+    sy = 1 if dy >= 0 else -1
+    if ax >= ay * 2.0:
+        return 3 if sx > 0 else 7
+    if ay >= ax * 2.0:
+        return 1 if sy > 0 else 5
+    if sx > 0 and sy > 0:
+        return 2
+    if sx < 0 and sy > 0:
+        return 8
+    if sx < 0 and sy < 0:
+        return 6
+    return 4
+
+
+def _wall_cells(raw: dict[str, Any]) -> set[tuple[int, int]]:
+    """World-space 1m wall cells from the C# ``room.walls`` grid.
+
+    ADR-039 note: the wrapper sees raw ``last_raw_obs`` (room-relative wall
+    cells), not the packed 7-channel ``grid``; "grid channel 0 == wall" maps to
+    membership in this set (world cell = base + room-relative cell).
+    """
+    room = raw.get("room") or {}
+    base_x = int(room.get("base_x", 0))
+    base_y = int(room.get("base_y", 0))
+    cells: set[tuple[int, int]] = set()
+    for cell in room.get("walls") or []:
+        if not isinstance(cell, (list, tuple)) or len(cell) < 2:
+            continue
+        try:
+            cells.add((base_x + int(cell[0]), base_y + int(cell[1])))
+        except (TypeError, ValueError):
+            continue
+    return cells
+
+
+def _safe_roll_dir8(raw: dict[str, Any] | None, last_nonzero_move: int) -> int:
+    """ADR-039: choose a non-wall Dir8 for a roll-only action.
+
+    Returns ``last_nonzero_move`` when the player is at the room centre or no
+    observation is available, falling back to ``ROLL_FALLBACK_MOVE`` (3) only
+    as a last resort. Pure function: safe to unit-test without the game.
+    """
+    if not raw:
+        return last_nonzero_move if last_nonzero_move in DIR8_VECTORS else 3
+
+    player = raw.get("player") or {}
+    room = raw.get("room") or {}
+    try:
+        px = float(player.get("x", 0.0))
+        py = float(player.get("y", 0.0))
+        cx = float(room.get("base_x", 0)) + float(room.get("dims_x", 0)) / 2.0
+        cy = float(room.get("base_y", 0)) + float(room.get("dims_y", 0)) / 2.0
+    except (TypeError, ValueError):
+        return last_nonzero_move if last_nonzero_move in DIR8_VECTORS else 3
+
+    dx = cx - px
+    dy = cy - py
+    if abs(dx) < _CENTER_EPS and abs(dy) < _CENTER_EPS:
+        return last_nonzero_move if last_nonzero_move in DIR8_VECTORS else 3
+
+    wall_cells = _wall_cells(raw)
+    preferred = _dominant_dir8(dx, dy)
+    # Rotate candidates so the preferred direction is tried first, then the
+    # other axis, then the rest. Preserves a deterministic order.
+    ordered = [preferred] + [d for d in _DIR8_CANDIDATES if d != preferred]
+    for direction in ordered:
+        vx, vy = DIR8_VECTORS[direction]
+        cell = (int(px + vx * _WALL_MARGIN), int(py + vy * _WALL_MARGIN))
+        if cell not in wall_cells:
+            return direction
+    return last_nonzero_move if last_nonzero_move in DIR8_VECTORS else 3
+
+
 class DemoAActionWrapper(gym.ActionWrapper):
     """S3-A 2D action space ``[move, roll]`` -> the 6D C# control vector.
 
     ``move`` indexes ``Dir8`` (0 = none, 3 = right); ``roll`` is a latch trigger.
-    When rolling with no movement the C# side would fall back to ``aim``; we set
-    ``move=3`` so the roll goes right and keep ``aim=0`` (``Dir16(3)`` is 67.5°,
-    not right — S3 review B8). Shoot/reload/interact are always 0 in Demo A.
+    When rolling with no movement the C# side would fall back to ``aim``, so we
+    supply a movement direction. ADR-039 replaces the old hard-coded ``move=3``
+    with a centre-seeking, wall-aware direction: rolling into a wall produced
+    68% frozen frames in deterministic evaluation. Shoot/reload/interact are
+    always 0 in Demo A.
     """
 
-    ROLL_FALLBACK_MOVE = 3  # Dir8 "right"
+    ROLL_FALLBACK_MOVE = 3  # Dir8 "right", last-resort default only
 
     def __init__(self, env: gym.Env) -> None:
         super().__init__(env)
         self.action_space = spaces.MultiDiscrete([9, 2])
+        self._last_nonzero_move = 0
+
+    def reset(self, **kwargs: Any):
+        result = self.env.reset(**kwargs)
+        self._last_nonzero_move = 0
+        return result
 
     def action(self, act: Any) -> np.ndarray:
         a = np.asarray(act, dtype=np.int64).reshape(-1)
         if a.shape != (2,) or not self.action_space.contains(a):
             raise ValueError(f"expected 2D action in MultiDiscrete([9,2]), got {a.tolist()}")
         move, roll = int(a[0]), int(a[1])
+        if move != 0:
+            self._last_nonzero_move = move
         if roll != 0 and move == 0:
-            move = self.ROLL_FALLBACK_MOVE
+            move = _safe_roll_dir8(self.last_raw_obs, self._last_nonzero_move)
         return np.array([move, 0, 0, roll, 0, 0], dtype=np.int64)
 
     @property
     def last_raw_obs(self) -> dict[str, Any] | None:
         """Explicit forward: gymnasium.Wrapper does NOT proxy custom attrs."""
-        inner = getattr(self.env, "last_raw_obs", None)
+        inner = _find_env_attr(self.env, "last_raw_obs")
         return inner if isinstance(inner, dict) else None
+
+    @property
+    def nonfinite_obs_fields(self) -> int:
+        """ADR-037: forward the base env's repaired non-finite count."""
+        return int(_find_env_attr(self.env, "nonfinite_obs_fields", 0) or 0)
 
 
 class TelemetryWrapper(gym.Wrapper):
@@ -93,15 +228,13 @@ class TelemetryWrapper(gym.Wrapper):
         wrapper (e.g. S3-A's DemoAActionWrapper) must be traversed explicitly
         or telemetry/recorder would silently emit nothing.
         """
-        node = self.env
-        seen: set[int] = set()
-        while node is not None and id(node) not in seen:
-            seen.add(id(node))
-            raw = getattr(node, "last_raw_obs", None)
-            if isinstance(raw, dict):
-                return raw
-            node = getattr(node, "env", None)
-        return None
+        inner = _find_env_attr(self.env, "last_raw_obs")
+        return inner if isinstance(inner, dict) else None
+
+    @property
+    def nonfinite_obs_fields(self) -> int:
+        """ADR-037: forward the repaired non-finite count for preflight JSON."""
+        return int(_find_env_attr(self.env, "nonfinite_obs_fields", 0) or 0)
 
     # -- Gym API --------------------------------------------------------
     def reset(self, **kwargs):

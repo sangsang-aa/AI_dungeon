@@ -239,10 +239,17 @@ def run_live(args) -> dict:
     finally:
         env.close()
 
+    # ADR-037: 15Hz is a scaled-game-time decision clock, so both gates must
+    # use accumulated game seconds. Wall-clock hz stays as an information field
+    # only; under Timescale=2 it roughly doubles and used to false-fail live.
     hz = steps / max(elapsed, 1e-6)
-    expected = 15.0 * args.duration
+    game_seconds = max(total_game_seconds, 1e-6)
+    hz_scaled = steps / game_seconds
+    expected = 15.0 * game_seconds
+    expected_wall = 15.0 * args.duration
     step_ok = 0.9 * expected <= steps <= 1.0 * expected
-    hz_ok = 13.5 <= hz <= 16.5
+    hz_ok = 13.5 <= hz_scaled <= 16.5
+    nonfinite = int(getattr(env, "nonfinite_obs_fields", 0) or 0)
     logs = log_evidence(args.log, log_offset, args.timescale)
     result = {
         "mode": "live",
@@ -250,18 +257,21 @@ def run_live(args) -> dict:
         "steps": steps,
         "expected_steps": [round(0.9 * expected), round(expected)],
         "hz": round(hz, 3),
+        "hz_scaled": round(hz_scaled, 3),
+        "expected_steps_wall": [round(0.9 * expected_wall), round(expected_wall)],
         "step_ok": bool(step_ok),
         "hz_ok": bool(hz_ok),
         "game_seconds": round(total_game_seconds, 2),
         "dt_clipped_steps": dt_clipped_steps,
         "reconnects": reconnects,
         "max_step_gap_s": round(max_gap, 3),
+        "nonfinite_obs_fields": nonfinite,
         "action_space": [9, 2],
         "log": logs,
     }
     result["pass"] = bool(
         step_ok and hz_ok and dt_clipped_steps == 0 and reconnects == 0
-        and logs["paused_ok"] and logs["ts_ok"]
+        and nonfinite == 0 and logs["paused_ok"] and logs["ts_ok"]
     )
     return result
 
@@ -352,6 +362,7 @@ def run_soak(args) -> dict:
     live["soak_pass"] = bool(
         live["steps"] > 0 and live["reconnects"] == 0
         and live["max_step_gap_s"] <= 5.0
+        and live["nonfinite_obs_fields"] == 0
         and live["log"]["paused_ok"] and live["log"]["ts_ok"]
     )
     live["pass"] = live["soak_pass"]

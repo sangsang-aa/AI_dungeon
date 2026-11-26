@@ -1,0 +1,175 @@
+r"""S3-B 20-episode PPO evaluation (ADR-035 / S3-ppo.md section 4).
+
+Default is the frozen S3 contract: 20 episodes = 10 deterministic + 10 sampled.
+Evaluation uses the **same** env as the loaded model; it never opens a second
+TCP client (SB3's EvalCallback would be kicked off by the game's single-client
+server). The P2 console may still read UDP 8767 in parallel.
+
+Preflight: if the game TCP server is not reachable, exit with a clear error
+instead of creating an empty evidence file.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+from stable_baselines3 import PPO
+from stable_baselines3.common.monitor import Monitor
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "python"))
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from etg_gym.env import EtgGymEnv  # noqa: E402
+from etg_gym.ipc import EtgClient  # noqa: E402
+from etg_gym.recorder import SessionRecorder  # noqa: E402
+from etg_gym.telemetry import Telemetry  # noqa: E402
+from etg_gym.wrappers import DemoAActionWrapper, TelemetryWrapper  # noqa: E402
+from train_ppo import ReconnectWrapper, evaluate_same_env, resolve_device  # noqa: E402
+
+
+def probe_game(args: argparse.Namespace) -> bool:
+    """Fail fast when the prepared arena / TCP server is unavailable."""
+    client = EtgClient(args.host, args.port, timeout=min(args.timeout, 2.0))
+    try:
+        client.connect(retries=2, delay=0.25)
+    except (ConnectionError, OSError) as exc:
+        print(
+            f"[eval_ppo] game TCP unavailable at {args.host}:{args.port}: {exc}\n"
+            "[eval_ppo] start the game, select Pilot, enter 1-1 and press F4 first.",
+            file=sys.stderr,
+        )
+        return False
+    finally:
+        client.close()
+    return True
+
+
+def build_env(args: argparse.Namespace) -> ReconnectWrapper:
+    base = EtgGymEnv(host=args.host, port=args.port, timeout=args.timeout)
+    telemetry = Telemetry(enabled=not args.no_udp, port=args.udp_port)
+    # ADR-040: --record writes the same P1 JSONL sessions as training, so the
+    # deterministic/sampled failure modes can be replayed frame by frame.
+    recorder = SessionRecorder(
+        enabled=bool(args.record),
+        root=ROOT / "artifacts" / "ppo" / "sessions",
+        flush_every=100,
+        meta={"stage": "S3-C-eval", "wrapper_semantics": "v2"},
+    )
+    env = TelemetryWrapper(
+        DemoAActionWrapper(base), telemetry=telemetry, recorder=recorder
+    )
+    return ReconnectWrapper(Monitor(env), max_attempts=3)
+
+
+def make_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--ckpt", required=True, type=Path,
+                    help="PPO checkpoint .zip to evaluate")
+    ap.add_argument("--episodes", type=int, default=20,
+                    help="20 by default; 10 deterministic + 10 sampled")
+    ap.add_argument("--deterministic", action="store_true",
+                    help="diagnostic: force every episode deterministic")
+    ap.add_argument("--out", type=Path,
+                    default=ROOT / "artifacts" / "ppo" / "s3_eval_500k.json")
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--timeout", type=float, default=5.0)
+    ap.add_argument("--udp-port", type=int, default=8767)
+    ap.add_argument("--no-udp", action="store_true",
+                    help="disable P2 telemetry sends during evaluation")
+    ap.add_argument("--record", action="store_true",
+                    help="ADR-040: write per-episode JSONL under artifacts/ppo/sessions")
+    ap.add_argument("--device", default="cuda",
+                    help="torch device (default cuda; explicit cpu also accepted)")
+    return ap
+
+
+def main() -> int:
+    args = make_parser().parse_args()
+    if args.episodes <= 0:
+        raise SystemExit("[eval_ppo] --episodes must be positive")
+    ckpt = Path(args.ckpt).expanduser()
+    if not ckpt.is_file():
+        raise SystemExit(f"[eval_ppo] checkpoint not found: {ckpt}")
+    if not probe_game(args):
+        return 2
+
+    device = resolve_device(args.device)
+    env = build_env(args)
+    try:
+        model = PPO.load(str(ckpt), env=env, device=device, verbose=0)
+        result = evaluate_same_env(
+            model,
+            args.episodes,
+            mix_deterministic=not args.deterministic,
+        )
+    finally:
+        flow = env.stats()
+        env.close()
+
+    payload: dict[str, Any] = {
+        "ckpt": str(ckpt),
+        "wrapper_semantics": result["wrapper_semantics"],  # ADR-040: always v2
+        "episode_count": result["episode_count"],
+        "deterministic_count": result["deterministic_count"],
+        "sampled_count": result["sampled_count"],
+        "episodes": result["episodes"],
+        "mean_survival_s": result["mean_survival_s"],
+        "mean_reward": result["mean_reward"],
+        "mean_steps": result["mean_steps"],
+        "mean_damage": result["mean_damage"],
+        "death_rate": result["death_rate"],
+        # ADR-039: det/smp split with mean/median/min/max + entropy.
+        # `mean_survival_s` above stays for the historical S3-B 30s contract.
+        "det_mean_survival": result["det_mean_survival"],
+        "det_median_survival": result["det_median_survival"],
+        "det_min_survival": result["det_min_survival"],
+        "det_max_survival": result["det_max_survival"],
+        "det_move_entropy": result["det_move_entropy"],
+        "smp_mean_survival": result["smp_mean_survival"],
+        "smp_median_survival": result["smp_median_survival"],
+        "smp_min_survival": result["smp_min_survival"],
+        "smp_max_survival": result["smp_max_survival"],
+        "smp_move_entropy": result["smp_move_entropy"],
+        "det_smp_ratio": result["det_smp_ratio"],
+        "flow": flow,
+        "nonfinite_obs_fields": flow.get("nonfinite_obs_fields", 0),
+        "frozen_split": bool(
+            result["episode_count"] == 20
+            and result["deterministic_count"] == 10
+            and result["sampled_count"] == 10
+        ),
+    }
+    payload["pass"] = bool(
+        payload["frozen_split"]
+        and result["mean_survival_s"] > 30.0
+        and flow["reconnects"] == 0
+        and payload["nonfinite_obs_fields"] == 0
+    )
+    # ADR-039: S3-C performance gate (45s sampled / 30s det / ratio >= 0.75).
+    # Separate field: never overwrite the historical S3-B `pass`.
+    payload["s3c_pass"] = bool(
+        payload["frozen_split"]
+        and result["smp_mean_survival"] >= 45.0
+        and result["det_mean_survival"] >= 30.0
+        and result["det_smp_ratio"] >= 0.75
+        and flow["reconnects"] == 0
+        and payload["nonfinite_obs_fields"] == 0
+    )
+
+    out = Path(args.out).expanduser().resolve()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(payload, indent=2, ensure_ascii=False)
+    print(text)
+    out.write_text(text, encoding="utf-8")
+    print(f"[out] wrote {out}")
+    return 0 if payload["pass"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

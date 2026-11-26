@@ -6,6 +6,7 @@ S2 grid/scalars/rays contract. Reward is dt-based since S3-A (ADR-034).
 
 from __future__ import annotations
 
+import math
 import time
 from typing import Any
 
@@ -101,6 +102,37 @@ class EtgGymEnv(gym.Env):
         self._start_death_count = 0
         self.dt_clipped_steps = 0  # per-episode count; S3-A acceptance requires 0
         self._last_obs: dict[str, Any] | None = None
+        # ADR-036: cumulative count of non-finite floats repaired at the IPC
+        # boundary. Kept for the whole env lifetime so evidence can assert 0.
+        self.nonfinite_obs_fields = 0
+        self.nonfinite_obs_fields_step = 0
+
+    def _sanitize_raw(self, raw: dict[str, Any]) -> dict[str, Any]:
+        """Replace NaN/Infinity from the C# payload with 0 before any use.
+
+        ADR-036: C# ``F()`` already emits 0.000 at the source, but this is the
+        last line of defence for older DLLs / malformed payloads. Sanitizing
+        here also keeps UDP and JSONL free of invalid JSON NaN literals.
+        """
+        count = 0
+
+        def visit(value: Any) -> Any:
+            nonlocal count
+            if isinstance(value, dict):
+                return {key: visit(item) for key, item in value.items()}
+            if isinstance(value, list):
+                return [visit(item) for item in value]
+            if isinstance(value, tuple):
+                return tuple(visit(item) for item in value)
+            if isinstance(value, (float, np.floating)) and not math.isfinite(float(value)):
+                count += 1
+                return 0.0
+            return value
+
+        clean = visit(raw)
+        self.nonfinite_obs_fields_step = count
+        self.nonfinite_obs_fields += count
+        return clean if isinstance(clean, dict) else raw
 
     @property
     def last_raw_obs(self) -> dict[str, Any] | None:
@@ -124,7 +156,7 @@ class EtgGymEnv(gym.Env):
         deadline = time.monotonic() + self.timeout
         raw: dict[str, Any] | None = None
         while time.monotonic() < deadline:
-            raw = self._recv_obs()
+            raw = self._sanitize_raw(self._recv_obs())
             if int(raw.get("reset_ack_seq", -1)) >= int(request["seq"]):
                 break
 
@@ -144,7 +176,9 @@ class EtgGymEnv(gym.Env):
         self._last_obs = raw
         return self._pack_obs(raw), self._info(
             raw, dt=0.0, dt_clipped=False, death_delta=0, near_miss=0,
-            episode_reason="reset", dt_clipped_steps=self.dt_clipped_steps
+            episode_reason="reset", dt_clipped_steps=self.dt_clipped_steps,
+            nonfinite_obs_fields=self.nonfinite_obs_fields,
+            nonfinite_obs_fields_step=self.nonfinite_obs_fields_step,
         )
 
     def step(self, action):
@@ -163,7 +197,7 @@ class EtgGymEnv(gym.Env):
             reload_=int(action[4]),
             interact=int(action[5]),
         )
-        raw = self._wait_for_action(int(request["seq"]))
+        raw = self._sanitize_raw(self._wait_for_action(int(request["seq"])))
         self._last_obs = raw
 
         obs = self._pack_obs(raw)
@@ -203,6 +237,8 @@ class EtgGymEnv(gym.Env):
             damage_taken=damage,
             episode_reason=reason,
             dt_clipped_steps=self.dt_clipped_steps,
+            nonfinite_obs_fields=self.nonfinite_obs_fields,
+            nonfinite_obs_fields_step=self.nonfinite_obs_fields_step,
         )
 
     def render(self):
@@ -253,6 +289,8 @@ class EtgGymEnv(gym.Env):
         damage_taken: float = 0.0,
         episode_reason: str = "running",
         dt_clipped_steps: int = 0,
+        nonfinite_obs_fields: int = 0,
+        nonfinite_obs_fields_step: int = 0,
     ) -> dict[str, Any]:
         return {
             "seq": int(raw.get("seq", -1)),
@@ -268,4 +306,6 @@ class EtgGymEnv(gym.Env):
             "near_miss": int(near_miss),
             "damage_taken": float(damage_taken),
             "episode_reason": episode_reason,
+            "nonfinite_obs_fields": int(nonfinite_obs_fields),
+            "nonfinite_obs_fields_step": int(nonfinite_obs_fields_step),
         }

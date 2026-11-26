@@ -131,10 +131,18 @@ def ray_obs(raw: dict[str, Any]) -> np.ndarray:
 
 
 def pack_obs(raw: dict[str, Any]) -> dict[str, np.ndarray]:
+    """Pack the frozen Dict obs, guaranteeing every value is finite.
+
+    ADR-036 keeps a last-resort guard here even though C# serializes NaN as
+    0.000 and ``EtgGymEnv`` sanitizes raw payloads at the IPC boundary.
+    """
+    grid = np.nan_to_num(grid_obs(raw), nan=0.0, posinf=1.0, neginf=0.0)
+    scalars = np.nan_to_num(scalar_obs(raw), nan=0.0, posinf=1.0, neginf=-1.0)
+    rays = np.nan_to_num(ray_obs(raw), nan=0.0, posinf=1.0, neginf=-1.0)
     return {
-        "grid": grid_obs(raw),
-        "scalars": scalar_obs(raw),
-        "rays": ray_obs(raw),
+        "grid": grid.astype(np.float32, copy=False),
+        "scalars": scalars.astype(np.float32, copy=False),
+        "rays": rays.astype(np.float32, copy=False),
     }
 
 
