@@ -757,3 +757,23 @@
 - **视频步骤**：`S3-report.md` §8.2 写清布场、录屏、`eval_ppo.py --episodes 1 --deterministic --record`、保存到 `artifacts/demo/demo_a_det.mp4`、验收标准。
 - **文档同步**：S3-report 状态改为「对照表完成；规则 bot 偏离；视频待录」；NEXT 任务 1 勾选相应项，仅剩视频；STATE 看板行更新。
 - **未改代码**；游戏未操作。工作区改动待提交。
+
+---
+
+## 2026-11-30 演示视频首版 + 证据覆盖事故与修复
+
+- **视频首版**：用户录制 `artifacts/demo/demo_a_det.mp4`（62.5 MB）。跑 `eval_ppo.py --episodes 1 --deterministic --record` 未指定 `--out`，产出 DET 1 局存活 28.342s / 388 步 / 46.6% 翻滚 / 冻结仅 0.8% / 4 次受伤后死亡，`s3c_pass=false` 是单局缺 smp 的结构性结果，非策略失败。
+- **事故**：`eval_ppo.py` 的 `--out` 默认值原为固定 `artifacts/ppo/s3_eval_500k.json`，本次单局评估**覆盖了 v1 20 局历史证据**。用户批准修复。
+- **恢复**：从对话转录中完整提取原 v1 JSON（20 局、`mean=25.055`、`pass=false`、DET 18.343 / SMP 31.767），写回 `s3_eval_500k.json` 并补 `wrapper_semantics=v1`；校验数值与 `pass=false` 未改。单局演示另存 `s3_eval_demo_det_1ep.json`。
+- **防覆盖**：`eval_ppo.py --out` 默认改为 `None` → 生成唯一 `s3_eval_<ckpt>_<时间戳>.json`；新增 `default_out_path()` 辅助函数 + `tests/test_action_wrapper.py::test_10`（单测 10/10 全绿）。
+- **重录决定**：用户选「跑 5 局 deterministic 挑最长一局」，目标活满 60s；命令与时间点定位写入 `S3-report.md` §8.2、`NEXT.md` 任务 1。游戏当前未运行，待用户启动。
+- **未提交**：代码 2 文件（eval_ppo.py、test_action_wrapper.py）+ 文档 3 文件（S3-report.md、NEXT.md、SESSION_LOG.md）+ 恢复的证据 JSON（artifacts/ 已 ignore）。
+
+---
+
+## 2026-11-30 演示视频完成（第 4 局 52.264s）
+
+- **重录 5 局 DET**：`s3_eval_ckpt_1501789_20261130_210408.json`，存活 21.177 / 19.017 / 35.647 / **52.264** / 26.488s（均值 30.919s），无 60s 局。1 次 TCP 重连（`max_step_gap=5.137s`、observation timed out），**用户确认是手动暂停让画面渲染所致，非代码 bug**，不查根因；这批仅作演示素材，不作验收证据。
+- **视频裁剪**：从录屏 `Enter the Gungeon 2026.11.30 - 21.02.33.02.mp4` 按 episode_0008 的 `sent_at`（1796043807.3955 → 1796043833.9973，对应视频内 54.375s → 80.977s）用 OpenCV `mp4v` 裁剪 → `artifacts/demo/demo_a_det_60s.mp4`（26.62s / 1597 帧 / 31.6 MB / 1440×1080@60fps）。抽帧核验首尾为正常游戏画面（玩家躲弹幕 + HUD），暗色为游戏本身美术风格。`avc1` 编码缺 OpenH264 库，改用 mp4v。
+- **文档**：S3-report §8.2 改为最终视频 + 重录数据 + 重连归因，§8.3 视频勾选；NEXT 任务 1 标 ✅ 完成。
+- **Demo A 收尾全部完成**；下一步为任务 2 P3 难度面板（未开始）。

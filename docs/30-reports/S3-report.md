@@ -1,7 +1,7 @@
 # S3 报告 — Demo A 单房间躲避
 
 - **日期**：2026-11-30
-- **状态**：S3-C 通过；Demo A 核心目标达成；对照表完成；规则 bot 由 ADR-041 偏离；视频待用户录制
+- **状态**：S3-C 通过；Demo A 核心目标达成；对照表完成；规则 bot 由 ADR-041 偏离；演示视频已完成（第 4 局 52.264s 游戏秒 / 26.6s 视频）
 - **证据根目录**：`artifacts/ppo/`、`artifacts/reviews/S3/`、`docs/20-tasks/S3-C-recovery.md`
 
 ---
@@ -138,6 +138,8 @@ cd D:\AI_dungen
 |---|---|
 | 最终 20 局 | `artifacts/ppo/s3_eval_v2_1501789.json` |
 | 增量 500k 20 局 | `artifacts/ppo/s3_eval_v2_1003101.json` |
+| v1 500k 失败证据（保留） | `artifacts/ppo/s3_eval_500k.json`（`wrapper_semantics=v1`、`pass=false`） |
+| 首版演示单局 28.342s | `artifacts/ppo/s3_eval_demo_det_1ep.json` |
 | 训练 summary | `artifacts/ppo/s3b_train_summary.json` |
 | 训练日志 | `artifacts/ppo/train_s3c_b.log` |
 | S3-C 恢复记录 | `docs/20-tasks/S3-C-recovery.md` §2.6 |
@@ -164,23 +166,34 @@ S3-C 的 45s/30s/0.75 三项门槛全部满足，Demo A 的**核心目标**（�
 
 前置：游戏在 1-1 按 `F4` 布场 3 个 Bullet Kin；配置 `DeathGuard=true / AutoBoot=false / KeepGameFocused=false / PauseWatchdog=true / Timescale=2`。
 
-1. 打开录屏工具（OBS 或 Xbox Game Bar `Win+Alt+R`），选中游戏窗口，开始录制。
-2. 在游戏里确认训练态（`TrainingMode=ON`、TCP 8765 监听）。
-3. 执行单局 deterministic 评估（约 60 游戏秒 / 30 游戏秒 wall-clock）：
+**最终视频**：`artifacts/demo/demo_a_det_60s.mp4`（31.6 MB，**26.62 秒**，1597 帧，1440×1080/60fps）——从 5 局重录中挑第 4 局（`survival_s=52.264` 游戏秒，713 步、41% 翻滚、冻结 3.4%、x 0.4–15.8 持续往返）裁剪而来。timescale=2 下 52.264 游戏秒对应 26.6 秒 wall-clock。首尾帧核验为正常游戏画面（玩家躲避 Bullet Kin + 弹幕，HUD 可见）。证据 `artifacts/ppo/s3_eval_ckpt_1501789_20261130_210408.json`、逐帧 `sessions/20261130_210240_598679/episode_0008.jsonl`。
+
+**首版备用**：`artifacts/demo/demo_a_det.mp4`（62.5 MB，1 局 DET，存活 28.342s），证据 `artifacts/ppo/s3_eval_demo_det_1ep.json`。
+
+**重录数据（5 局 DET）**：21.177 / 19.017 / 35.647 / **52.264** / 26.488s，均值 30.919s；无 60s 局（deterministic 只固定动作选择，游戏内敌人/弹幕仍随机，5 局波动大属正常）。流程 1 次 TCP 重连（`max_step_gap=5.137s`），用户确认是**手动暂停让画面渲染**所致，非代码 bug；这批仅作演示素材，不作验收证据。
+
+**重录步骤（5 局挑最长）**：
+
+1. 启动游戏、进 1-1、`F4` 布场，确认训练态 `TrainingMode=ON` / TCP 8765 监听。
+2. 打开录屏工具（OBS 或 Xbox Game Bar `Win+Alt+R`），选中游戏窗口，开始录制。
+3. 跑 5 局 deterministic（带 `--record`；不写 `--out`，让脚本自动生成唯一文件名，避免覆盖历史证据）：
 
 ```powershell
 cd D:\AI_dungen
 .\.venv\Scripts\python.exe .\scripts\eval_ppo.py `
   --ckpt artifacts/ppo/ckpt_1501789.zip `
-  --episodes 1 --deterministic --record
+  --episodes 5 --deterministic --record
 ```
 
-4. 停止录制，保存到 `artifacts/demo/demo_a_det.mp4`。
-5. 验收：视频能看出玩家在主动躲避（移动 + 翻滚），不是贴墙或原地转圈；时长 30–60 秒。
+4. 跑完终端会打印本次 JSON 路径（形如 `s3_eval_ckpt_1501789_<时间戳>.json`）。从 `episodes` 数组里挑 `survival_s` 最大的一局；逐帧录制的 `sessions/<时间戳>/episode_XXXX.jsonl` 编号与 `index` 对应（从 1 起）。
+5. 录制时按"每局开始 → 局号"，跑完剪出最长那局对应的时间段；或用对应 episode 的逐帧 JSONL 定位。
+6. 保存到 `artifacts/demo/demo_a_det_60s.mp4`。验收：能看出玩家在主动躲避（移动 + 翻滚），不是贴墙或原地转圈；**游戏内存活 30–60 秒**（timescale=2 下视频时长约 15–30 秒，第 4 局 52.264 游戏秒 → 26.6 秒视频）。
+
+> **证据纪律**：`eval_ppo.py` 的 `--out` 默认值已从固定的 `s3_eval_500k.json` 改为唯一的 `s3_eval_<ckpt>_<时间戳>.json`（ADR-041 后续）。首版误覆盖的 v1 20 局证据已完整恢复，`pass=false` 与全部数值未改。
 
 ### 8.3 收尾清单
 
-- [ ] 1 段 30–60 秒视频（优先 DET）— 步骤见 §8.2，待用户录制；
+- [x] 演示视频完成：`demo_a_det_60s.mp4`（第 4 局 52.264 游戏秒 / 26.6s 视频）；首版 28.342s 备用；
 - [x] 随机 / 规则 bot / PPO 对照表写入 `STATE.md`；
 - [x] 规则 bot 偏离记录在 `DECISIONS.md` ADR-041；
 - [x] 本报告链接到 `STATE.md` / `NEXT.md`。

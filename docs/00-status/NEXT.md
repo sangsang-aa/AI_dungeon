@@ -32,7 +32,7 @@ nonfinite_obs     = 0
 
 ## 任务 1：Demo A 收尾
 
-**状态**：🟡 报告 + 对照表完成；规则 bot 由 ADR-041 偏离；仅剩视频待用户录制  
+**状态**：✅ 报告 + 对照表 + 演示视频完成；规则 bot 由 ADR-041 偏离  
 **报告**：`docs/30-reports/S3-report.md`（§8.1 对照表 / §8.2 录制步骤）
 
 **目标**
@@ -40,7 +40,7 @@ nonfinite_obs     = 0
 
 **产出**
 - [x] `docs/30-reports/S3-report.md`：目标、方法、训练规模、最终数据、限制
-- [ ] 1 段 30–60 秒视频：优先 DET，另可选 SMP — 步骤见 S3-report §8.2，待用户录制
+- [x] 1 段演示视频：`artifacts/demo/demo_a_det_60s.mp4`（第 4 局 52.264 游戏秒 / 26.6s 视频，DET）— 步骤见 S3-report §8.2
 - [x] 对照表（写入 `docs/00-status/STATE.md`「Demo A 对照表」小节）：
   - 随机基线：17.397s
   - 规则 bot：未实现（ADR-041 偏离）
@@ -50,13 +50,14 @@ nonfinite_obs     = 0
 **录视频**
 1. 游戏在 1-1 + F4 布场；
 2. 用 OBS / Xbox Game Bar 录游戏窗口；
-3. 跑：
+3. 跑 5 局 deterministic（不写 `--out`，自动唯一文件名）：
    ```powershell
    .\.venv\Scripts\python.exe .\scripts\eval_ppo.py `
      --ckpt artifacts/ppo/ckpt_1501789.zip `
-     --episodes 1 --deterministic --record
+     --episodes 5 --deterministic --record
    ```
-4. 保存到 `artifacts/demo/`（建议 `demo_a_det.mp4`）。
+4. 从输出 JSON 的 `episodes` 挑 `survival_s` 最大的一局（本次第 4 局 52.264s），用 episode JSONL 的 `sent_at` 时间戳对齐视频裁出，保存到 `artifacts/demo/demo_a_det_60s.mp4`（26.6s 视频）。
+5. 首版 28.342s 备用：`artifacts/demo/demo_a_det.mp4`（证据 `s3_eval_demo_det_1ep.json`）。
 
 **验收**
 - [x] 报告写清楚“怎么训练、怎么评估、结果多少、哪里还不够”。
