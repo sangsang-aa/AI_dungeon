@@ -745,3 +745,15 @@
 - **STATE** 新增“S3 报告 / Demo A 收尾”🟡 行。
 - **仍待收尾**：1 段视频、随机/规则/PPO 对照表、规则 bot 或 ADR-012 偏离记录。
 - **未改代码**。
+
+---
+
+## 2026-11-30 Demo A 收尾：对照表 + ADR-041 偏离 + 视频步骤
+
+- **提交**：`955cee5 docs(demo-a): S3 final report and post-S3 NEXT plan`（7 文档，S3 报告 + ADR-040 结果 + NEXT 重排 + 看板）。
+- **用户决策（二选一）**：① 规则 bot → 记录 ADR-012 偏离（不实现）；② 视频 → 用户录制，我提供步骤。
+- **ADR-041 落盘**：ADR-012 正式偏离——不实现规则 bot，Demo A 用「随机 + PPO」两组对照；理由：ADR-012 的「判断算法 vs 环境问题」目的已由随机 17.397s vs PPO 53.5s（3 倍差距）达成；ADR-012 状态改为「部分执行——规则 bot 由 ADR-041 偏离」，原文不删改。
+- **对照表**：写入 `STATE.md` 新小节「Demo A 对照表」+ `S3-report.md` §8.1；随机 17.397s / 规则 bot 偏离 / PPO DET 53.524s（3.08×）/ SMP 59.953s（3.45×）。
+- **视频步骤**：`S3-report.md` §8.2 写清布场、录屏、`eval_ppo.py --episodes 1 --deterministic --record`、保存到 `artifacts/demo/demo_a_det.mp4`、验收标准。
+- **文档同步**：S3-report 状态改为「对照表完成；规则 bot 偏离；视频待录」；NEXT 任务 1 勾选相应项，仅剩视频；STATE 看板行更新。
+- **未改代码**；游戏未操作。工作区改动待提交。

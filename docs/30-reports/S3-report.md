@@ -1,7 +1,7 @@
 # S3 报告 — Demo A 单房间躲避
 
 - **日期**：2026-11-30
-- **状态**：S3-C 通过；Demo A 核心目标达成；视频/对照表/规则 bot 收尾待做
+- **状态**：S3-C 通过；Demo A 核心目标达成；对照表完成；规则 bot 由 ADR-041 偏离；视频待用户录制
 - **证据根目录**：`artifacts/ppo/`、`artifacts/reviews/S3/`、`docs/20-tasks/S3-C-recovery.md`
 
 ---
@@ -38,7 +38,7 @@
 | 随机 2D 基线 | 10 | **17.397s** | 17.325s | 13.641s | 21.745s |
 | PPO deterministic | 10 | **53.524s** | 58.95s | 35.48s | 60.0s |
 | PPO sampled | 10 | **59.953s** | 59.955s | 59.89s | 60.0s |
-| 规则 bot | — | 未实现 | — | — | — |
+| 规则 bot | — | 未实现（ADR-041 偏离） | — | — | — |
 
 - `det / smp = 0.8928`（门槛 ≥0.75）
 - 重连：0
@@ -80,7 +80,7 @@ nonfinite_obs_fields  = 0
 
 1. **只验证单房间、3 个 Bullet Kin**；不覆盖清房、Boss、商店、换层、导航。
 2. **60 秒是评估上限**；不能证明 60 秒之后的行为。
-3. **规则 bot 未实现**；ADR-012 的“随机/规则/PPO 三组对照”尚未完成，需要实现或记录偏离。
+3. **规则 bot 未实现**；ADR-012 的“三组对照”由 ADR-041 正式偏离并关闭，采用随机 + PPO 两组对照。理由与证据见 `DECISIONS.md` ADR-041。
 4. **视频未录制**；目前只有 JSON/TensorBoard/JSONL。
 5. `s3b_train_summary.json` 的 `hyper.ent_coef=0.01` 是基础 config；实际生效值以顶层 `ent_coef=0.003` 为准（与 ADR-040、eval JSON 一致）。后续 summary 应补 `ent_coef_effective`。
 6. v1（wrapper 旧语义）的历史证据（`s3_eval_500k.json`、`s3_eval_500k_reval.json`）保留，但**不与 v2 直接比较**。
@@ -149,9 +149,38 @@ cd D:\AI_dungen
 
 S3-C 的 45s/30s/0.75 三项门槛全部满足，Demo A 的**核心目标**（固定房间存活 60 秒）达成。
 
-还差收尾：
+### 8.1 Demo A 对照表（写入 `STATE.md`）
 
-- [ ] 1 段 30–60 秒视频（优先 DET）；
-- [ ] 随机 / 规则 bot / PPO 对照表写入 `STATE.md`；
-- [ ] 规则 bot 实现，或在 `DECISIONS.md` 记录 ADR-012 偏离；
-- [ ] 把本报告链接到 `STATE.md` / `NEXT.md`。
+| 策略 | 平均存活 | 相对随机 | 备注 |
+|---|---:|---:|---|
+| 随机 2D（15Hz） | 17.397s | 1.00× | `artifacts/s2_baseline_random.json`（旧 46Hz/6D 的 20.11s 不可直比） |
+| 规则 bot | — | — | 未实现，ADR-041 偏离 |
+| PPO deterministic | 53.524s | 3.08× | `ckpt_1501789`，10 局 |
+| PPO sampled | 59.953s | 3.45× | `ckpt_1501789`，10 局 |
+
+**结论**：Demo A 核心目标（单房间存活 60 秒）达成，PPO 相对随机基线提升 3 倍。
+
+### 8.2 演示视频录制步骤（用户执行）
+
+前置：游戏在 1-1 按 `F4` 布场 3 个 Bullet Kin；配置 `DeathGuard=true / AutoBoot=false / KeepGameFocused=false / PauseWatchdog=true / Timescale=2`。
+
+1. 打开录屏工具（OBS 或 Xbox Game Bar `Win+Alt+R`），选中游戏窗口，开始录制。
+2. 在游戏里确认训练态（`TrainingMode=ON`、TCP 8765 监听）。
+3. 执行单局 deterministic 评估（约 60 游戏秒 / 30 游戏秒 wall-clock）：
+
+```powershell
+cd D:\AI_dungen
+.\.venv\Scripts\python.exe .\scripts\eval_ppo.py `
+  --ckpt artifacts/ppo/ckpt_1501789.zip `
+  --episodes 1 --deterministic --record
+```
+
+4. 停止录制，保存到 `artifacts/demo/demo_a_det.mp4`。
+5. 验收：视频能看出玩家在主动躲避（移动 + 翻滚），不是贴墙或原地转圈；时长 30–60 秒。
+
+### 8.3 收尾清单
+
+- [ ] 1 段 30–60 秒视频（优先 DET）— 步骤见 §8.2，待用户录制；
+- [x] 随机 / 规则 bot / PPO 对照表写入 `STATE.md`；
+- [x] 规则 bot 偏离记录在 `DECISIONS.md` ADR-041；
+- [x] 本报告链接到 `STATE.md` / `NEXT.md`。
