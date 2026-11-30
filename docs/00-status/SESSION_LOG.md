@@ -775,5 +775,64 @@
 
 - **重录 5 局 DET**：`s3_eval_ckpt_1501789_20261130_210408.json`，存活 21.177 / 19.017 / 35.647 / **52.264** / 26.488s（均值 30.919s），无 60s 局。1 次 TCP 重连（`max_step_gap=5.137s`、observation timed out），**用户确认是手动暂停让画面渲染所致，非代码 bug**，不查根因；这批仅作演示素材，不作验收证据。
 - **视频裁剪**：从录屏 `Enter the Gungeon 2026.11.30 - 21.02.33.02.mp4` 按 episode_0008 的 `sent_at`（1796043807.3955 → 1796043833.9973，对应视频内 54.375s → 80.977s）用 OpenCV `mp4v` 裁剪 → `artifacts/demo/demo_a_det_60s.mp4`（26.62s / 1597 帧 / 31.6 MB / 1440×1080@60fps）。抽帧核验首尾为正常游戏画面（玩家躲弹幕 + HUD），暗色为游戏本身美术风格。`avc1` 编码缺 OpenH264 库，改用 mp4v。
+
+---
+
+## 2026-11-30 训练房间不可复现 + 固定 seed 复现计划
+
+- **用户观察**：训练后单局其实不能稳定 60s；翻滚时机像“对轴错”。核对房间坐标：
+  - S1-A 固定 seed `20261108`：`base=(11,84)`
+  - S3 训练/旧最终 eval：`base=(118,132)`
+  - 11/30 新 eval：`base=(102,11)`
+- **根因**：`ArenaController.Setup` 只在进入 1-1 前设置 `CurrentRunSeed`；若已在随机 run 的 1-1 里再按 F4，floor 已生成，不会再按固定 seed 重生成。S3 训练房间 `(118,132)` 来自随机 run，无存档、无 run seed → **不可复现**。旧 53.5/59.9 只能当该随机房间的历史结果。
+- **翻滚分析**：训练房间 `(118,132)` 的 roll 边沿平均夹角 114.2°（233 远离 / 81 朝 / 79 垂直），新房间 `(102,11)` 89°（56 朝 / 57 远 / 13 垂直）→ 新房间是 OOD，不是翻滚代码坏。受击前后训练房间“远离”64.6%→58.6%，有轻微退化但非全失效。
+- **用户决策**：不加硬房间守卫（会阻断泛化实验）；先复现，泛化等 P3/P4 面板之后再说；把新房间问题当 demo 限制；没有 `(118,132)` 存档。
+- **方案**：改用 canonical `seed=20261108` 房间 `(11,84)`：
+  1. 启动游戏 → Foyer → 手动选 Pilot；
+  2. **在 Foyer 按 F4**（`StartFirstFloorFromFoyer` 设 seed 并加载 1-1）；
+  3. 进 1-1 后再按 F4 布场；
+  4. 日志确认 `fixed run seed applied` + `base=(11,84)`；
+  5. 从 `ckpt_1501789` fine-tune 200k（`--ent-coef 0.003 --timescale 2`），再 20 局 eval。
+- **文档**：新增 `docs/20-tasks/S3-C-reproduce.md`；`NEXT.md` 任务 1 改为复现；`STATE.md` 标注旧 S3-C 不可复现；`S3-report.md` 顶部加警告，视频/对照表等复现后定稿。
+- **未改代码**；`(118,132)` 结果保留为历史证据，不再当最终 Demo A 结论。
+
+- **2026-11-30 固定房间确认**：用户日志
+  `[S1-A] fixed run seed applied before load: 20261108`
+  `[S1-A] room tag=1s-after-setup ... base=(11,84) dims=(20,20) center=(21.00,94.00)`。
+  `docs/20-tasks/S3-C-reproduce.md` §0 与 `STATE.md` 已标记“房间已确认”。
+
+- **2026-11-30 固定房间 5 局快评（不训练）**：用户决定只看 5 局、不 fine-tune。
+  - 命令：`eval_ppo.py --ckpt artifacts/ppo/ckpt_1501789.zip --episodes 5 --out artifacts/ppo_fixedseed/s3_eval_fixedseed_5ep.json --record --no-udp`
+  - Room：`base=(11,84) dims=(20,20)`（session `20261130_213102_729010` 确认）。
+  - 5 局（3 det + 2 smp）：mean 47.227；det 41.802（min 23.685 / max 51.690）；smp 55.364（min 50.728 / max 60.0）；ratio 0.755；0 重连 / 0 NaN。
+  - `s3c_pass=false` 仅因 `frozen_split=false`（5 局不是 20），三项性能门槛在样本上满足。固定房间表现明显好于新房间 `(102,11)`；新房间确认为 OOD。
+  - 结论：固定 seed 房间可用；正式 20 局仍待跑，但不需要重训。
+  - 证据：`artifacts/ppo_fixedseed/s3_eval_fixedseed_5ep.json`。
+
+- **2026-11-30 用户确认种子不对**：`(11,84)` 的门在**下方**；训练房间 `(118,132)` 的门在**左边**。两者不是同一房间布局。  
+  因此 5 局 41.8/55.4 只能算“**新固定 seed 房间**的 OOD 快评”，**不是训练房间复现**；原始训练房间 `(118,132)` 没有存档/run seed，**不可复现**。
+
+- **2026-11-30 用户最终判定：卡门，训练失败**：
+  - 5 局 41.8/55.4 的存活方式是**卡门/躲门后让子弹打不到**，不是正常躲避，属于 reward hacking；
+  - 20 局正式评估取消；**S3-C 暂定训练失败**；
+  - 旧 53.5/59.9 与 41.8/55.4 均作废，不再作为 Demo A 通过证据；
+  - 暂停训练/评估，先补 P3/P4 控制台插件，之后再写失败报告并重新设计奖励/环境/评估；
+  - 新增 `ADR-042`；`STATE.md` / `NEXT.md` / `S3-report.md` / `S3-C-reproduce.md` 已改为失败/暂停口径；
+  - 未改代码，未跑训练。
 - **文档**：S3-report §8.2 改为最终视频 + 重录数据 + 重连归因，§8.3 视频勾选；NEXT 任务 1 标 ✅ 完成。
 - **Demo A 收尾全部完成**；下一步为任务 2 P3 难度面板（未开始）。
+
+---
+
+## 2026-11-30 记录新漏洞：初始房间门未关，模型可跑出 Arena
+
+- **用户观察**：初始房间到下一个房间的门不是关闭的，模型可以跑到下一个房间，从而躲避当前房间的 3 个 Bullet Kin。
+- **性质**：与卡门同属环境漏洞 / reward hacking；使 `survival_s` 不能证明玩家一直在 `(11,84)`。
+- **代码线索**：`ArenaController.Setup` 使用 `gm.Dungeon.data.Entrance`，只 `SetRoomActive(true)` / `PlayerEnter(player)`，没有封门/关门；`Plugin.cs` 只读取 `room.IsSealed` 做诊断。具体封门 API 待 ILSpy 确认。
+- **处置**：
+  - 新建 `docs/30-reports/S3-failure.md`，并列记录卡门 + 门未关两个漏洞；
+  - 新增 `ADR-043`：Arena 必须封门；逃逸即终止并记 `room_escape`，不算存活；
+  - `STATE.md` 增加两条已知问题；`NEXT.md` 修复方向与验收加入 `room_escape_count=0`；
+  - `S3-report.md` / `S3-C-reproduce.md` 标记“门未关”使旧数字无效。
+- **当前动作**：不训练、不评估；先补 P3/P4 插件，之后再修环境/奖励/评估并重训。
+- **未改代码，未跑训练/评估。**

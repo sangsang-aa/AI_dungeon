@@ -1,8 +1,11 @@
 # S3 报告 — Demo A 单房间躲避
 
 - **日期**：2026-11-30
-- **状态**：S3-C 通过；Demo A 核心目标达成；对照表完成；规则 bot 由 ADR-041 偏离；演示视频已完成（第 4 局 52.264s 游戏秒 / 26.6s 视频）
-- **证据根目录**：`artifacts/ppo/`、`artifacts/reviews/S3/`、`docs/20-tasks/S3-C-recovery.md`
+- **状态**：❌ **训练失败（卡门 + 门未关可跑出房间）**。旧 53.5/59.9（随机房间 `(118,132)`）和 41.8/55.4（固定 seed `(11,84)` OOD 快评）**均不算通过**；用户确认存活方式是卡门/躲门后，且初始房间门未关、模型可跑出 Arena；20 局正式评估已取消。
+- **证据根目录**：`artifacts/ppo/`、`artifacts/reviews/S3/`、`docs/20-tasks/S3-C-recovery.md`、`docs/20-tasks/S3-C-reproduce.md`、`docs/30-reports/S3-failure.md`
+- **后续**：等 P3/P4 插件补完，再补失败报告数据 + 修复奖励/环境/评估，重新训练。
+
+> **2026-11-30 结论**：本报告保留为**负结果/历史记录**，不再作为 Demo A 通过证据。卡门 + 门未关说明“存活时间”被 reward hacking 污染，下一版必须加入“封门/逃逸终止/有效移动/离门距离”约束。
 
 ---
 
@@ -31,7 +34,7 @@
 
 ## 3. 结果
 
-### 3.1 最终 20 局（`ckpt_1501789`）
+### 3.1 历史 20 局（`ckpt_1501789`，已作废）
 
 | 策略 | 局数 | 平均存活 | 中位 | 最小 | 最大 |
 |---|---:|---:|---:|---:|---:|
@@ -63,7 +66,7 @@ reconnects            = 0
 nonfinite_obs_fields  = 0
 ```
 
-**S3-C 通过。** 不需要 2M、不需要退火 0.001、不需要墙距 obs / action mask。
+**历史结论（已作废）：当时按数值判 S3-C 通过。** 后续确认存在卡门 + 门未关，不能作为最终 Demo A 结论；也不需要据此继续 2M / 退火 / action mask，等待环境修复后重训。
 
 ---
 
@@ -81,9 +84,11 @@ nonfinite_obs_fields  = 0
 1. **只验证单房间、3 个 Bullet Kin**；不覆盖清房、Boss、商店、换层、导航。
 2. **60 秒是评估上限**；不能证明 60 秒之后的行为。
 3. **规则 bot 未实现**；ADR-012 的“三组对照”由 ADR-041 正式偏离并关闭，采用随机 + PPO 两组对照。理由与证据见 `DECISIONS.md` ADR-041。
-4. **视频未录制**；目前只有 JSON/TensorBoard/JSONL。
+4. **演示视频已录但作废**：`demo_a_det_60s.mp4` 基于未封门/卡门局，仅作历史素材，不作为最终 Demo A 证据。
 5. `s3b_train_summary.json` 的 `hyper.ent_coef=0.01` 是基础 config；实际生效值以顶层 `ent_coef=0.003` 为准（与 ADR-040、eval JSON 一致）。后续 summary 应补 `ent_coef_effective`。
 6. v1（wrapper 旧语义）的历史证据（`s3_eval_500k.json`、`s3_eval_500k_reval.json`）保留，但**不与 v2 直接比较**。
+7. **Arena 相邻房间门未关闭**：模型可以跑到下一个房间躲避；当前 `survival_s` 不能证明玩家一直留在 `(11,84)`。详见 `docs/30-reports/S3-failure.md`。
+8. **卡门 / door camping**：模型利用门框/墙挡子弹；存活时间被 reward hacking 污染，不能作为通过证据。
 
 ---
 
@@ -149,7 +154,7 @@ cd D:\AI_dungen
 
 ## 8. 结论
 
-S3-C 的 45s/30s/0.75 三项门槛全部满足，Demo A 的**核心目标**（固定房间存活 60 秒）达成。
+**S3-C 不通过，Demo A 未达成。** 旧 53.5/59.9 和固定 seed 41.8/55.4 均被卡门/门未关污染，不能作为“移动 + 翻滚躲避”的通过证据；20 局正式评估已取消。
 
 ### 8.1 Demo A 对照表（写入 `STATE.md`）
 
@@ -157,16 +162,18 @@ S3-C 的 45s/30s/0.75 三项门槛全部满足，Demo A 的**核心目标**（�
 |---|---:|---:|---|
 | 随机 2D（15Hz） | 17.397s | 1.00× | `artifacts/s2_baseline_random.json`（旧 46Hz/6D 的 20.11s 不可直比） |
 | 规则 bot | — | — | 未实现，ADR-041 偏离 |
-| PPO deterministic | 53.524s | 3.08× | `ckpt_1501789`，10 局 |
-| PPO sampled | 59.953s | 3.45× | `ckpt_1501789`，10 局 |
+| PPO deterministic | ❌ 53.524s | — | `ckpt_1501789`，10 局；旧随机房间 + 卡门，作废 |
+| PPO sampled | ❌ 59.953s | — | 同上；作废 |
 
-**结论**：Demo A 核心目标（单房间存活 60 秒）达成，PPO 相对随机基线提升 3 倍。
+**结论**：Demo A **未通过**。等 P3/P4 插件补完后，按 `docs/30-reports/S3-failure.md` 修环境/奖励/评估，重新训练。
 
-### 8.2 演示视频录制步骤（用户执行）
+### 8.2 历史演示视频（已作废，用户执行）
+
+> **2026-11-30 作废**：以下视频来自未封门/卡门局，仅作历史素材；修复环境并重训后需要重录。
 
 前置：游戏在 1-1 按 `F4` 布场 3 个 Bullet Kin；配置 `DeathGuard=true / AutoBoot=false / KeepGameFocused=false / PauseWatchdog=true / Timescale=2`。
 
-**最终视频**：`artifacts/demo/demo_a_det_60s.mp4`（31.6 MB，**26.62 秒**，1597 帧，1440×1080/60fps）——从 5 局重录中挑第 4 局（`survival_s=52.264` 游戏秒，713 步、41% 翻滚、冻结 3.4%、x 0.4–15.8 持续往返）裁剪而来。timescale=2 下 52.264 游戏秒对应 26.6 秒 wall-clock。首尾帧核验为正常游戏画面（玩家躲避 Bullet Kin + 弹幕，HUD 可见）。证据 `artifacts/ppo/s3_eval_ckpt_1501789_20261130_210408.json`、逐帧 `sessions/20261130_210240_598679/episode_0008.jsonl`。
+**历史视频**：`artifacts/demo/demo_a_det_60s.mp4`（31.6 MB，**26.62 秒**，1597 帧，1440×1080/60fps）——从 5 局重录中挑第 4 局（`survival_s=52.264` 游戏秒，713 步、41% 翻滚、冻结 3.4%、x 0.4–15.8 持续往返）裁剪而来。timescale=2 下 52.264 游戏秒对应 26.6 秒 wall-clock。首尾帧核验为正常游戏画面（玩家躲避 Bullet Kin + 弹幕，HUD 可见）。证据 `artifacts/ppo/s3_eval_ckpt_1501789_20261130_210408.json`、逐帧 `sessions/20261130_210240_598679/episode_0008.jsonl`。
 
 **首版备用**：`artifacts/demo/demo_a_det.mp4`（62.5 MB，1 局 DET，存活 28.342s），证据 `artifacts/ppo/s3_eval_demo_det_1ep.json`。
 
@@ -191,9 +198,10 @@ cd D:\AI_dungen
 
 > **证据纪律**：`eval_ppo.py` 的 `--out` 默认值已从固定的 `s3_eval_500k.json` 改为唯一的 `s3_eval_<ckpt>_<时间戳>.json`（ADR-041 后续）。首版误覆盖的 v1 20 局证据已完整恢复，`pass=false` 与全部数值未改。
 
-### 8.3 收尾清单
+### 8.3 收尾清单（按失败口径重置）
 
-- [x] 演示视频完成：`demo_a_det_60s.mp4`（第 4 局 52.264 游戏秒 / 26.6s 视频）；首版 28.342s 备用；
-- [x] 随机 / 规则 bot / PPO 对照表写入 `STATE.md`；
-- [x] 规则 bot 偏离记录在 `DECISIONS.md` ADR-041；
-- [x] 本报告链接到 `STATE.md` / `NEXT.md`。
+- [~] 历史视频已录：`demo_a_det_60s.mp4`（第 4 局 52.264 游戏秒 / 26.6s），但基于未封门/卡门局，**作废**；
+- [~] 随机 / 规则 bot / PPO 对照表已写入，但 PPO 行**作废**；
+- [x] 规则 bot 偏离记录在 `DECISIONS.md` ADR-041（仍有效）；
+- [x] 本报告链接到 `STATE.md` / `NEXT.md` / `S3-failure.md`；
+- [ ] 修复封门/卡门后重训、重录。

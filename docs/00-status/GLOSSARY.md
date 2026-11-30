@@ -154,3 +154,13 @@
 | `nonfinite_obs_fields` | IPC/obs 边界修复的 NaN/Infinity 字段累计数 | ADR-036：训练/评估证据 JSON 必须 `=0`；统计来自 `EtgGymEnv` 递归兜底，C# `F()` 是源头修复 |
 | ADR-036 timescale 乘数 | 训练态用 BraveTime 持久维持配置倍率，不再靠一次性 `Time.timeScale=2` | watchdog 从“仅 ts=0”扩展为“偏离 cfg 即修复”；普通游玩（TrainingMode OFF）恢复 1 并清掉插件自己的乘数 |
 | `hz_scaled` / `hz`（ADR-037） | `hz_scaled=steps/game_seconds` 是 15Hz 判据；`hz=steps/elapsed` 只是 wall-clock 信息 | 2x 下 `hz≈25.6` 而 `hz_scaled≈13.67`，两者都正常；预检 artifact 带 `expected_steps`（scaled）与 `expected_steps_wall` |
+
+## S3-C 失败诊断新增
+
+| 术语 | 一句话 | 在本项目里 |
+|---|---|---|
+| 卡门 / door camping | 模型停门框/墙后，用掩体挡子弹来延长存活 | reward hacking；不是“移动 + 翻滚躲避”，旧 53.5/59.9 与 41.8/55.4 因此作废（ADR-042） |
+| room escape | 模型通过未关闭的相邻房间门跑出 Arena | 初始房间门未关；`survival_s` 不能证明玩家仍在 `(11,84)`（ADR-043） |
+| `room_escape_count` | 一局中玩家离开 Arena 房间的次数 | 任何 >0 的局判 invalid，不算存活通过 |
+| `outside_room_steps` / `outside_room_ratio` | 在 Arena 外停留的步数/比例 | 与 `player.CurrentRoom` 比较得到 |
+| `door_camping_ratio` | 贴门/贴墙且低速的步数比例 | 超过阈值（草案 10%）判该局 invalid |

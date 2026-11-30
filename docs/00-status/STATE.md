@@ -3,8 +3,8 @@
 > 这是项目的“唯一事实来源”。
 > 每次会话结束更新；新会话先读它，不要靠聊天记录回忆。
 
-- **更新时间**：2026-11-25
-- **当前阶段**：**S3 完成（Demo A 核心目标达成；收尾待做）**——S3-A/B/C 全通过；ADR-040 降熵续训 1M 已完成（`end_step=1501789`、`s3b_train_summary.json pass=true`），增量 500k / 1M 两次完整 20 局均 `s3c_pass=true`（最终 DET 53.524s / SMP 59.953s / ratio 0.8928，0 重连 0 NaN），无需进入 Step 3；v1 历史证据保留。下一步 Demo A 收尾 + P3/P4
+- **更新时间**：2026-11-30
+- **当前阶段**：**S3-C 暂定训练失败（卡门 + 门未关可跑出房间）**——暂停训练与评估；先补 P3/P4 插件，之后再重新修复训练；旧 53.5/59.9 与 41.8/55.4 均**不算通过**
 - **一句话**：P0/P1/P1.5/P2 + 黑屏修复全部实机通过；S3-A 已收尾（A/B/D ✅，C 已批准豁免）。S3-B 按 ADR-035 已落地 extractor / 训练 / 评估脚本；首次实机 100k 在 702 步崩溃（C# payload `player.vx/vy=NaN`，且 69/77 条 tick 为 `ts=1.00`），证据归档 `artifacts/ppo/failed_20261125_1111/`。ADR-036 已完成：C# `F()` 非有限数归零 + BraveTime 持久乘数维持 2x + watchdog 偏离修复；Python IPC/obs 双层 NaN 兜底与 `nonfinite_obs_fields` 证据字段；C# 编译 0 错 0 警，离线 `artifacts/ppo/s3b_offline.json pass=true`（10 项）。新 DLL 已部署到 `<游戏>\BepInEx\plugins\EtgGym\EtgGym.dll` 并校验（74752B，SHA256 `72867B96…BCD022`，`DEPLOY_VERIFY=OK`；旧版留档 `artifacts/deploy_backup/20261125_pre_ADR036/`）。预检：首轮 `artifacts/s3_precheck_2x.json` 因 wall-clock 1x 判据误报 `pass=false`（证据保留）；ADR-037 改为 scaled 游戏秒判频并新增 `nonfinite_obs_fields` 进 pass，修正后 `artifacts/s3_precheck_2x_fixed.json` `pass=true`（1537 步 / `hz_scaled=13.641` / `nonfinite=0` / 0 重连 / `ts_ok=true`）。100k 实机：`s3b_train_summary.json pass=true`，`end_step=100352`、0 重连、`nonfinite_obs_fields=0`、稳态 18266 样本全 `ts=2.00`；`s3_eval_100k.json pass=true`（`ep_rew_mean=12.074`、`mean_survival_s=17.4968`）。ADR-038：死亡软重置瞬态 `max_step_gap=16.244s` 不计入 5s 门槛、checkpoint 按 SB3 `n_steps=1024` 对齐命名为 `ckpt_50176/100352.zip`，B ✅。400k 续训在 355,933 步因 TCP 观测超时中断（`s3b_train_summary.json pass=false`，1 次重连、0 NaN、稳态全绿；无 `s3_eval_500k.json`），`ckpt_interrupt.zip` 权重全有限；用户选不重启游戏直续，已从该 ckpt 续训剩余 144,419 步（`train_resume.log`），游戏侧 `TrainingMode=ON`/`ts=2.00` 正常。
 
 ---
@@ -44,8 +44,9 @@
 | S3 计划审查（Stage 9） | ✅ 完成（2026-11-24） | `artifacts/reviews/S3/`：9 Blocker / 12 Major；18 条 PROPOSE FIX 已写入 `docs/20-tasks/S3-ppo.md`（auto accept） |
 | S3-A 决策频率 15Hz + dt reward + 2D 动作 | 🟡 **功能完成**（A/B/D ✅，C ⚠️ 豁免） | ADR-034：C# `TickTcp` 每帧应用动作、scaled `Time.time` 15Hz 发布 obs（`_nextDecisionTime = Time.time + 1/15`，赋值不 `+=`）；新增 `[Training] Timescale`（默认 1），watchdog/入场恢复配置值；`env.py` dt reward（`DT_CAP=0.2`、`[-12,2]`、`near_miss=0`、`dt_clipped_steps`）；`wrappers.py::DemoAActionWrapper([9,2])`（roll+move=0→move=3/aim=0）；`scripts/s3_acceptance.py` 四模式。C# Debug/Release 0 错 0 警，Release DLL 已部署 74240B（SHA256 `99CB346F…5D30C13`）。**A**：`s3_acceptance_offline.json offline_pass=true`（映射 4 例 + dt 合计 1.0 + cap/clip/near_miss）。**B**：`s3_acceptance_live.json pass=true` — 60.02s/824 步/13.728Hz/`dt_clipped_steps=0`/0 重连/`max_gap=0.172s`/稳态 274 样本全 `paused=False ts=1`。**C**：`s3_acceptance_baseline.json` — 10 局全完成、`reward_matches=true`（4.897）、`mean_steps=248.5`、`mean_survival=17.397`、`mean_hz≈14.28`（14.22–14.34 证明频率正确）；artifact `pass=false`，已按 CHANGELOG-2 记为**已批准豁免**（不重跑、不改阈值），waiver 见 `artifacts/s3_acceptance_baseline_waiver.json`。**D**：`s3_acceptance_soak.json soak_pass=true` — 600.02s/8310 步/13.849Hz/0 重连/`max_gap=0.224s`/稳态 2686 全绿。日志 3× `[S3-A] decision clock started hz=15 interval=0.0667 timescale=1`。回归 `p1_smoke`/`p1_wrap_test`/`p2_smoke`/`p2_live_frame_check` 全绿 |
 | S3-B 首次 PPO 500k + 20 局评估 | ✅ 训练流程通过（性能由 S3-C 判定） | 续训 `AMRZET` 完成：`s3b_train_summary.json pass=true`（`start=355933 / end=501341`、0 重连、`nonfinite=0`、`paused_ok/ts_ok/decision_clock_ok` 全 true、`fatal=null`）。正式 20 局 `s3_eval_500k.json` `mean_survival_s=25.055 < 30`、`pass=false` **正确**；DET 18.34s / SMP 31.77s（`ep_rew_mean` 平台化 19.4/18.7/19.2）。ADR-039 批准：三层根因独立——①策略弱（SMP 31.8s<45s）②argmax 坍缩（DET 熵 0.569 vs SMP 1.808、70% 锁死 move=7）③roll-only fallback 写死 `move=3` 撞墙（DET 冻结 68%）。已落地：安全 fallback（`wrappers.py` + 9 条 unittest 全绿）、det/smp 分项（mean/median/min/max/ratio/entropy）、`s3_eval_100k.json` label、重评脚本 `eval_ppo.py`。重评完成：`s3_eval_500k_reval.json` 为 v1 权重 × v2 wrapper 的 OOD 结果（DET 14.43 / SMP 24.16），归因修正见 ADR-040；v1 证据保留，见 `docs/20-tasks/S3-C-recovery.md` |
-| S3 报告 / Demo A 收尾 | 🟡 报告 + 对照表完成；规则 bot 由 ADR-041 偏离；视频待用户录制 | `docs/30-reports/S3-report.md`（含 §8.1 对照表 / §8.2 录制步骤）；ADR-041；NEXT 任务 1 |
-| S3-C 调优 / 课程 | ✅ 恢复达成（ADR-039 + ADR-040） | 门槛（ADR-039）：`sampled_mean>=45 AND det_mean>=30 AND det/smp>=0.75 AND 20 局全完成 AND 0 重连 AND nonfinite=0`。v1 基线 SMP 31.77 / DET 18.34（fail）；v1×v2 OOD 重评 SMP 24.16 / DET 14.43（不可直比）；ADR-040 降熵 `ent_coef=0.003` 从 `ckpt_501341` 续训 1M → `end_step=1501789`（`s3b_train_summary.json pass=true`、`interrupted=false`）。两次完整 20 局：`s3_eval_v2_1003101.json`（DET 60.0 / SMP 59.657 / ratio 1.0057）、`s3_eval_v2_1501789.json`（DET 53.524 / SMP 59.953 / ratio 0.8928），均 `s3c_pass=true`、0 重连、0 NaN。停止规则全程未再触发；DET 已达标，无需退火 0.001，不进 Step 3。详见 `docs/20-tasks/S3-C-recovery.md` §2.6 |
+| S3 报告 / Demo A 收尾 | ❌ Demo A 未通过（卡门 + 门未关）；报告保留为负结果 | `docs/30-reports/S3-report.md`、`docs/30-reports/S3-failure.md`；ADR-041/042/043；NEXT 任务 3 |
+| S3-C 复现 / 训练 | ❌ 暂定训练失败（卡门 + 门未关）；20 局已取消 | `docs/20-tasks/S3-C-reproduce.md`、`docs/30-reports/S3-failure.md`；5 局快评发现卡门；相邻房间门未关，模型可跑出 Arena；旧 53.5/59.9 来自随机房间 `(118,132)`，不可复现；新 `(102,11)` OOD |
+| S3-C 调优 / 课程（旧结果） | ❌ 不通过（卡门/不可复现） | 门槛（ADR-039）：`sampled_mean>=45 AND det_mean>=30 AND det/smp>=0.75 AND 20 局全完成 AND 0 重连 AND nonfinite=0`。v1 基线 SMP 31.77 / DET 18.34（fail）；v1×v2 OOD 重评 SMP 24.16 / DET 14.43（不可直比）；ADR-040 降熵 `ent_coef=0.003` 从 `ckpt_501341` 续训 1M → `end_step=1501789`（`s3b_train_summary.json pass=true`、`interrupted=false`）。两次完整 20 局：`s3_eval_v2_1003101.json`（DET 60.0 / SMP 59.657 / ratio 1.0057）、`s3_eval_v2_1501789.json`（DET 53.524 / SMP 59.953 / ratio 0.8928），均 `s3c_pass=true`、0 重连、0 NaN。停止规则全程未再触发；DET 已达标，无需退火 0.001，不进 Step 3。详见 `docs/20-tasks/S3-C-recovery.md` §2.6 |
 
 ---
 
@@ -55,10 +56,10 @@
 |---|---:|---:|---|
 | 随机 2D（15Hz） | 17.397s | 1.00× | `artifacts/s2_baseline_random.json` |
 | 规则 bot | — | — | 未实现，ADR-041 偏离 |
-| PPO deterministic | 53.524s | 3.08× | `artifacts/ppo/s3_eval_v2_1501789.json`（10 局） |
-| PPO sampled | 59.953s | 3.45× | 同上（10 局） |
+| PPO deterministic | ❌ 53.524s（旧随机房间/卡门，不可复现） | — | `s3_eval_v2_1501789.json`（10 局，已作废） |
+| PPO sampled | ❌ 59.953s（旧随机房间/卡门，不可复现） | — | 同上（10 局，已作废） |
 
-**结论**：Demo A 核心目标（单房间存活 60 秒）达成；PPO 相对随机基线提升 3 倍。旧 46Hz/6D 随机基线 20.11s 口径不同，不可直比。收尾仅剩演示视频（步骤见 `docs/30-reports/S3-report.md` §8.2，待用户录制）。
+**结论：Demo A 未通过。** 旧 PPO 数字来自随机房间 `(118,132)`，且用户确认存活方式是**卡门/奖励作弊**，不能作为 pass；`(11,84)` 的 41.8/55.4 也是 OOD 快评，同样不算。当前模型暂定为训练失败；等 P3/P4 插件补完后重新修复训练与评估。
 
 ---
 
@@ -146,6 +147,8 @@
 
 | 问题 | 影响 | 处理 |
 |---|---|---|
+| Arena 相邻房间门未关闭 | 模型可通过门跑到下一个房间躲避，存活时间失效 | ❌ 已确认（2026-11-30）；封门/限制边界 + 每步检查 `player.CurrentRoom`；`room_escape` 记 invalid（ADR-043、`S3-failure.md`） |
+| 卡门 / 贴门框 | 模型利用门/墙挡子弹，存活不是正常躲避 | ❌ 已确认；加贴门/贴墙 + 低速检测，惩罚或终止；eval 记 `door_camping_ratio`（ADR-042/043） |
 | 失焦时 `Time.timeScale=0` | 所有注入失效 | S1 用 `ForceUnpause` watchdog；**禁用 `PreventPausing=true`**（会锁瞄准/射击） |
 | 游戏必须置顶才能训练 | 不能边训练边用电脑 | **S2.5-P0**：关 `KeepGameFocused`、保留 watchdog；不够再 Harmony 补丁（ADR-026） |
 | 控制台窗口会抢焦点 | 可能把训练暂停 | P0 必须先过；控制台放第二块屏或置顶 |
