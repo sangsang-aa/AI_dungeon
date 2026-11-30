@@ -128,6 +128,20 @@ class SafeRollFallbackTests(unittest.TestCase):
             self.assertIn(direction, DIR8_VECTORS)
         self.assertEqual(_dominant_dir8(0.0, 0.0), 0)
 
+    def test_10_eval_default_out_is_unique(self) -> None:
+        """ADR-041 follow-up: default output must not overwrite evidence."""
+        sys.path.insert(0, str(ROOT / "scripts"))
+        from eval_ppo import default_out_path
+        p = default_out_path(Path("ckpt_1501789.zip"), "20261130_204826")
+        self.assertEqual(p.name, "s3_eval_ckpt_1501789_20261130_204826.json")
+        self.assertNotIn("500k", p.name)
+        # 同一 ckpt 不同时间戳必须不同
+        p2 = default_out_path(Path("ckpt_1501789.zip"), "20261130_204900")
+        self.assertNotEqual(p, p2)
+        # 源码里不能残留固定证据默认值
+        src = (ROOT / "scripts" / "eval_ppo.py").read_text(encoding="utf-8")
+        self.assertNotIn('default=ROOT / "artifacts" / "ppo" / "s3_eval_500k.json"', src)
+
 
 if __name__ == "__main__":
     unittest.main()

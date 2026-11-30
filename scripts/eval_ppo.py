@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +31,11 @@ from etg_gym.recorder import SessionRecorder  # noqa: E402
 from etg_gym.telemetry import Telemetry  # noqa: E402
 from etg_gym.wrappers import DemoAActionWrapper, TelemetryWrapper  # noqa: E402
 from train_ppo import ReconnectWrapper, evaluate_same_env, resolve_device  # noqa: E402
+
+
+def default_out_path(ckpt: Path, stamp: str) -> Path:
+    """ADR-041 follow-up: unique output path, never a fixed evidence filename."""
+    return ROOT / "artifacts" / "ppo" / f"s3_eval_{ckpt.stem}_{stamp}.json"
 
 
 def probe_game(args: argparse.Namespace) -> bool:
@@ -74,8 +80,10 @@ def make_parser() -> argparse.ArgumentParser:
                     help="20 by default; 10 deterministic + 10 sampled")
     ap.add_argument("--deterministic", action="store_true",
                     help="diagnostic: force every episode deterministic")
-    ap.add_argument("--out", type=Path,
-                    default=ROOT / "artifacts" / "ppo" / "s3_eval_500k.json")
+    # ADR-041 follow-up: never default to a fixed evidence filename. An earlier
+    # 1-episode demo silently overwrote the v1 s3_eval_500k.json evidence.
+    ap.add_argument("--out", type=Path, default=None,
+                    help="output JSON; default is a unique s3_eval_<ckpt>_<timestamp>.json")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--timeout", type=float, default=5.0)
@@ -162,6 +170,8 @@ def main() -> int:
         and payload["nonfinite_obs_fields"] == 0
     )
 
+    if args.out is None:
+        args.out = default_out_path(ckpt, datetime.now().strftime("%Y%m%d_%H%M%S"))
     out = Path(args.out).expanduser().resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(payload, indent=2, ensure_ascii=False)
