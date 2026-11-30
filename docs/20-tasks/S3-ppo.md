@@ -1,6 +1,6 @@
 # S3：PPO 训练（Demo A）
 
-> 状态：🟡 S3-B 事故修复完成（ADR-036）+ 预检口径修正（ADR-037），新 DLL 已部署校验；首轮 60 秒 2x 预检稳定性全绿但被 1x wall-clock 判据误报 `pass=false`，修正后待重跑预检，再从 0 跑实机 B/C；首跑 702 步失败证据已归档；S3-A 已收尾
+> 状态：✅ **S3 完成（A/B/C）**——S3-C 于 2026-11-26 通过：DET 53.524s / SMP 59.953s / det-smp 0.8928，20 局 0 重连 0 NaN；ADR-040 降熵续训 1M（`end_step=1501789`）。证据 `artifacts/ppo/s3_eval_v2_1501789.json`；详情 `docs/20-tasks/S3-C-recovery.md` §2.6
 > 上游：`docs/00-status/NEXT.md`
 > 目标：在 15Hz 决策 + dt 奖励 + 2D 动作下训练 PPO；20 局平均存活 >45 秒。
 > 不做：射击/清房/导航、AutoBoot、mid-game 快照。
@@ -278,11 +278,22 @@ total_timesteps = 500_000
 - 2x 时间加速：确认 `[Training] Timescale=2` 生效，验收 `ts=2.00`，且子弹/翻滚无明显穿模。
 - 规则 bot（避最近子弹 <1.5m 则翻滚）作为 demo / 行为克隆来源。
 
-### 3.3 验收
+### 3.3 验收（✅ 2026-11-26 通过）
 
-- [ ] 20 局平均存活 >45s，最好到 60s。
-- [ ] 有可复现的训练命令和评估 JSON。
-- [ ] 2x 运行证据（`ts=2.00`）或明确保持 1x。
+- [x] `sampled_mean_survival = 59.953s ≥ 45s`
+- [x] `det_mean_survival = 53.524s ≥ 30s`
+- [x] `det/smp = 0.8928 ≥ 0.75`
+- [x] 20 局全完成（10 det + 10 smp）、0 重连、`nonfinite_obs_fields = 0`
+- [x] 2x 训练证据：`ts=2.00`、稳态 193218 样本 `paused=False/ts=2.00`
+- [x] 增量 500k `s3_eval_v2_1003101.json` 也 `s3c_pass=true`
+
+证据：
+
+- 最终：`artifacts/ppo/s3_eval_v2_1501789.json`（`s3c_pass=true`）
+- 增量：`artifacts/ppo/s3_eval_v2_1003101.json`（`s3c_pass=true`）
+- 训练 summary：`artifacts/ppo/s3b_train_summary.json`（`pass=true`、`interrupted=false`）
+
+结论：**S3-C 通过，不需要 2M、不需要退火 0.001、不进入 Step 3（墙距 obs / action mask）。**
 
 ---
 
@@ -339,8 +350,9 @@ total_timesteps = 500_000
 
 ## 8. Demo A 最终验收
 
-- [ ] 20 局平均存活 >45s。
-- [ ] 至少 1 局 `survival_s ≥ 59.0`。
-- [ ] 有 TensorBoard 曲线 + 评估 JSON + 1 段视频。
-- [ ] 随机 / 规则 bot / PPO 对照表写入 `docs/00-status/STATE.md`。
-- [ ] 若最终不做规则 bot，在 `DECISIONS.md` 记录 ADR-012 的偏离原因。
+- [x] 20 局平均存活 >45s：overall 56.7385s（DET 53.524 / SMP 59.953）。
+- [x] 至少 1 局 `survival_s ≥ 59.0`：DET 4 局 60.0s，SMP 9 局 ≈60s。
+- [x] 有 TensorBoard 曲线 + 评估 JSON（`artifacts/ppo/s3_eval_v2_1501789.json`）。
+- [ ] 1 段可展示视频（Demo 收尾）。
+- [ ] 随机 / 规则 bot / PPO 对照表写入 `docs/00-status/STATE.md`（Demo 收尾）。
+- [ ] 若最终不做规则 bot，在 `DECISIONS.md` 记录 ADR-012 的偏离原因（Demo 收尾）。

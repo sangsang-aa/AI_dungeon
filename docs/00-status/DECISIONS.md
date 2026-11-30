@@ -753,7 +753,7 @@
 
 ## ADR-040：S3-C 恢复——保留 wrapper v2，降熵续训，语义版本化
 
-- **日期**：2026-11-25　**状态**：已批准（用户选 1）　**前置**：ADR-039
+- **日期**：2026-11-25　**状态**：已达成（S3-C pass，2026-11-26）　**前置**：ADR-039
 - **背景**：
   - ADR-039 第 1 步重评 `s3_eval_500k_reval.json`：DET 14.43s（原 18.34）、SMP 24.16s（原 31.77）、混合 19.30s，`s3c_pass=false`；流程健康（0 重连、`nonfinite_obs_fields=0`、`max_step_gap=1.027s`）。
   - **归因修正**：这不是"fallback 修复失败"。`ckpt_501341` 在 wrapper v1（roll-only 恒 `move=3`）下训练；重评用 v2（朝中心 + 墙感知）属于 **OOD**，SMP 下降是语义迁移代价，不能当作 v2 质量判据。
@@ -777,4 +777,9 @@
   - 不改 wrapper 逻辑本身、不改 ADR-039 的 S3-C 性能门槛。
 
 - **否决的替代**：回退 v1 再纯降熵（两次迁移，保留已知 bug）；单独重跑 20 局只加录制（不改变决策，浪费等待）；把 OOD 结果判为 fallback 失败（错误归因）。
+
+- **结果（2026-11-26）**：从 `ckpt_501341` 续训到 `end_step=1501789`，`ent_coef=0.003`；`s3b_train_summary.json pass=true`、`interrupted=false`、0 重连、0 NaN。两次完整 20 局均 `s3c_pass=true`：
+  - 增量 500k：`s3_eval_v2_1003101.json` — DET 60.000s / SMP 59.657s / ratio 1.0057
+  - 最终 1M：`s3_eval_v2_1501789.json` — DET 53.524s / SMP 59.953s / ratio 0.8928
+  - 结论：无需退火 0.001，无需 Step 3（墙距 obs / action mask）。
 

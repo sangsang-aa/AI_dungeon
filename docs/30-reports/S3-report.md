@@ -1,0 +1,157 @@
+# S3 报告 — Demo A 单房间躲避
+
+- **日期**：2026-11-30
+- **状态**：S3-C 通过；Demo A 核心目标达成；视频/对照表/规则 bot 收尾待做
+- **证据根目录**：`artifacts/ppo/`、`artifacts/reviews/S3/`、`docs/20-tasks/S3-C-recovery.md`
+
+---
+
+## 1. 目标
+
+在《Enter the Gungeon》1-1 的固定房间，面对 3 个 Bullet Kin，只靠**移动 + 翻滚**存活 60 秒。
+
+不做：射击、清房、导航、商店、换层、AutoBoot、mid-game 快照。
+
+---
+
+## 2. 方法
+
+| 项 | 选择 |
+|---|---|
+| 决策频率 | **15Hz**（scaled 游戏时间），每帧应用最新动作 |
+| 观测 | `grid 7×64×64` + `scalars 20` + `rays 32` |
+| 动作 | `MultiDiscrete([9,2])` = move + roll；映射到 6D 内部动作，shoot/reload/interact=0 |
+| 奖励 | `dt - damage - 10×death`，`dt` cap 200ms，near_miss=0，clip `[-12,2]` |
+| 算法 | PPO + `MultiInputPolicy` + 自定义 `EtgFeaturesExtractor`（7 通道 CNN + 向量 MLP） |
+| 训练 | 2x 游戏时间；500k 起步，ADR-040 降熵续训到 **1,501,789** 步 |
+| 熵系数 | 0.01 → **0.003** |
+| 评估 | 20 局 = 10 deterministic + 10 sampled；`survival_s` cap 60s |
+
+---
+
+## 3. 结果
+
+### 3.1 最终 20 局（`ckpt_1501789`）
+
+| 策略 | 局数 | 平均存活 | 中位 | 最小 | 最大 |
+|---|---:|---:|---:|---:|---:|
+| 随机 2D 基线 | 10 | **17.397s** | 17.325s | 13.641s | 21.745s |
+| PPO deterministic | 10 | **53.524s** | 58.95s | 35.48s | 60.0s |
+| PPO sampled | 10 | **59.953s** | 59.955s | 59.89s | 60.0s |
+| 规则 bot | — | 未实现 | — | — | — |
+
+- `det / smp = 0.8928`（门槛 ≥0.75）
+- 重连：0
+- `nonfinite_obs_fields`：0
+- 动作熵：DET 0.6885 / SMP 1.1702
+
+### 3.2 增量 500k 对照
+
+| 检查点 | DET 平均 | SMP 平均 | det/smp | `s3c_pass` |
+|---|---:|---:|---:|---|
+| `ckpt_1003101` | 60.000s | 59.657s | 1.0057 | true |
+| `ckpt_1501789` | 53.524s | 59.953s | 0.8928 | true |
+
+### 3.3 判定
+
+```text
+sampled_mean_survival = 59.953s >= 45s
+det_mean_survival     = 53.524s >= 30s
+det/smp               = 0.8928  >= 0.75
+episodes              = 20 (10 + 10)
+reconnects            = 0
+nonfinite_obs_fields  = 0
+```
+
+**S3-C 通过。** 不需要 2M、不需要退火 0.001、不需要墙距 obs / action mask。
+
+---
+
+## 4. 怎么读这些数字
+
+- `survival_s = 60.0` 表示撑满 60 秒评估窗口后被软重置，**不是自然死亡**。
+- SMP 10 局全部 ≈60s；DET 有 4 局正好 60s，其余 35.48–59.50s 死亡，均值仍远超 30s。
+- DET 比 SMP 低是正常的：argmax 是部署模式，sampled 才是训练分布；本次差距 0.89，说明 DET 没有坍缩。
+- 旧 46Hz / 6D 随机基线 20.11s 不可与本次 15Hz / 2D 基线直接比较。
+
+---
+
+## 5. 限制
+
+1. **只验证单房间、3 个 Bullet Kin**；不覆盖清房、Boss、商店、换层、导航。
+2. **60 秒是评估上限**；不能证明 60 秒之后的行为。
+3. **规则 bot 未实现**；ADR-012 的“随机/规则/PPO 三组对照”尚未完成，需要实现或记录偏离。
+4. **视频未录制**；目前只有 JSON/TensorBoard/JSONL。
+5. `s3b_train_summary.json` 的 `hyper.ent_coef=0.01` 是基础 config；实际生效值以顶层 `ent_coef=0.003` 为准（与 ADR-040、eval JSON 一致）。后续 summary 应补 `ent_coef_effective`。
+6. v1（wrapper 旧语义）的历史证据（`s3_eval_500k.json`、`s3_eval_500k_reval.json`）保留，但**不与 v2 直接比较**。
+
+---
+
+## 6. 复现
+
+前置：
+
+1. 游戏在 1-1，按 `F4` 生成 3 个 Bullet Kin；
+2. cfg：`DeathGuard=true`、`AutoBoot=false`、`KeepGameFocused=false`、`PauseWatchdog=true`、`Timescale=2`；
+3. 不要运行 `keep_etg_focus.ps1`。
+
+评估：
+
+```powershell
+cd D:\AI_dungen
+.\.venv\Scripts\python.exe .\scripts\eval_ppo.py `
+  --ckpt artifacts/ppo/ckpt_1501789.zip `
+  --out artifacts/ppo/s3_eval_v2_1501789_repro.json `
+  --record
+```
+
+单局 deterministic（用于录视频）：
+
+```powershell
+.\.venv\Scripts\python.exe .\scripts\eval_ppo.py `
+  --ckpt artifacts/ppo/ckpt_1501789.zip `
+  --episodes 1 `
+  --deterministic `
+  --record
+```
+
+续训（从 500k 到 1.5M，参考）：
+
+```powershell
+.\.venv\Scripts\python.exe .\scripts\train_ppo.py `
+  --timesteps 1000000 `
+  --out artifacts/ppo `
+  --seed 20261108 `
+  --timescale 2 `
+  --resume artifacts/ppo/ckpt_501341.zip `
+  --ent-coef 0.003 `
+  --record
+```
+
+> `--timesteps` 是本次新增决策数；实际 `end_step=1501789` 是因 `n_steps=1024` 对齐。
+
+---
+
+## 7. 证据
+
+| 内容 | 路径 |
+|---|---|
+| 最终 20 局 | `artifacts/ppo/s3_eval_v2_1501789.json` |
+| 增量 500k 20 局 | `artifacts/ppo/s3_eval_v2_1003101.json` |
+| 训练 summary | `artifacts/ppo/s3b_train_summary.json` |
+| 训练日志 | `artifacts/ppo/train_s3c_b.log` |
+| S3-C 恢复记录 | `docs/20-tasks/S3-C-recovery.md` §2.6 |
+| 审查报告 | `artifacts/reviews/S3/` |
+
+---
+
+## 8. 结论
+
+S3-C 的 45s/30s/0.75 三项门槛全部满足，Demo A 的**核心目标**（固定房间存活 60 秒）达成。
+
+还差收尾：
+
+- [ ] 1 段 30–60 秒视频（优先 DET）；
+- [ ] 随机 / 规则 bot / PPO 对照表写入 `STATE.md`；
+- [ ] 规则 bot 实现，或在 `DECISIONS.md` 记录 ADR-012 偏离；
+- [ ] 把本报告链接到 `STATE.md` / `NEXT.md`。

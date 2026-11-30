@@ -723,3 +723,25 @@
 - **增量 1M 最终 20 局**（`s3_eval_v2_1501789.json`，07:54）：DET 53.524（中位 58.95 / min 35.48）/ SMP 59.953（中位 59.955 / min 59.89）/ ratio 0.8928、detH 0.689 / smpH 1.170、10 局 SMP 全活满、DET 5 局死亡但仍远超门槛、`s3c_pass=true`。
 - **判定**：ADR-039 S3-C 分项口径两次全部满足；停止规则豁免后未再触发双降；DET 未坍缩、SMP 稳定 → 不进 Step 3；DET 已达标 → 无需退火 0.001。S3-C 恢复任务达成。
 - **文档同步**：`S3-C-recovery.md` §2.6 最终结果表 + 第 2 步清单勾选；`STATE.md` / `NEXT.md` 当前阶段与任务 6 标 ✅。v1 历史证据（`s3_eval_500k.json pass=false` 等）保持不改。工作区改动未提交。
+
+## 2026-11-30 S3-C 通过复核 + 文档收尾
+
+- **独立复核**：
+  - `s3_eval_v2_1003101.json`：DET 60.000 / SMP 59.657 / ratio 1.0057，`s3c_pass=true`。
+  - `s3_eval_v2_1501789.json`：DET 53.524 / SMP 59.953 / ratio 0.8928，`s3c_pass=true`。
+  - 两次均 20 局（10+10）、0 重连、`nonfinite_obs_fields=0`；`s3b_train_summary.json pass=true`、`end_step=1501789`、`interrupted=false`。
+  - 判定：ADR-039 分项口径全部满足，**S3-C 通过**；不需要 2M/退火/Step 3。
+- **证据卫生备注**：`s3b_train_summary.json` 的 `hyper.ent_coef=0.01` 是基础 config；实际生效值是顶层 `ent_coef=0.003`（与 ADR-040、eval JSON 一致）。以顶层/ADR-040 为准；下次训练 summary 建议新增 `ent_coef_effective`，避免歧义。
+- **文档修正**：`NEXT.md` 原仍停在“S3-B 性能 C 失败/待重评”，已重写为“S3 完成（Demo A 核心目标达成）→ Demo A 收尾 + P3/P4”；`S3-ppo.md` 顶部状态、S3-C 验收、最终验收已更新；ADR-040 状态改为“已达成（S3-C pass，2026-11-26）”；`STATE` 阶段改为“核心目标达成，收尾待做”。
+- **未改代码**：本轮仅复核与文档。
+
+---
+
+## 2026-11-30 Demo A 收尾报告
+
+- **新增** `docs/30-reports/S3-report.md`：目标 / 方法 / 最终 20 局 / 增量 500k / 判定 / 读法 / 限制 / 复现命令 / 证据。
+- **关键数据**：DET 53.524s、SMP 59.953s、det/smp 0.8928；20 局、0 重连、0 NaN；随机基线 17.397s；增量 500k 也 `s3c_pass=true`。
+- **NEXT** 任务 1 状态改为“报告完成；视频/对照表/规则 bot 待做”，并写入录视频命令。
+- **STATE** 新增“S3 报告 / Demo A 收尾”🟡 行。
+- **仍待收尾**：1 段视频、随机/规则/PPO 对照表、规则 bot 或 ADR-012 偏离记录。
+- **未改代码**。

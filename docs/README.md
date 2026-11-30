@@ -65,14 +65,16 @@ docs\
 | `S1-C-tcp.md` | TCP + JSON |
 | `S1-D-env.md` | Gymnasium 封装 |
 | `S2-obs-reward.md` | 观测 v2 + reward |
-| `S2.5-console.md` | **当前**：RL 控制台 + 后台训练 |
-| `S3-ppo.md` | PPO 训练 |
+| `S2.5-console.md` | RL 控制台 + 后台训练 |
+| `S3-ppo.md` | **当前**：PPO 训练（已完成） |
+| `S3-C-recovery.md` | S3-C 恢复：三层根因 + ADR-039/040 |
 
 ### 30-reports：阶段报告
 
 | 文件 | 作用 |
 |---|---|
 | `S0-report.md` | S0 五个实验的结论与证据 |
+| `S3-report.md` | S3 / Demo A 最终报告与复现命令 |
 
 ### 40-ops：操作手册
 
