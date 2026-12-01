@@ -16,16 +16,22 @@ initialises state and never writes a reset log line.
 
 from __future__ import annotations
 
+import math
 import os
 import time
 from collections import deque
 from typing import Any, Iterable
 
 from .map_view import TRAIL_MAX, cell_counts, project_cells
+from .metrics import compute_danger
 from .receiver import Receiver, decode
 
 STALE_AFTER_S = 0.5
 LOG_MAX = 12
+# ADR-046: bounded time-series history for the TensorBoard-style cards.
+HISTORY_WINDOW_S = 60.0
+HISTORY_MAX_POINTS = 1200  # 15Hz * 60s + margin; time window is the real bound
+HISTORY_KEYS = ("danger", "entropy", "value", "move_probs", "roll_probs")
 
 
 def _ts() -> str:
@@ -49,6 +55,13 @@ class ConsoleState:
         self.death_count = 0
         self.enemies = 0
         self.bullets = 0
+        self.danger = 0.0
+        self.last_policy: dict[str, Any] | None = None
+        # ADR-046: (t, value) samples, each series keeps its own timestamps.
+        # danger is sampled at 15Hz; policy series at ~1.5Hz. No resampling.
+        self.history: dict[str, deque[tuple[float, Any]]] = {
+            key: deque(maxlen=HISTORY_MAX_POINTS) for key in HISTORY_KEYS
+        }
         self.seq_gap = 0
         self.prev_seq: int | None = None
         self.trail: deque[tuple[float, float]] = deque(maxlen=TRAIL_MAX)
@@ -98,26 +111,48 @@ class ConsoleState:
                 self._clear_episode()
             elif ptype == "step":
                 self._apply_step(payload, t, seq, dc)
-            return
-
-        # Explicit reset wins over implicit detection (its episode may be new).
-        if ptype == "reset":
+        elif ptype == "reset":
+            # Explicit reset wins over implicit detection (its episode may be new).
             self._do_reset(payload, t, seq, ep, dc, implicit=False)
-            return
+        else:
+            # A step packet normally repeats the current episode (every
+            # pack_step carries it), so only a *change* indicates a reset we
+            # did not see as a dedicated reset datagram. See 5.6 CHANGELOG-1.
+            implicit = (
+                ep is None
+                or ep != self.episode
+                or (seq is not None and self.prev_seq is not None
+                    and seq < self.prev_seq)
+            )
+            if implicit:
+                self._do_reset(payload, t, seq, ep, dc, implicit=True)
+            else:
+                self._apply_step(payload, t, seq, dc)
 
-        # A step packet normally repeats the current episode (every pack_step
-        # carries it), so only a *change* indicates a reset we did not see as a
-        # dedicated reset datagram. See 5.6 CHANGELOG-1 in S2.5-console.md.
-        implicit = (
-            ep is None
-            or ep != self.episode
-            or (seq is not None and self.prev_seq is not None and seq < self.prev_seq)
-        )
-        if implicit:
-            self._do_reset(payload, t, seq, ep, dc, implicit=True)
-            return
+        # ADR-046: sample history exactly once per step payload, after all
+        # state transitions. Reset frames clear history and are not sampled.
+        if ptype == "step" and self.initialized:
+            self._append_history(t, payload.get("policy"))
 
-        self._apply_step(payload, t, seq, dc)
+    def _append_history(self, t: float, policy_frame: dict[str, Any] | None) -> None:
+        """ADR-046: sample danger every step, policy only on policy frames.
+
+        ``policy_frame`` is the raw field from *this* payload, not the latched
+        display value; otherwise the latch would inflate the 1.5Hz series to
+        15Hz. A policy frame with ``valid=false`` is recorded as a failure
+        point only if it carries finite numbers, which the probe guarantees.
+        """
+        self.history["danger"].append((t, self.danger))
+        if isinstance(policy_frame, dict):
+            snap = self._policy_snapshot()
+            self.history["entropy"].append((t, snap["entropy"]))
+            self.history["value"].append((t, snap["value"]))
+            self.history["move_probs"].append((t, snap["move_probs"]))
+            self.history["roll_probs"].append((t, snap["roll_probs"]))
+        # Slide the 60s window; each series is bounded by its own timestamps.
+        for series in self.history.values():
+            while series and t - series[0][0] > HISTORY_WINDOW_S:
+                series.popleft()
 
     def _sync_hp(self, payload: dict[str, Any]) -> None:
         player = payload.get("player") or {}
@@ -127,6 +162,12 @@ class ConsoleState:
         self.max_hp = float(mhp_raw) if isinstance(mhp_raw, (int, float)) else 0.0
         self.enemies = len(payload.get("enemies") or [])
         self.bullets = len(payload.get("projectiles") or [])
+        self.danger = compute_danger(payload)
+        raw_policy = payload.get("policy")
+        # ADR-046 latch: only replace on a real policy frame; a missing field
+        # in the same episode keeps the last valid value (no per-frame flicker).
+        if isinstance(raw_policy, dict):
+            self.last_policy = raw_policy
         self.last_payload = payload
 
     def _clear_episode(self) -> None:
@@ -136,8 +177,13 @@ class ConsoleState:
         self.damage = 0.0
         self.deaths = 0
         self.hp_prev = None
+        self.danger = 0.0
+        self.last_policy = None
         self.seq_gap = 0
         self.trail.clear()
+        # ADR-046: history never crosses episode boundaries.
+        for series in self.history.values():
+            series.clear()
 
     def _do_reset(
         self,
@@ -222,6 +268,40 @@ class ConsoleState:
             return "no-data"
         return "live" if age <= STALE_AFTER_S else "stale"
 
+    def _policy_snapshot(self) -> dict[str, Any]:
+        """ADR-045: stable view even when the payload has no policy field."""
+        policy = self.last_policy or {}
+
+        def number(key: str) -> float:
+            try:
+                value = float(policy.get(key, 0.0))
+            except (TypeError, ValueError):
+                return 0.0
+            return value if math.isfinite(value) else 0.0
+
+        def probs(key: str, size: int) -> list[float]:
+            raw = policy.get(key) or []
+            if not isinstance(raw, (list, tuple)):
+                return [0.0] * size
+            out = []
+            for index in range(size):
+                try:
+                    value = float(raw[index])
+                except (IndexError, TypeError, ValueError):
+                    value = 0.0
+                out.append(round(max(0.0, min(1.0, value)), 4)
+                           if math.isfinite(value) else 0.0)
+            return out
+
+        return {
+            "valid": bool(policy.get("valid", False)),
+            "entropy": round(number("entropy"), 4),
+            "value": round(number("value"), 4),
+            "move_probs": probs("move_probs", 9),
+            "roll_probs": probs("roll_probs", 2),
+            "reason": policy.get("reason"),
+        }
+
     def snapshot(self) -> dict[str, Any]:
         """Public stats view (also the seed of the evidence JSON)."""
         payload = self.last_payload or {}
@@ -240,6 +320,9 @@ class ConsoleState:
             "deaths": self.deaths,
             "enemies": self.enemies,
             "bullets": self.bullets,
+            "danger": round(self.danger, 1),
+            "policy": self._policy_snapshot(),
+            "history_counts": {k: len(v) for k, v in self.history.items()},
             "seq_gap": self.seq_gap,
             "packets_per_s": len(self._packet_times),
             "status": self.status,

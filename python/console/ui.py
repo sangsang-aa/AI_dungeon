@@ -1,5 +1,9 @@
 """P2 console Pygame layout: 512x512 dot map + episode panel + status/log.
 
+ADR-047: window is 1600x900 (was 1280x720); the P3 card area is a vertical
+stack of four wide cards on the right. Map (512x512), status rows and log
+strip keep their P2 semantics; only the window/card geometry changed.
+
 Read-only: this module never sends anything and never touches the game. If the
 Chinese font is missing, all labels switch to English (per 5.1: not just a font
 substitution).
@@ -7,16 +11,21 @@ substitution).
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 from typing import Any
 
 from .map_view import COL_BG, COL_GRID, draw_map
 
-WIDTH, HEIGHT = 1280, 720
-MAP_RECT = (20, 60, 512, 512)
-PANEL_LEFT = 556
-PANEL_WIDTH = WIDTH - PANEL_LEFT - 20
-LOG_TOP = 596
+WIDTH, HEIGHT = 1600, 900          # ADR-047: enlarged from 1280x720
+MAP_RECT = (20, 60, 512, 512)      # P2 frozen: unchanged
+DATA_LEFT = 548                    # ADR-047 middle column: all numbers
+DATA_WIDTH = 336
+CHARTS_LEFT = 896                  # ADR-047 right column: 2x2 cards
+CHARTS_WIDTH = WIDTH - CHARTS_LEFT - 20  # 684
+LOG_TOP = 846                      # ADR-047: log strip at window bottom
+CHART_TOP = 60                     # first chart row top
+CHART_GAP = 10                     # gap between the 2x2 cards
 FONT_PATH = Path("C:/Windows/Fonts/msyh.ttc")
 
 ZH = {
@@ -27,6 +36,8 @@ ZH = {
     "packets": "包/秒", "status": "状态", "log": "日志",
     "wall": "灰=墙", "enemy": "红=敌", "bullet": "黄=弹", "player": "青=我",
     "empty": "等待遥测…",
+    "p3": "P3 策略指标", "danger": "危险度", "uncertainty": "不确定度",
+    "value": "V(s)", "move": "移动分布", "roll": "翻滚分布", "probe": "探针",
 }
 EN = {
     "title": "ETG RL Console (read-only)",
@@ -36,6 +47,8 @@ EN = {
     "packets": "Packets/s", "status": "Status", "log": "Log",
     "wall": "grey=wall", "enemy": "red=enemy", "bullet": "yellow=bullet", "player": "cyan=you",
     "empty": "waiting for telemetry...",
+    "p3": "P3 policy", "danger": "Danger", "uncertainty": "Uncertainty",
+    "value": "V(s)", "move": "move probs", "roll": "roll probs", "probe": "probe",
 }
 
 
@@ -71,8 +84,29 @@ def _text(surface: Any, font: Any, text: str, x: int, y: int,
     surface.blit(font.render(text, True, colour), (x, y))
 
 
+def _bar(surface: Any, x: int, y: int, width: int, height: int,
+         fraction: float, colour: tuple[int, int, int]) -> None:
+    import pygame
+    value = max(0.0, min(1.0, float(fraction)))
+    pygame.draw.rect(surface, (45, 50, 60), pygame.Rect(x, y, width, height))
+    pygame.draw.rect(surface, colour, pygame.Rect(x, y, int(width * value), height))
+
+
+def _probs(surface: Any, font: Any, label: str, values: list[float],
+           x: int, y: int, width: int, colour: tuple[int, int, int]) -> None:
+    import pygame
+    _text(surface, font, label, x, y, (150, 160, 175))
+    start = x + 78
+    slot = max(4, (width - 78) // max(1, len(values)))
+    for index, value in enumerate(values):
+        height = int(14 * max(0.0, min(1.0, value)))
+        pygame.draw.rect(surface, colour,
+                         pygame.Rect(start + index * slot, y + 12 - height,
+                                     max(2, slot - 2), height))
+
+
 def draw(screen: Any, state: Any, font: Any = None) -> None:
-    """Render one full 1280x720 frame from a ConsoleState snapshot."""
+    """Render one full 1600x900 frame from a ConsoleState snapshot (ADR-047)."""
     import pygame
 
     lang = labels()
@@ -102,7 +136,7 @@ def draw(screen: Any, state: Any, font: Any = None) -> None:
     legend = "  ".join(f"{lang[k]}" for k in ("wall", "enemy", "bullet", "player"))
     _text(screen, small, legend, MAP_RECT[0], 578, (140, 150, 165))
 
-    # Right panel: per-episode metrics (only what the payload provides).
+    # ADR-047 middle column: all numeric data (episode metrics + policy now).
     rows = [
         (lang["episode"], str(snap["episode"])),
         (lang["steps"], str(snap["steps"])),
@@ -118,9 +152,64 @@ def draw(screen: Any, state: Any, font: Any = None) -> None:
     ]
     y = 62
     for name, value in rows:
-        _text(screen, font, f"{name}:", PANEL_LEFT, y, (150, 160, 175))
-        _text(screen, font, value, PANEL_LEFT + PANEL_WIDTH // 2, y, (230, 235, 242))
+        _text(screen, font, f"{name}:", DATA_LEFT, y, (150, 160, 175))
+        _text(screen, font, value, DATA_LEFT + DATA_WIDTH - 90, y,
+              (230, 235, 242))
         y += 30
+
+    policy = snap["policy"]
+    norm = math.log(9) + math.log(2)
+    policy_rows = [
+        (lang["danger"], f"{snap['danger']:.1f}"),
+        (lang["uncertainty"],
+         f"{policy['entropy'] / norm:.3f}" if policy["valid"] else "--"),
+        (lang["value"], f"{policy['value']:.2f}" if policy["valid"] else "--"),
+        (lang["move"], "9-dir" if policy["valid"] else "--"),
+    ]
+    _text(screen, small, lang["p3"], DATA_LEFT, y + 6, (120, 210, 210))
+    y += 30
+    for name, value in policy_rows:
+        _text(screen, font, f"{name}:", DATA_LEFT, y, (150, 160, 175))
+        _text(screen, font, value, DATA_LEFT + DATA_WIDTH - 90, y,
+              (230, 235, 242))
+        y += 30
+
+    # Column separators (ADR-047 three-column reference layout).
+    pygame.draw.line(screen, COL_GRID, (DATA_LEFT - 12, 44),
+                     (DATA_LEFT - 12, LOG_TOP - 12), 1)
+    pygame.draw.line(screen, COL_GRID, (CHARTS_LEFT - 12, 44),
+                     (CHARTS_LEFT - 12, LOG_TOP - 12), 1)
+
+    # ADR-047 right column: 2x2 large TensorBoard-style cards.
+    from .charts import (DANGER, MOVE_HEAT, UNCERTAINTY, VALUE,
+                         draw_compass_card, draw_line_card)
+    card_w = (CHARTS_WIDTH - CHART_GAP) // 2
+    card_h = (LOG_TOP - 20 - CHART_TOP - CHART_GAP) // 2
+    card_x = [CHARTS_LEFT, CHARTS_LEFT + card_w + CHART_GAP]
+    card_y = [CHART_TOP, CHART_TOP + card_h + CHART_GAP]
+
+    history = getattr(state, "history", {})
+    danger_series = list(history.get("danger", ()))
+    entropy_series = list(history.get("entropy", ()))
+    value_series = list(history.get("value", ()))
+    entropy_norm = [(t, v / norm) for t, v in entropy_series]
+    uncertainty_now = f"{policy['entropy'] / norm:.3f}" if policy["valid"] else "--"
+    value_now = f"{policy['value']:.2f}" if policy["valid"] else "--"
+
+    card_font = get_font(16)
+    draw_line_card(screen, (card_x[0], card_y[0], card_w, card_h),
+                   lang["danger"], f"{snap['danger']:.1f}", danger_series,
+                   DANGER, y_min=0.0, y_max=100.0, font=card_font)
+    draw_line_card(screen, (card_x[1], card_y[0], card_w, card_h),
+                   lang["uncertainty"], uncertainty_now, entropy_norm,
+                   UNCERTAINTY, y_min=0.0, y_max=1.0, font=card_font)
+    draw_line_card(screen, (card_x[0], card_y[1], card_w, card_h),
+                   lang["value"], value_now, value_series, VALUE,
+                   font=card_font)
+    # ADR-048: 3x3 compass of the current move distribution (not time series).
+    move_now = list(policy["move_probs"]) if policy["valid"] else None
+    draw_compass_card(screen, (card_x[1], card_y[1], card_w, card_h),
+                      lang["move"], move_now, MOVE_HEAT, font=card_font)
 
     # Bottom log strip (last lines from the state machine).
     pygame.draw.line(screen, COL_GRID, (20, LOG_TOP - 10), (WIDTH - 20, LOG_TOP - 10), 1)

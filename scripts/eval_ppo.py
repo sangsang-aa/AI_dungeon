@@ -27,6 +27,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from etg_gym.env import EtgGymEnv  # noqa: E402
 from etg_gym.ipc import EtgClient  # noqa: E402
+from etg_gym.policy_probe import HEARTBEAT_PORT, PolicyProbe  # noqa: E402
 from etg_gym.recorder import SessionRecorder  # noqa: E402
 from etg_gym.telemetry import Telemetry  # noqa: E402
 from etg_gym.wrappers import DemoAActionWrapper, TelemetryWrapper  # noqa: E402
@@ -55,7 +56,7 @@ def probe_game(args: argparse.Namespace) -> bool:
     return True
 
 
-def build_env(args: argparse.Namespace) -> ReconnectWrapper:
+def build_env(args: argparse.Namespace) -> tuple[ReconnectWrapper, PolicyProbe]:
     base = EtgGymEnv(host=args.host, port=args.port, timeout=args.timeout)
     telemetry = Telemetry(enabled=not args.no_udp, port=args.udp_port)
     # ADR-040: --record writes the same P1 JSONL sessions as training, so the
@@ -66,10 +67,18 @@ def build_env(args: argparse.Namespace) -> ReconnectWrapper:
         flush_every=100,
         meta={"stage": "S3-C-eval", "wrapper_semantics": "v2"},
     )
-    env = TelemetryWrapper(
-        DemoAActionWrapper(base), telemetry=telemetry, recorder=recorder
+    # ADR-045: same additive P3 probe as training. Inert unless telemetry is
+    # on, a model is attached, and the console heartbeat is seen on 8768.
+    probe = PolicyProbe(
+        every=max(1, int(args.probe_every)),
+        port=args.probe_port,
+        enabled=not args.no_udp and int(args.probe_every) > 0,
     )
-    return ReconnectWrapper(Monitor(env), max_attempts=3)
+    env = TelemetryWrapper(
+        DemoAActionWrapper(base), telemetry=telemetry, recorder=recorder,
+        policy_probe=probe,
+    )
+    return ReconnectWrapper(Monitor(env), max_attempts=3), probe
 
 
 def make_parser() -> argparse.ArgumentParser:
@@ -88,6 +97,10 @@ def make_parser() -> argparse.ArgumentParser:
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--timeout", type=float, default=5.0)
     ap.add_argument("--udp-port", type=int, default=8767)
+    ap.add_argument("--probe-every", type=int, default=10,
+                    help="ADR-045: policy probe interval in decision steps (0 disables)")
+    ap.add_argument("--probe-port", type=int, default=HEARTBEAT_PORT,
+                    help="ADR-045: UDP port for console-presence heartbeat")
     ap.add_argument("--no-udp", action="store_true",
                     help="disable P2 telemetry sends during evaluation")
     ap.add_argument("--record", action="store_true",
@@ -108,9 +121,10 @@ def main() -> int:
         return 2
 
     device = resolve_device(args.device)
-    env = build_env(args)
+    env, probe = build_env(args)
     try:
         model = PPO.load(str(ckpt), env=env, device=device, verbose=0)
+        probe.attach(model)  # ADR-045: probe created before model, attach here
         result = evaluate_same_env(
             model,
             args.episodes,
@@ -118,6 +132,7 @@ def main() -> int:
         )
     finally:
         flow = env.stats()
+        probe_stats = probe.stats()  # capture before close() drops the socket
         env.close()
 
     payload: dict[str, Any] = {
@@ -146,6 +161,7 @@ def main() -> int:
         "smp_move_entropy": result["smp_move_entropy"],
         "det_smp_ratio": result["det_smp_ratio"],
         "flow": flow,
+        "policy_probe": probe_stats,  # ADR-045: additive, not part of pass gate
         "nonfinite_obs_fields": flow.get("nonfinite_obs_fields", 0),
         "frozen_split": bool(
             result["episode_count"] == 20

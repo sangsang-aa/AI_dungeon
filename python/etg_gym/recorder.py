@@ -119,6 +119,7 @@ class SessionRecorder:
         info: dict[str, Any] | None = None,
         episode: int = 0,
         msg_type: str = "step",
+        policy: dict[str, Any] | None = None,
     ) -> bool:
         """Append one JSONL line; auto-flush every ``flush_every`` steps.
 
@@ -128,7 +129,7 @@ class SessionRecorder:
         if not self.enabled or self._handle is None:
             return False
         try:
-            payload = pack_step(raw, action, reward, info, episode, msg_type)
+            payload = pack_step(raw, action, reward, info, episode, msg_type, policy)
             self._handle.write(json.dumps(payload, separators=(",", ":")) + "\n")
             self.steps_written += 1
             self._since_flush += 1

@@ -40,6 +40,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from etg_gym.env import EtgGymEnv  # noqa: E402
 from etg_gym.policies import EtgFeaturesExtractor  # noqa: E402
+from etg_gym.policy_probe import HEARTBEAT_PORT, PolicyProbe  # noqa: E402
 from etg_gym.recorder import SessionRecorder  # noqa: E402
 from etg_gym.telemetry import Telemetry  # noqa: E402
 from etg_gym.wrappers import DemoAActionWrapper, TelemetryWrapper  # noqa: E402
@@ -142,8 +143,8 @@ class ReconnectWrapper(gym.Wrapper):
         return result
 
 
-def build_env(args: argparse.Namespace, out: Path) -> ReconnectWrapper:
-    """Assemble the frozen wrapper chain and optional P1 sinks."""
+def build_env(args: argparse.Namespace, out: Path) -> tuple[ReconnectWrapper, PolicyProbe]:
+    """Assemble the frozen wrapper chain and optional P1/P3 sinks."""
     base = EtgGymEnv(host=args.host, port=args.port, timeout=args.timeout)
     telemetry = Telemetry(enabled=not args.no_udp, port=args.udp_port)
     recorder = SessionRecorder(
@@ -160,15 +161,21 @@ def build_env(args: argparse.Namespace, out: Path) -> ReconnectWrapper:
             "no_udp": bool(args.no_udp),
         },
     )
+    probe = PolicyProbe(
+        every=max(1, int(args.probe_every)),
+        port=args.probe_port,
+        enabled=not args.no_udp and int(args.probe_every) > 0,
+    )
     env = TelemetryWrapper(
         DemoAActionWrapper(base),
         telemetry=telemetry,
         recorder=recorder,
+        policy_probe=probe,
     )
     # SB3 will detect this Monitor through the ReconnectWrapper and will not
     # add a second one. It supplies ep_rew_mean / ep_len_mean to TensorBoard.
     env = Monitor(env)
-    return ReconnectWrapper(env, max_attempts=args.reconnect_attempts)
+    return ReconnectWrapper(env, max_attempts=args.reconnect_attempts), probe
 
 
 def resolve_device(requested: str) -> str:
@@ -390,6 +397,10 @@ def make_parser() -> argparse.ArgumentParser:
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--timeout", type=float, default=5.0)
     ap.add_argument("--udp-port", type=int, default=8767)
+    ap.add_argument("--probe-every", type=int, default=10,
+                    help="ADR-045: policy probe interval in decision steps (0 disables)")
+    ap.add_argument("--probe-port", type=int, default=HEARTBEAT_PORT,
+                    help="ADR-045: UDP port for console-presence heartbeat")
     ap.add_argument("--no-udp", action="store_true",
                     help="disable P2 telemetry sends; console is optional")
     ap.add_argument("--device", default="cuda",
@@ -423,7 +434,7 @@ def main() -> int:
     (out / "tb").mkdir(parents=True, exist_ok=True)
     device = resolve_device(args.device)
 
-    env = build_env(args, out)
+    env, probe = build_env(args, out)
     model: PPO | None = None
     interrupted = False
     fatal: str | None = None
@@ -437,6 +448,7 @@ def main() -> int:
 
     try:
         model = build_model(args, env, out, device)
+        probe.attach(model)
         step_before = int(model.num_timesteps)
         target_step = step_before + int(args.timesteps)
         # ADR-040: resumed runs must NOT overwrite the frozen v1 evidence
@@ -469,6 +481,7 @@ def main() -> int:
                 "ep_len_mean": len_mean,
                 "quick_eval": quick,
                 "flow": env.stats(),
+                "policy_probe": probe.stats(),  # ADR-045: additive evidence
             }
             eval_history.append(entry)
             write_json(out / "eval_history.json", {

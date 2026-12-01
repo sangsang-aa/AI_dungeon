@@ -206,6 +206,9 @@ class TelemetryWrapper(gym.Wrapper):
         Optional ``Telemetry`` sink. Disabled by default (no-op).
     recorder:
         Optional ``SessionRecorder`` sink. Disabled by default (no-op).
+    policy_probe:
+        Optional ADR-045 ``PolicyProbe``. Only consulted when telemetry is
+        enabled and a model has been attached; otherwise no policy forward.
     """
 
     def __init__(
@@ -213,10 +216,12 @@ class TelemetryWrapper(gym.Wrapper):
         env: gym.Env,
         telemetry: Telemetry | None = None,
         recorder: SessionRecorder | None = None,
+        policy_probe: Any | None = None,
     ) -> None:
         super().__init__(env)
         self.telemetry = telemetry if telemetry is not None else Telemetry(enabled=False)
         self.recorder = recorder if recorder is not None else SessionRecorder(enabled=False)
+        self.policy_probe = policy_probe
         self.episode = 0
 
     # -- raw obs access -------------------------------------------------
@@ -257,10 +262,19 @@ class TelemetryWrapper(gym.Wrapper):
         result = self.env.step(action)
         obs, reward, terminated, truncated, info = result
 
+        # ADR-045: policy inspection runs on the *current* (post-step) obs and
+        # only when telemetry is on. --no-udp or an unattached probe is a true
+        # no-op: no model.policy.forward() at all.
+        policy = None
+        if self.telemetry.enabled and self.policy_probe is not None:
+            policy = self.policy_probe.maybe_observe(obs)
+
         raw = self.last_raw_obs
         if raw is not None:
-            self.telemetry.send_step(raw, action, reward, info, episode=self.episode)
-            self.recorder.write_step(raw, action, reward, info, episode=self.episode)
+            self.telemetry.send_step(raw, action, reward, info,
+                                    episode=self.episode, policy=policy)
+            self.recorder.write_step(raw, action, reward, info,
+                                     episode=self.episode, policy=policy)
 
         return obs, reward, terminated, truncated, info
 
@@ -271,4 +285,8 @@ class TelemetryWrapper(gym.Wrapper):
         finally:
             self.recorder.close()
             self.telemetry.close()
+            if self.policy_probe is not None:
+                close = getattr(self.policy_probe, "close", None)
+                if callable(close):
+                    close()
             self.env.close()

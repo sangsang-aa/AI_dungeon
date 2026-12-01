@@ -850,3 +850,147 @@
   - 把“跑出房间”当 demo 限制忽略（否决：直接破坏任务定义）；
   - 只在评估侧过滤、不改环境（否决：训练仍会学逃逸）；
   - 加全局硬房间守卫阻止所有 OOD（否决：用户明确要保留泛化实验）。
+
+---
+
+## ADR-045 P3 难度面板：additive policy 遥测 + 控制台侧危险度
+
+- **日期**：2026-11-30　**状态**：已采纳（用户批准实现范围；要求编号避开已被占用的 ADR-044）　**前置**：ADR-032 / ADR-042 / ADR-043 / ADR-044
+- **背景**：
+  - NEXT 任务 1 是 P3 难度面板；上一次方案误用 ADR-044，与用户已落盘的「固定 runtime 战斗房间」冲突，本 ADR 改用 ADR-045，**不覆盖 ADR-044**。
+  - 之前验收写成「三条指标」但实际列了 5 项，容易口径漂移，本 ADR 直接拆成 5 条清单。
+  - 范围只含 P3；P4、S3 重训、固定房间实现均不启动；不碰 C# / obs schema / reward / 封门。
+- **决定**：
+  1. **Policy payload 只做 additive**：`schema` 保持 `etggym.step.v1`，不升 v2。新增可选 `policy` 对象：
+     ```json
+     "policy": {
+       "valid": true,
+       "entropy": 0.42,
+       "value": 1.83,
+       "move_probs": [/* 9 个 */],
+       "roll_probs": [/* 2 个 */]
+     }
+     ```
+     `receiver.validate` 只校验必需 key，额外字段不报错；旧 payload 无 `policy` 必须照常通过，控制台显示 `--`。
+  2. **零成本条件**：只有 `telemetry.enabled` 且 probe 已 `attach(model)` 才计算。`--no-udp` 或控制台未连接时**完全跳过** `model.policy.forward()`。控制台在线由本地 UDP 心跳判定（控制台定时向 8768 发 `P3PING`，probe 超过 2s 未收到心跳即视为未连接）；probe 不进入 C# / obs schema / reward。
+  3. **probe 语义**：每 10 个决策步一次（15Hz ≈1.5Hz，落在 1–5Hz）；统一对 **step 后的当前 obs**（`TelemetryWrapper.step()` 拿到 `env.step()` 返回的 obs）计算；`torch.no_grad()`；所有输出做 NaN/Inf 兜底，失败时写 `policy.valid=false`，不抛错、不影响训练。
+  4. **danger 公式（0–100）**：在控制台侧由精简 payload 计算，不改 obs schema，玩家半径固定 0.5m。
+     - `d_eff = max(0, 最近子弹中心距 - 0.5)`
+     - `n_near = clamp(1 - d_eff / 4.0, 0, 1)`
+     - `n_count = clamp(2m 内子弹数 / 10, 0, 1)`
+     - `closing = v_bullet · (player - bullet) / d`，`tti = d_eff / closing`（closing<=0 视为 inf）；`n_tti = clamp(1 - min(tti) / 1.5, 0, 1)`
+     - `n_hp = clamp(1 - hp / max_hp, 0, 1)`
+     - `danger = round(100 * (0.4*n_near + 0.3*n_count + 0.2*n_hp + 0.1*n_tti), 1)`
+     - smoke 阈值：近弹夹具（0.5m、3 弹在 2m 内、HP=1/3、closing>0）`danger>=70`；远弹夹具（8m、0 弹在 2m、满血）`danger<=20`；`near - far >= 30`。
+  5. **性能口径**：2000 步离线基准，probe 每 10 步一次；baseline 是**无 probe 的同一循环**（不是空循环）；GPU 计时前后 `torch.cuda.synchronize()`；warmup 后跑 3 次取中位数，输出 `overhead_pct`；`<5%` 才 pass。
+  6. **p3_smoke 不碰游戏**：不启动游戏、不跑训练/评估；可加载 `artifacts/ppo/ckpt_1501789.zip` 做纯离线 forward；验证 1–5Hz、danger near/far、旧 payload、无 probe payload、probe 开销；输出 `artifacts/p3_smoke.json`，`pass=true` 才算完成。
+- **验收（5 条清单）**：
+  1. 危险度、策略不确定度、V(s)、move/roll 动作分布在控制台 1–5Hz 更新（probe 每 10 决策步 ≈1.5Hz）。
+  2. danger 近弹 `>=70`、远弹 `<=20`、`near-far >=30`。
+  3. 旧 payload（无 `policy`）与 `--no-udp` 照常工作；`receiver.validate` 不因额外字段报错；`policy` 缺失时面板显示 `--`。
+  4. 2000 步离线基准 `overhead_pct < 5%`（同一循环 baseline、warmup 后 3 次中位数、GPU 同步）。
+  5. `scripts/p3_smoke.py` 输出 `artifacts/p3_smoke.json` 且 `pass=true`；全过程不启动游戏、不训练、不评估。
+- **后果**：
+  - 新增 `python/etg_gym/policy_probe.py`、`scripts/p3_smoke.py`；修改 `telemetry.py` / `wrappers.py` / `train_ppo.py` / `console/app.py` / `console/ui.py` / `scripts/console.py`（心跳）；新增 UDP 8768 心跳（只收控制台在线状态，不传观测）。
+  - `STATE.md` / `NEXT.md` / `SESSION_LOG.md` / `GLOSSARY.md` / `README.md` / `S2.5-console.md` 的 P3 勾选与口径同步由用户负责（用户明确只负责 review、验收口径和文档一致性）。
+  - 不改 C#、obs schema、payload schema 版本、reward、封门；不改 ADR-044 及其任务文档。
+- **否决的替代**：
+  - 把 `schema` 升到 v2（旧控制台会全部判 bad，破坏 P2 冻结口径）；
+  - 把 probe 放进 C# 或 obs schema（违反 ADR-032，且旧 ckpt 不兼容）；
+  - 在 `TelemetryWrapper.step()` 每步都跑 policy forward（开销不可控，违反 <5%）；
+  - 依赖 UDP `sendto` 成功当作「控制台在线」（UDP 无连接语义，无法判定）；
+  - 现在做 P4、固定房间或 S3 重训（用户明确只做 P3）。
+
+## ADR-046 P3 面板升级：时间序列曲线卡片（TensorBoard 风格）
+
+- **日期**：2026-11-30　**状态**：已采纳（用户提供 TensorBoard 卡片风格参考图，明确「我想要这样的风格」）　**前置**：ADR-045 / ADR-032
+- **背景**：
+  - 1 局实机 eval 后用户反馈：P3 面板的瞬时柱状图与「探针」文字重叠、只在翻滚瞬间可见、读不出趋势。
+  - 诊断两个独立根因：(1) `ConsoleState._sync_hp` 每帧把缺失的 `policy` 写成 None，而 probe 每 10 步才发一次，导致面板在「有分布 / `--`」间逐帧闪烁；(2) `_probs` 按值数量均分面板宽度，roll 两值每柱 303px，柱高上限 14px、零概率柱不可见。
+  - 用户给出 TensorBoard 风格参考图（深色卡片 + 彩色标题 + 网格 + 半透明填充曲线 + 彩色 y 轴刻度 + 圆角 x 轴刻度），要求按此风格实现。
+- **决定**：
+  1. **视觉风格（锁定参考图口径）**：保持 1280×720、左侧点阵地图不动；右侧面板下半区放 2×2 曲线卡片：
+     - Danger（珊瑚 `#e6785c`，固定纵轴 0–100）、不确定度 H(N)（青 `#78d0e0`，0–1）、V(s)（琥珀 `#e8bc6c`，自动量程并标注 min/max）、动作分布热力图（青，时间 × 9 方向，颜色深浅 = 概率）。
+     - 每张卡片：圆角深色底、左上彩色标题、右上当前值、 faint 网格线、半透明填充曲线、左侧带色 y 刻度标签、底部圆角 x 刻度。纯 Pygame，不引入新依赖。
+  2. **历史缓冲（控制台侧）**：`ConsoleState` 新增有界时间序列，按 payload 的 `t` 滑动 60s 窗口；`danger` 每 step 采样（15Hz），`entropy`/`value`/`move_probs` 仅在带 `policy` 的帧采样（≈1.5Hz），各按自身时间戳入列，不重采样对齐；每局 reset 清空，不跨局累积。
+  3. **修闪烁（口径收紧）**：同局内 `policy` 字段缺失时 latch 上一有效值；只有「本局从未收到过 policy」才显示 `--`。ADR-045 验收 3 的「policy 缺失时面板显示 `--`」据此精确为「本局从未收到 policy 时显示 `--`」，ADR-045 原文不改。
+  4. **布局约束**：`_probs` 横条随图表替换移除，不再与「探针」文字抢位；P2 既有 11 行指标、地图、日志带不变。
+- **验收（5 条）**：
+  1. 喂 30 帧序列：danger 历史 30 点、policy 历史 3 点（每 10 帧一次），60s 时间窗滚动正确。
+  2. latch：policy 缺失帧不闪 `--`；全新 episode 无 policy 仍显示 `--`。
+  3. reset 后历史清空，不串局。
+  4. headless 渲染 2×2 卡片无异常、元素不重叠（布局常量断言 + 渲染检查）。
+  5. `p3_smoke.py` 保留原 18 项全绿 + 新增检查通过，输出 `pass=true`；不启动游戏、不训练、不评估。
+- **后果**：
+  - 新增 `python/console/charts.py`；修改 `console/app.py`（历史缓冲 + latch）、`console/ui.py`（2×2 卡片布局）、`scripts/p3_smoke.py`（新增检查）。
+  - 不改 C#、obs schema、payload schema 版本、`etggym.step.v1`、probe 频率/开销口径、reward、封门；不做 P4、固定房间、S3 重训。
+  - `STATE.md` / `NEXT.md` / `SESSION_LOG.md` / `GLOSSARY.md` / `README.md` / `S2.5-console.md` 的 P3 口径同步仍由用户负责。
+- **否决的替代**：
+  - 把历史累积放进 C# 或 payload（违反 ADR-032，改 schema）；
+  - 新增第二窗口或改窗口尺寸（破坏 P2 冻结的 1280×720 口径）；
+  - 把 danger/policy 重采样到同一时间轴（抹掉 15Hz vs 1.5Hz 的真实采样差异）；
+  - 用 matplotlib / 浏览器内嵌图（新依赖 + 进程边界，违反只读单窗口约束）。
+
+## ADR-047 P3 面板窗口放大 + 三栏布局（左地图 / 中数据 / 右图）
+
+- **日期**：2026-11-30　**状态**：已采纳（用户两次纠正后定稿：先否掉 1280×720 的拥挤卡片，再否掉「竖排四图」，明确「像参考图一样，数据在中间，图在右侧」）　**前置**：ADR-046 / ADR-045
+- **背景**：
+  - ADR-046 的 2×2 卡片在实际运行中每张仅 347×78，四张挤在右下角，曲线幅度与刻度读不清。
+  - 用户给出 RL Baselines3 Zoo 的 PPO 监控面板参考图：**左侧数据列 + 右侧多张曲线图**的分区风格。
+  - 中间方案（1600×900 + 右侧竖排四张细条）被用户否决：「不是这样……数据在中间，图在右侧」。据此改为三栏布局。
+- **决定**：
+  1. **窗口尺寸**：`ui.WIDTH/HEIGHT` 从 1280×720 改为 **1600×900**；仍单窗口、只读、纯 Pygame，不开第二窗口。这是对 ADR-046「保持 1280×720」边界的**明确覆盖**，仅此一项尺寸口径变更；其余冻结项（P2 地图 512×512、UDP 8767 只读、11 行状态语义、日志带）不变。
+  2. **三栏布局**（参考图分区）：
+     - **左栏**：地图 `MAP_RECT=(20,60,512,512)` 与图例不动（P2 冻结）。
+     - **中栏（数据）**：`DATA_LEFT=548`、`DATA_WIDTH≈336`，从标题下方起排 11 行状态（局数/步数/奖励/存活/生命/受伤/死亡/敌人/子弹/序列缺口/包/秒），下方分隔线后列 4 行策略当前值（危险度/不确定度/V(s)/移动分布）。全部数值集中中间列，不散落在图表区。
+     - **右栏（图）**：`CHARTS_LEFT=896`、`CHARTS_WIDTH=1600-896-20=684`，**2×2 四张大卡**（不再是竖排细条）：Danger（珊瑚，0–100）、不确定度（青，0–1）、V(s)（琥珀，自动量程）、移动分布热力图（青，时间×9 方向）。卡约 `(684-10)/2≈337` 宽、`(LOG_TOP-60-10)/2≈385` 高，较 ADR-046 的 347×78 纵向放大约 5 倍。
+     - 底部日志带横贯整窗，`LOG_TOP≈846`。
+  3. **卡片绘制**：`charts.py` 的 `draw_line_card`/`draw_heatmap_card` 接口不变；曲线、刻度、网格、热图语义与 ADR-046 一致。
+- **验收（4 条）**：
+  1. `ui.WIDTH==1600` 且 `HEIGHT==900`；三栏不重叠（`MAP_RECT` 右 < `DATA_LEFT` < `CHARTS_LEFT`）；右栏四卡 2×2，同行两卡 x 不同、同列两卡 y 不同，四卡互不重叠且都在窗口内、末行底 < 日志带顶。
+  2. headless 渲染（喂真实录制帧）三栏均在窗口内、数值集中中栏、四卡标题/刻度可读、曲线与热图有真实数据。
+  3. `p3_smoke.py` 保留原 26 项全绿 + 新增布局断言通过，`pass=true`；`p2_smoke.py` 10/10 不回归（P2 数据语义不变）。
+  4. 不启动游戏、不训练、不评估、不碰 C# / obs schema / payload schema / reward / 封门；不做 P4、固定房间、S3 重训。
+- **后果**：
+  - 修改 `python/console/ui.py`（尺寸与三栏布局）、`scripts/p3_smoke.py`（新增布局断言）。`charts.py` 接口不变、`app.py` 历史缓冲/latch/采样率口径不变。
+  - 控制台进程需重启后新布局才生效；旧 1280×720 / 竖排版截图为历史证据，不作新口径。
+  - 文档同步（`STATE.md` / `NEXT.md` / `SESSION_LOG.md` / `GLOSSARY.md` / `README.md` / `S2.5-console.md`）仍由用户负责。
+- **否决的替代**：
+  - 右侧竖排四张细条（用户实看预览后明确否决）；
+  - 1920×1080 + 2×2 大卡（占屏过大，用户选 1600×900）；
+  - 新增第二窗口或 matplotlib / 浏览器（违反单窗口只读约束）；
+  - 缩小左侧地图给图表让位（P2 冻结的 512×512 地图口径不变）。
+
+## ADR-048 移动分布改为 3×3 方向盘（罗盘）
+
+- **日期**：2026-12-01　**状态**：已采纳（用户看 ADR-047 面板后反馈「移动分布这一栏看不懂」，在三个方案中选「换成 3×3 方向盘」）　**前置**：ADR-047 / ADR-046 / ADR-045
+- **背景**：
+  - 当前 `draw_heatmap_card` 是「时间 × 9 方向」热力图：纵轴 9 行无方向标签、颜色深浅无图例、看不出当前策略在往哪走，用户明确表示看不懂。
+  - 三个候选（热力图加标注 / 3×3 方向盘 / 两者都要）中用户选定方向盘：一眼看懂当前策略，接受失去历史趋势。
+- **决定**：
+  1. **第 4 张卡由时间热力图改为 3×3 方向盘**：`charts.py` 新增 `draw_compass_card(surface, rect, probs, ...)`，在卡片矩形内画 3×3 九宫格罗盘：
+     - 位置映射（`DIR8_VECTORS`，y 正向上，ADR-039 冻结）：
+       ```
+       ┌─────┬─────┬─────┐
+       │ ↖ 8 │ ↑ 1 │ ↗ 2 │
+       │← 7  │ 停0 │ → 3 │
+       │ ↙ 6 │ ↓ 5 │ ↘ 4 │
+       └─────┴─────┴─────┘
+       ```
+     - 每格显示方向箭头 + 该方向概率（百分比，如 `→ 97%`）；底色深浅 = 概率（青色 ramp，与 ADR-046 `MOVE_HEAT` 一致），主色高亮当前最大概率格。
+     - 无 `policy` 时九格显示 `--`，不报错（沿用 ADR-045/046 latch 口径）。
+  2. **数据不变**：仍取 `policy.move_probs[0..8]`（0=停、1..8=Dir8），不重采样、不改 probe 频率/schema、不写回 payload；不再使用 `history.move_probs` 时间列（列保留在 app 中但 UI 不画，避免改 ADR-046 缓冲口径）。
+  3. **UI 接线**：`ui.py` 第 4 张卡从 `draw_heatmap_card` 改为 `draw_compass_card`，传入 `snap["policy"]["move_probs"]`（非历史序列）；其余三张曲线卡、三栏布局、1600×900 不变。
+- **验收（4 条）**：
+  1. 九宫格方向映射与 `DIR8_VECTORS` 一致（6 个对角/轴向箭头 + 停），当前最大概率格被高亮且箭头与 index 对应。
+  2. 概率显示与 `move_probs` 数值一致（百分比四舍五入），无 policy 时九格显示 `--`。
+  3. `p3_smoke.py` 保留原 29 项全绿 + 新增方向盘检查（方向映射/高亮/概率文本/无数据兜底）通过，`pass=true`；`p2_smoke.py` 10/10、`unittest` 10/10 不回归。
+  4. 不启动游戏、不训练、不评估、不碰 C# / obs schema / payload schema / reward / 封门；不做 P4、固定房间、S3 重训。
+- **后果**：
+  - 修改 `python/console/charts.py`（新增 `draw_compass_card`）、`python/console/ui.py`（第 4 卡接线）、`scripts/p3_smoke.py`（新增检查）。`app.py` 数据缓冲不变。
+  - 失去移动分布的时间趋势（用户明确接受）；其余三张时间曲线卡不变。
+  - 文档同步由用户负责。
+- **否决的替代**：
+  - 保留热力图仅加方向标签/色阶图例（用户未选）；
+  - 方向盘 + 热力图上下叠放（用户未选；卡片内空间不足）；
+  - 把方向概率塞进中间数据列（会破坏 ADR-047 三栏数据/图分区）。

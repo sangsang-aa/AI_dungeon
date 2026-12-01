@@ -40,6 +40,7 @@ def pack_step(
     info: dict[str, Any] | None = None,
     episode: int = 0,
     msg_type: str = "step",
+    policy: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Build the compact payload from a C# v2 observation dict.
 
@@ -49,7 +50,8 @@ def pack_step(
 
     ``msg_type`` is ``"step"`` (default) or ``"reset"``; P1 callers that omit
     the new args keep the exact same step payload plus the additive fields
-    ``schema`` / ``episode``.
+    ``schema`` / ``episode``. ADR-045 adds an optional ``policy`` object; it is
+    omitted entirely when not supplied, so old payloads stay byte-compatible.
     """
     player = raw.get("player") or {}
     room = raw.get("room") or {}
@@ -74,7 +76,7 @@ def pack_step(
         except (TypeError, ValueError):
             action_list = []
 
-    return {
+    payload: dict[str, Any] = {
         "schema": SCHEMA,
         "type": msg_type,
         "episode": int(episode),
@@ -107,6 +109,11 @@ def pack_step(
         },
         "sent_at": round(time.time(), 4),
     }
+    # ADR-045: additive only. Existing consumers (and receiver.validate) keep
+    # working when this field is absent, so no schema version bump is needed.
+    if policy is not None:
+        payload["policy"] = policy
+    return payload
 
 
 class Telemetry:
@@ -154,11 +161,12 @@ class Telemetry:
         reward: float = 0.0,
         info: dict[str, Any] | None = None,
         episode: int = 0,
+        policy: dict[str, Any] | None = None,
     ) -> bool:
         """Send one step datagram. Disabled mode is a true zero-cost no-op."""
         if not self.enabled:
             return False
-        return self._emit(pack_step(raw, action, reward, info, episode, "step"))
+        return self._emit(pack_step(raw, action, reward, info, episode, "step", policy))
 
     def send_reset(
         self,

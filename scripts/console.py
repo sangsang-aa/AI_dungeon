@@ -27,6 +27,8 @@ def main() -> int:
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8767)
     ap.add_argument("--fps", type=int, default=30)
+    ap.add_argument("--probe-port", type=int, default=None,
+                    help="ADR-045 heartbeat port for the P3 policy probe")
     ap.add_argument("--window-pos", default=None,
                     help="SDL_VIDEO_WINDOW_POS value, e.g. '1920,0' for a second monitor")
     args = ap.parse_args()
@@ -36,6 +38,7 @@ def main() -> int:
 
     from console.app import ConsoleApp
     from console.ui import set_dpi_awareness
+    from etg_gym.policy_probe import HEARTBEAT_PORT, HeartbeatSender
 
     set_dpi_awareness()
     try:
@@ -46,7 +49,12 @@ def main() -> int:
               file=sys.stderr)
         return 2
     print(f"[console] listening on udp {args.host}:{args.port} (read-only)")
-    app.run(fps=args.fps)
+    heartbeat = HeartbeatSender(port=args.probe_port or HEARTBEAT_PORT)
+    heartbeat.start()
+    try:
+        app.run(fps=args.fps)
+    finally:
+        heartbeat.stop()
     return 0
 
 
