@@ -1,6 +1,6 @@
 # AGENTS.md — 项目工作协议
 
-> 任何 AI 或人接手本项目，先读这里，再读 `docs/00-status/STATE.md` 和 `docs/00-status/NEXT.md`。
+> 任何 AI 或人接手本项目，先读 `START_HERE.md`（当前唯一入口），再读本文件、`docs/00-status/STATE.md` 和 `docs/00-status/NEXT.md`。
 > 目标：让项目在上下文压缩、换会话、换人之后仍能继续。
 
 ---
@@ -15,11 +15,12 @@
 
 按顺序读：
 
-1. `docs/00-status/STATE.md` — 现在在哪
-2. `docs/00-status/NEXT.md` — 下一步做什么
-3. `docs/00-status/DECISIONS.md` — 为什么这么做（至少读最近 10 条）
-4. `docs/00-status/GLOSSARY.md` — 术语
-5. 当前阶段相关：`docs/20-tasks/S2.5-console.md`、`docs/20-tasks/S3-ppo.md`
+1. `START_HERE.md` — 当前唯一路径
+2. `docs/00-status/STATE.md` — 现在在哪
+3. `docs/00-status/NEXT.md` — 下一步做什么
+4. `docs/00-status/DECISIONS.md` — 为什么这么做（至少读最近 10 条）
+5. `docs/00-status/GLOSSARY.md` — 术语
+6. 当前阶段相关：`docs/20-tasks/S2.5-console.md` §7（P4）、`docs/20-tasks/S3-fixed-arena.md`；`docs/20-tasks/S3-ppo.md` 仅作历史
 
 然后用 **5 句话**复述：
 
@@ -63,6 +64,7 @@
 
 | 内容 | 路径 |
 |---|---|
+| **当前唯一入口** | `START_HERE.md` |
 | 文档导航 | `docs/README.md` |
 | 游戏 | `D:\steam\steamapps\common\Enter the Gungeon` |
 | 插件源码 | `game/EtgGym/` |

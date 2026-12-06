@@ -62,8 +62,10 @@ class SessionRecorder:
         root: Path | str | None = None,
         meta: dict[str, Any] | None = None,
         flush_every: int = 100,
+        run_kind: str | None = None,
     ) -> None:
         self.enabled = bool(enabled)
+        self.run_kind = run_kind  # ADR-049: additive field in recorded JSONL
         self.root = Path(root) if root is not None else DEFAULT_SESSIONS_ROOT
         self.session_dir: Path | None = None
         self.episode_file: Path | None = None
@@ -129,7 +131,8 @@ class SessionRecorder:
         if not self.enabled or self._handle is None:
             return False
         try:
-            payload = pack_step(raw, action, reward, info, episode, msg_type, policy)
+            payload = pack_step(raw, action, reward, info, episode, msg_type,
+                                policy, run_kind=self.run_kind)
             self._handle.write(json.dumps(payload, separators=(",", ":")) + "\n")
             self.steps_written += 1
             self._since_flush += 1

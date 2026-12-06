@@ -927,3 +927,26 @@
 - **NEXT.md 重排**：P3 从任务 1 移入“已完成”区（不占名额）；P4 → 任务 1、固定房间 → 任务 2；顶部阶段/总目标与「最多 3 个待办任务」口径同步。
 - **`p3_smoke.json`**：`adr` 保持 `ADR-045`（probe 基线 ADR），面板迭代 ADR-046/047/048 不改此字段。
 - 用户复核的 4 处文档修正（`SESSION_LOG.md`、`S2.5-console.md`、`S3-fixed-arena.md`、`S3-failure.md`）一并提交；未改代码，未跑训练/评估。
+
+---
+
+## 2026-12-06 建立当前唯一入口（解决文档零散）
+
+- **新增根目录 `START_HERE.md`**：只做导航，不复制状态；给出当前阶段、按顺序读的 8 个入口、按问题查表、证据路径、文档分工。
+- **入口接线**：
+  - `AGENTS.md` 开场改为先读 `START_HERE.md`；启动顺序加入 START_HERE；路径表加“当前唯一入口”。
+  - `docs/README.md` 顶部和阅读顺序加入 START_HERE；目录树补全；当前任务入口改为 P4 §7 + 固定房间。
+  - `STATE.md` “文档与学习”加入 START_HERE；S3 历史链接补全。
+  - `NEXT.md` 把已完成的 P3 移入“已完成”，当前任务只剩 P4、固定房间。
+- **路径审计**：旧路径 `docs/STATE.md` 等只存在于 README 旧路径映射表；当前文档引用未发现新的断链（`README.md` 被检查器按根目录误报为缺失，属工具误报）。
+- **未改代码，未跑训练/评估。**
+
+---
+
+## 2026-12-06 P4 启停 + 回放（ADR-049）
+
+- **ADR 先行**：用户有条件批准 7 点，全部写入 ADR-049 后才编码（stop.flag 作用域 / `run_kind` 防 eval 误判 / 回放双根 + 状态清空 / callback 跳过 eval / 假进程 smoke / 模型选择不 load）。窗口尺寸修复与 ADR 同提交 `8d0ca90`。
+- **实现**：新增 `python/console/process.py`（每 run 独立目录 + Popen + 本 run flag + 30s 只杀自己 PID）、`python/console/replay.py`（双根 15Hz 虚拟时钟）；`train_ppo.py` 加 `--stop-file`/`--run-id` + `StopFlagCallback`（每 64 步、跳 eval、真实步数 ckpt、`train_stop.json`）；telemetry/recorder 加 additive `run_kind`；`app.py`/`ui.py`/`console.py` 加控制条、键盘操作、回放状态机。
+- **验收**：`artifacts/p4_smoke.json pass=true` 24/24（含 ADR-049 14 条）；`p2_smoke` 10/10、`p3_smoke` 31/31 不回归。假子进程验证 stop/超时，无游戏、无真实训练、无 eval、无 8765。
+- **文档**：本轮 P4 状态同步是在用户新建的 `START_HERE.md` 与入口文档改动基础上做的，未覆盖其导航内容；RUNBOOK 新增 §18。
+- **边界保持**：未训练、未跑 20 局正式 eval、未碰 C#/obs schema/reward/封门；固定房间与 S3 重训未开始。

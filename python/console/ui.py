@@ -26,6 +26,7 @@ CHARTS_WIDTH = WIDTH - CHARTS_LEFT - 20  # 684
 LOG_TOP = 846                      # ADR-047: log strip at window bottom
 CHART_TOP = 60                     # first chart row top
 CHART_GAP = 10                     # gap between the 2x2 cards
+CTRL_RECT = (20, 600, 512, 190)    # ADR-049: P4 controls below map, above log strip
 FONT_PATH = Path("C:/Windows/Fonts/msyh.ttc")
 
 ZH = {
@@ -105,6 +106,37 @@ def _probs(surface: Any, font: Any, label: str, values: list[float],
                                      max(2, slot - 2), height))
 
 
+def draw_controls(screen: Any, snap: dict[str, Any], font: Any, small: Any) -> None:
+    """ADR-049: P4 control strip in the empty left column below the map."""
+    import pygame
+
+    x, y, w, h = CTRL_RECT
+    pygame.draw.rect(screen, (18, 22, 28), pygame.Rect(x, y, w, h))
+    pygame.draw.rect(screen, COL_GRID, pygame.Rect(x, y, w, h), 1)
+    _text(screen, font, "P4 控制 / Controls", x + 10, y + 8, (120, 210, 210))
+    ctrl = snap.get("controls") or {}
+    lines = [
+        f"↑↓ 模型: {ctrl.get('model', '--')}",
+        f"活动: {snap.get('activity', 'idle')}",
+        f"训练: {ctrl.get('train_status', 'idle')}",
+        f"回放: {ctrl.get('replay_label', '--')} {ctrl.get('replay_progress', '')}",
+        "Enter 启停  S 停止  R 回放",
+        "Space 暂停  ←→ 跳 5s  Esc 退出",
+    ]
+    for index, line in enumerate(lines):
+        _text(screen, small, line[:70], x + 10, y + 34 + index * 22,
+              (195, 205, 215))
+    fraction = ctrl.get("replay_progress_frac")
+    if isinstance(fraction, (int, float)):
+        bar_w = w - 20
+        pygame.draw.rect(screen, (40, 50, 60), pygame.Rect(x + 10, y + h - 16, bar_w, 8))
+        pygame.draw.rect(
+            screen, (110, 220, 130),
+            pygame.Rect(x + 10, y + h - 16,
+                        int(bar_w * max(0.0, min(1.0, float(fraction)))), 8),
+        )
+
+
 def draw(screen: Any, state: Any, font: Any = None) -> None:
     """Render one full 1600x900 frame from a ConsoleState snapshot (ADR-047)."""
     import pygame
@@ -135,6 +167,7 @@ def draw(screen: Any, state: Any, font: Any = None) -> None:
 
     legend = "  ".join(f"{lang[k]}" for k in ("wall", "enemy", "bullet", "player"))
     _text(screen, small, legend, MAP_RECT[0], 578, (140, 150, 165))
+    draw_controls(screen, snap, font, small)  # ADR-049
 
     # ADR-047 middle column: all numeric data (episode metrics + policy now).
     rows = [

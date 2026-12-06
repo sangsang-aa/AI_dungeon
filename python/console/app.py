@@ -74,12 +74,25 @@ class ConsoleState:
         self.bad_reasons: dict[str, int] = {}
         self._packet_times: deque[float] = deque()
         self.last_reset: dict[str, Any] | None = None
+        # ADR-049: additive telemetry run_kind (train/eval/replay/None) and
+        # whether this console launched the active training process.
+        self.run_kind: str | None = None
+        self.local_train_active = False
+        self.replay_mode = False
+        # ADR-049: P4 control-strip view model, injected by ConsoleApp.
+        self.controls: dict[str, Any] = {}
 
     # ------------------------------------------------------------------
     # packet handling
     # ------------------------------------------------------------------
     def handle(self, payload: dict[str, Any]) -> None:
         """Apply one decoded payload to the state (valid packet)."""
+        # ADR-049: old payloads (no run_kind) deliberately clear the label so
+        # they are shown as "external live", never as "train: external".
+        # During replay the controller owns the label instead.
+        if not self.replay_mode:
+            kind = payload.get("run_kind")
+            self.run_kind = kind if kind in ("train", "eval", "replay") else None
         self.valid += 1
         now = time.monotonic()
         self.last_valid_recv = now
@@ -255,8 +268,45 @@ class ConsoleState:
     # ------------------------------------------------------------------
     # introspection
     # ------------------------------------------------------------------
+    # -- ADR-049 replay state isolation --------------------------------
+    def reset_session(self) -> None:
+        """Clear every episode/live field; keep logs and the control view."""
+        self.initialized = False
+        self.episode = 0
+        self.reset_t = 0.0
+        self.steps = 0
+        self.reward = 0.0
+        self.damage = 0.0
+        self.deaths = 0
+        self.hp = 0.0
+        self.max_hp = 0.0
+        self.hp_prev = None
+        self.death_count = 0
+        self.enemies = 0
+        self.bullets = 0
+        self.danger = 0.0
+        self.last_policy = None
+        for series in self.history.values():
+            series.clear()
+        self.seq_gap = 0
+        self.prev_seq = None
+        self.trail.clear()
+        self.last_payload = None
+        self.last_valid_recv = None
+        self.received = 0
+        self.valid = 0
+        self.bad = 0
+        self.bad_reasons.clear()
+        self._packet_times.clear()
+        self.last_reset = None
+        self.run_kind = None
+
     @property
     def age(self) -> float | None:
+        if self.replay_mode:
+            # ADR-049: replay uses a virtual clock; old sent_at must not make
+            # the panel look stale while frames are being replayed.
+            return 0.0
         if self.last_valid_recv is None:
             return None
         return time.monotonic() - self.last_valid_recv
@@ -267,6 +317,19 @@ class ConsoleState:
         if age is None:
             return "no-data"
         return "live" if age <= STALE_AFTER_S else "stale"
+
+    @property
+    def activity(self) -> str:
+        """ADR-049: never call an untagged or eval stream "train: external"."""
+        if self.replay_mode:
+            return "replay"
+        if self.run_kind == "train":
+            return "train: local" if self.local_train_active else "train: external"
+        if self.run_kind == "eval":
+            return "eval: external"
+        if self.run_kind == "replay":
+            return "replay"
+        return "external live" if self.status == "live" else "idle"
 
     def _policy_snapshot(self) -> dict[str, Any]:
         """ADR-045: stable view even when the payload has no policy field."""
@@ -326,6 +389,9 @@ class ConsoleState:
             "seq_gap": self.seq_gap,
             "packets_per_s": len(self._packet_times),
             "status": self.status,
+            "activity": self.activity,
+            "controls": dict(self.controls),
+            "run_kind": self.run_kind,
             "age": None if self.age is None else round(self.age, 3),
             "trail_len": len(self.trail),
             "channels": channels,
@@ -346,10 +412,23 @@ class ConsoleApp:
         udp_port: int = 8767,
         host: str = "127.0.0.1",
         headless: bool = False,
+        process: Any | None = None,
+        ckpt_root: Any | None = None,
+        replay: Any | None = None,
+        fps: int = 30,
     ) -> None:
         self.headless = bool(headless)
         self.state = ConsoleState()
         self.receiver = Receiver(port=udp_port, host=host)
+        # ADR-049: P4 owns at most one child training process and a model list.
+        self.process = process
+        self.ckpt_root = ckpt_root
+        self.replay = replay
+        self.fps = int(fps)
+        self._replay_accum = 0.0
+        self.models: list[dict[str, Any]] = []
+        self.model_index = 0
+        self._refresh_models()
         self._clock: Any = None
         self._screen: Any = None
         self._font: Any = None
@@ -389,8 +468,144 @@ class ConsoleApp:
             else:
                 self.state.handle(payload)
 
+    # -- ADR-049 P4 control surface ------------------------------------
+    def _refresh_models(self) -> None:
+        from .process import list_checkpoints
+        self.models = list_checkpoints(self.ckpt_root)
+        if self.models:
+            self.model_index = min(self.model_index, len(self.models) - 1)
+        else:
+            self.model_index = 0
+
+    @property
+    def selected_model(self) -> dict[str, Any] | None:
+        return self.models[self.model_index] if self.models else None
+
+    def start_training(self, timesteps: int = 100_000) -> bool:
+        """Start our own child with a run-scoped stop flag; never steal 8765."""
+        if self.process is None or self.process.active:
+            return False
+        model = self.selected_model
+        self.process.start(ckpt=model["path"] if model else None,
+                           timesteps=timesteps)
+        self.state.local_train_active = True
+        self.state.logs.append(f"{_ts()} train start run={self.process.run_id}")
+        return True
+
+    def stop_training(self) -> bool:
+        if self.process is None:
+            return False
+        ok = self.process.stop()
+        if ok:
+            self.state.logs.append(f"{_ts()} stop flag written")
+        return ok
+
+    def start_replay(self) -> bool:
+        """Enter replay with a clean state; the live receiver is gated in run()."""
+        if self.replay is None:
+            return False
+        if self.state.replay_mode:
+            self.exit_replay()
+            return True
+        if not self.replay.load():
+            self.state.logs.append(f"{_ts()} replay: no episode JSONL")
+            return False
+        self.state.reset_session()
+        self.state.replay_mode = True
+        self.state.run_kind = "replay"
+        self._replay_accum = 0.0
+        self.state.logs.append(
+            f"{_ts()} replay enter {self.replay.episode_path.name}"
+        )
+        return True
+
+    def exit_replay(self) -> None:
+        if self.replay is not None:
+            self.replay.unload()
+        self.state.replay_mode = False
+        self.state.reset_session()
+        self.state.logs.append(f"{_ts()} replay exit")
+
+    def replay_key(self, key: str) -> bool:
+        if not self.state.replay_mode or self.replay is None:
+            return False
+        if key == "space":
+            self.replay.toggle_pause()
+            return True
+        if key in ("left", "right"):
+            self.replay.seek(-5.0 if key == "left" else 5.0)
+            # ADR-049: seeking clears trail / last_policy / history / seq.
+            self.state.reset_session()
+            self.state.replay_mode = True
+            self.state.run_kind = "replay"
+            return True
+        if key == "escape":
+            self.exit_replay()
+            return True
+        return False
+
+    def sync_replay(self) -> None:
+        """Feed one payload per virtual 1/15s frame; never reads UDP."""
+        if not self.state.replay_mode or self.replay is None:
+            return
+        self._replay_accum += 1.0 / max(1, self.fps)
+        step_s = 1.0 / max(1.0, self.replay.hz)
+        while self._replay_accum >= step_s:
+            self._replay_accum -= step_s
+            payload = self.replay.next_payload()
+            if payload is None:
+                break
+            self.state.handle(payload)
+
+    def on_key(self, key: str) -> bool:
+        """Handle one Pygame key name; headless tests may call this directly."""
+        key = key.lower()
+        if key == "up":
+            self.model_index = max(0, self.model_index - 1)
+            return True
+        if key == "down":
+            self.model_index = (min(len(self.models) - 1, self.model_index + 1)
+                                if self.models else 0)
+            return True
+        if key in ("return", "enter"):
+            return self.start_training()
+        if key == "s":
+            return self.stop_training()
+        if key == "r":
+            return self.start_replay()
+        if key in ("space", "left", "right", "escape"):
+            return self.replay_key(key)
+        return False
+
+    def sync_controls(self) -> dict[str, Any]:
+        """Poll our child (never anyone else's) and refresh the UI view model."""
+        self.sync_replay()
+        model = self.selected_model
+        if self.process is not None:
+            was_active = self.state.local_train_active
+            status = self.process.poll()
+            self.state.local_train_active = self.process.active
+            if was_active and not self.process.active:
+                self.state.run_kind = None
+                entry = self.process.train_stop()
+                if entry:
+                    self.state.logs.append(
+                        f"{_ts()} train stopped ckpt={entry.get('ckpt')}"
+                    )
+        else:
+            status = "idle"
+        replaying = bool(self.state.replay_mode and self.replay is not None)
+        self.state.controls = {
+            "model": model["name"] if model else "--",
+            "train_status": status,
+            "replay_label": self.replay.label() if replaying else "--",
+            "replay_progress": self.replay.progress_text() if replaying else "",
+            "replay_progress_frac": self.replay.progress if replaying else None,
+        }
+        return self.state.controls
+
     def run(self, fps: int = 30) -> None:
-        """Live main loop: drain UDP, render, keep focus-free (P2 read-only)."""
+        """Live main loop: drain UDP, render, P4 keyboard controls."""
         if self.headless:
             raise RuntimeError("ConsoleApp(headless=True).run() is not supported; use pump()")
         import pygame
@@ -400,7 +615,7 @@ class ConsoleApp:
         # ADR-047: window size comes from the single source of truth in ui.py.
         # The old hardcoded (1280, 720) clipped the 1600x900 three-column layout.
         self._screen = pygame.display.set_mode((WIDTH, HEIGHT))
-        pygame.display.set_caption("ETG RL Console (read-only)")
+        pygame.display.set_caption("ETG RL Console (P4)")
         self._clock = pygame.time.Clock()
         self._running = True
         try:
@@ -408,7 +623,11 @@ class ConsoleApp:
                 for event in pygame.event.get():
                     if event.type == pygame.QUIT:
                         self._running = False
-                self._feed()
+                    elif event.type == pygame.KEYDOWN:
+                        self.on_key(pygame.key.name(event.key))
+                if not self.state.replay_mode:
+                    self._feed()
+                self.sync_controls()
                 draw(self._screen, self.state, self._font)
                 pygame.display.flip()
                 self._clock.tick(fps)
@@ -417,6 +636,10 @@ class ConsoleApp:
 
     def close(self) -> None:
         self._running = False
+        if self.process is not None:
+            self.process.close()  # never kill a child we did not start
+        if self.replay is not None:
+            self.replay.unload()
         self.receiver.close()
         if not self.headless:
             try:

@@ -1,0 +1,99 @@
+# START HERE — 当前唯一路径
+
+> 更新时间：2026-12-06
+> 本文件只做导航，不存状态。状态以 `docs/00-status/STATE.md` + `docs/00-status/NEXT.md` + `docs/00-status/DECISIONS.md` 为准。
+
+---
+
+## 1. 现在在哪
+
+```text
+P3 ✅ 完成（ADR-045~048）
+  -> P4 ✅ 完成（ADR-049，最后一个插件任务）
+  -> 固定 runtime 战斗房间（下一个）
+  -> S3 重新训练
+```
+
+关键事实：
+
+- P3 离线验收：`artifacts/p3_smoke.json` → `pass=true`，31/31，`overhead_pct=1.903%`。
+- P3 实机显示验收：1 局确定性 eval；policy 1–2 秒出现；`artifacts/p3_live_panel.png`。
+- P4 离线验收：`artifacts/p4_smoke.json` → `pass=true`，24/24；P2 10/10、P3 31/31 不回归。
+- S3-C 当前判定：❌ 失败（卡门 + 门未关；旧 53.5/59.9 作废）。
+- 固定房间跑通前：不训练、不跑 20 局正式 eval。
+
+---
+
+## 2. 按顺序读（唯一路径）
+
+1. `AGENTS.md` — 工作协议
+2. `docs/00-status/STATE.md` — 现在在哪
+3. `docs/00-status/NEXT.md` — 下一步做什么
+4. `docs/00-status/DECISIONS.md` — 最近 ADR（P3：ADR-045~048；P4：ADR-049；固定房间：ADR-044）
+5. 当前任务文档：
+   - P4：`docs/20-tasks/S2.5-console.md` §7
+   - 固定房间：`docs/20-tasks/S3-fixed-arena.md`
+6. 证据：
+   - P3：`artifacts/p3_smoke.json`、`artifacts/p3_live_panel.png`、`artifacts/p3_cards_render.png`
+   - P4：`artifacts/p4_smoke.json`
+   - S3 失败：`docs/30-reports/S3-failure.md`
+7. 操作命令：`docs/40-ops/RUNBOOK.md`（P3 见 §17；P4 见 §18）
+8. 历史：`docs/00-status/SESSION_LOG.md`、`docs/30-reports/S3-report.md`
+
+---
+
+## 3. 按问题查
+
+| 我想知道 | 看哪里 |
+|---|---|
+| 现在做到哪了 | `docs/00-status/STATE.md` |
+| 下一个任务是什么 | `docs/00-status/NEXT.md` |
+| P4 做了什么、怎么验收 | `docs/20-tasks/S2.5-console.md` §7；ADR-049；`artifacts/p4_smoke.json` |
+| P3 做了什么、怎么验收 | `docs/20-tasks/S2.5-console.md` §6；`artifacts/p3_smoke.json` |
+| P3 / P4 的 ADR | `docs/00-status/DECISIONS.md` ADR-045~048 / ADR-049 |
+| 为什么 S3 不算通过 | `docs/30-reports/S3-failure.md` |
+| 旧 S3 结果/历史 | `docs/20-tasks/S3-ppo.md`、`docs/20-tasks/S3-C-recovery.md`、`docs/20-tasks/S3-C-reproduce.md`、`docs/30-reports/S3-report.md` |
+| 固定空房怎么做 | `docs/20-tasks/S3-fixed-arena.md` |
+| 怎么跑命令 | `docs/40-ops/RUNBOOK.md` |
+| 术语 | `docs/00-status/GLOSSARY.md` |
+
+---
+
+## 4. 证据路径（固定）
+
+| 内容 | 路径 |
+|---|---|
+| P3 离线验收 | `artifacts/p3_smoke.json` |
+| P3 实机面板 | `artifacts/p3_live_panel.png` |
+| P3 卡片渲染 | `artifacts/p3_cards_render.png` |
+| P4 离线验收 | `artifacts/p4_smoke.json` |
+| P2 控制台回归 | `artifacts/p2_console_smoke.json` |
+| S3-C 旧 20 局（作废） | `artifacts/ppo/s3_eval_v2_1501789.json` |
+| S3 固定 seed 5 局（作废） | `artifacts/ppo_fixedseed/s3_eval_fixedseed_5ep.json` |
+| 游戏日志 | `<游戏>\BepInEx\LogOutput.log` |
+
+---
+
+## 5. 文档分工（为什么看起来分散）
+
+| 文件 | 只负责 |
+|---|---|
+| `STATE.md` | 当前状态、看板、已知坑 |
+| `NEXT.md` | 最多 3 个下一步任务 + 验收 |
+| `DECISIONS.md` | 为什么这么做（ADR） |
+| `SESSION_LOG.md` | 只追加的会话历史 |
+| `20-tasks/` | 每个任务/阶段的方案与验收 |
+| `30-reports/` | 阶段报告与失败分析 |
+| `40-ops/RUNBOOK.md` | 命令与复现 |
+| `artifacts/` | 证据文件，不是文档 |
+
+> 不要在每个文件里重复完整状态；只更新 `STATE` / `NEXT` / `DECISIONS` / `SESSION_LOG`，其余文档链接过去。
+
+---
+
+## 6. 当前不要做
+
+- ❌ 不要在固定房间跑通前启动训练或 20 局正式 eval。
+- ❌ 不要把旧 S3 的 53.5/59.9 当通过。
+- ❌ 不要用 1-1 `Entrance` 房继续训练；先做固定 runtime 房间。
+- ❌ 不要运行时换角色、`QuickRestart` 重置、写存档。

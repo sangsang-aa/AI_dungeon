@@ -21,9 +21,11 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import sys
 import time
 import traceback
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -31,6 +33,7 @@ import gymnasium as gym
 import numpy as np
 import torch as th
 from stable_baselines3 import PPO
+from stable_baselines3.common.callbacks import BaseCallback
 from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.utils import set_random_seed
 
@@ -146,9 +149,11 @@ class ReconnectWrapper(gym.Wrapper):
 def build_env(args: argparse.Namespace, out: Path) -> tuple[ReconnectWrapper, PolicyProbe]:
     """Assemble the frozen wrapper chain and optional P1/P3 sinks."""
     base = EtgGymEnv(host=args.host, port=args.port, timeout=args.timeout)
-    telemetry = Telemetry(enabled=not args.no_udp, port=args.udp_port)
+    telemetry = Telemetry(enabled=not args.no_udp, port=args.udp_port,
+                          run_kind="train")
     recorder = SessionRecorder(
         enabled=bool(args.record),
+        run_kind="train",
         root=out / "sessions",
         flush_every=100,
         meta={
@@ -380,6 +385,61 @@ def log_snapshot(args: argparse.Namespace, offset: int) -> dict[str, Any]:
     return evidence
 
 
+class StopFlagCallback(BaseCallback):
+    """ADR-049: stop only for an explicitly supplied, run-scoped flag file.
+
+    Default CLI runs receive ``stop_file=None`` and never inspect any flag, so
+    a stale console flag can never stop an external training process.
+    """
+
+    CHECK_EVERY = 64  # decisions; negligible overhead, no algorithm change
+
+    def __init__(self, stop_file: Path | None = None, run_id: str | None = None,
+                 pid: int | None = None) -> None:
+        super().__init__(verbose=0)
+        self.stop_file = Path(stop_file).expanduser().resolve() if stop_file else None
+        self.run_id = run_id
+        self.pid = int(pid) if pid is not None else os.getpid()
+        self.stop_requested = False
+        self.requested_at: str | None = None
+        self._calls = 0
+
+    def _on_step(self) -> bool:
+        if self.stop_requested:
+            return False
+        if self.stop_file is None:
+            return True
+        self._calls += 1
+        if self._calls % self.CHECK_EVERY:
+            return True
+        if not self.stop_file.is_file():
+            return True
+        self.stop_requested = True
+        try:
+            self.requested_at = self.stop_file.read_text(encoding="utf-8").strip() or None
+        except OSError:
+            self.requested_at = None
+        if self.requested_at is None:
+            self.requested_at = datetime.now().isoformat(timespec="seconds")
+        print(f"[train_ppo] stop flag detected: {self.stop_file}", flush=True)
+        return False  # ends learn() early; main() then saves and skips eval
+
+    def record(self, out: Path, ckpt: Path) -> dict[str, Any]:
+        """Write train_stop.json beside the run flag; returns the payload."""
+        payload: dict[str, Any] = {
+            "run_id": self.run_id,
+            "pid": self.pid,
+            "requested_at": self.requested_at,
+            "ckpt": ckpt.name,
+            "num_timesteps": int(self.num_timesteps),
+            "reason": "console-stop-flag",
+        }
+        parent = self.stop_file.parent if self.stop_file is not None else out
+        parent.mkdir(parents=True, exist_ok=True)
+        write_json(parent / "train_stop.json", payload)
+        return payload
+
+
 def make_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--timesteps", type=int, default=100_000,
@@ -413,6 +473,11 @@ def make_parser() -> argparse.ArgumentParser:
     ap.add_argument("--full-eval-every", type=int, default=0,
                     help="run a full 20-episode eval every N added steps; 0 disables")
     ap.add_argument("--reconnect-attempts", type=int, default=3)
+    ap.add_argument("--stop-file", type=Path, default=None,
+                    help="ADR-049: run-scoped stop flag; default None means "
+                         "external CLI runs never check any flag")
+    ap.add_argument("--run-id", default=None,
+                    help="ADR-049: console run id recorded in train_stop.json")
     ap.add_argument("--log", type=Path, default=DEFAULT_LOG,
                     help="BepInEx log for paused/ts/decision-clock evidence")
     return ap
@@ -462,15 +527,27 @@ def main() -> int:
             f"chunk={args.chunk_size} timescale={args.timescale:.2f} device={device}"
         )
 
+        # ADR-049: callback exists but is inert unless a run-scoped flag is
+        # explicitly supplied. External CLI runs therefore never stop.
+        stop_cb = StopFlagCallback(args.stop_file, args.run_id)
         while int(model.num_timesteps) < target_step:
             chunk = min(args.chunk_size, target_step - int(model.num_timesteps))
             print(f"[train_ppo] learn({chunk}) reset_num_timesteps=False")
-            model.learn(chunk, reset_num_timesteps=False, tb_log_name="PPO")
+            model.learn(chunk, reset_num_timesteps=False, tb_log_name="PPO",
+                        callback=stop_cb)
 
             current_step = int(model.num_timesteps)
             ckpt = out / f"ckpt_{current_step}.zip"
             model.save(str(ckpt))
             saved_checkpoints.append(ckpt.name)
+
+            if stop_cb.stop_requested:
+                # ADR-049: stop skips quick/full eval entirely; the checkpoint
+                # uses the real num_timesteps, not a planned chunk boundary.
+                stop_payload = stop_cb.record(out, ckpt)
+                print(f"[train_ppo] graceful stop; skipped eval; "
+                      f"train_stop step={stop_payload['num_timesteps']}", flush=True)
+                break
 
             rew_mean, len_mean = policy_episode_stats(model)
             # ADR-040: 5 det + 5 smp after each chunk (v1 used 3 det + 2 smp).

@@ -1,11 +1,11 @@
 # 项目状态（STATE）
 
-> 这是项目的“唯一事实来源”。
+> 当前入口：`START_HERE.md`（导航）；本文件只存项目状态。
 > 每次会话结束更新；新会话先读它，不要靠聊天记录回忆。
 
 - **更新时间**：2026-12-06
-- **当前阶段**：**P3 ✅ → P4 → 固定战斗房间（runtime room）**——S3-C 暂定训练失败（卡门 + 门未关）；训练/评估继续暂停；P3 离线验收通过 + 1 局 eval 实机显示验收通过（`artifacts/p3_smoke.json pass=true` 31/31，`overhead_pct=1.903%`；已提交 `20540dd`），P4 是最后一个插件任务；固定房间源码调研已完成，见 `docs/20-tasks/S3-fixed-arena.md`
-- **一句话**：P0/P1/P2 + S3-A/B/D 已通过；S3-C 判定失败（卡门 + 门未关，旧数字作废）；P3 ✅ 完成（ADR-045~048：additive probe / TensorBoard 风格曲线 / 1600×900 三栏 / 3×3 方向盘），离线 31/31 + 实机显示验收通过，已提交 `20540dd`；之后 P4、固定 runtime 房间、S3 重训。历史证据见 `S3-report.md` / `S3-failure.md` / `SESSION_LOG.md`。
+- **当前阶段**：**P3 ✅ → P4 ✅ → 固定战斗房间（runtime room）**——S3-C 暂定训练失败（卡门 + 门未关）；训练/评估继续暂停；P4 离线验收 `artifacts/p4_smoke.json pass=true` 24/24（ADR-049；P2 10/10、P3 31/31 不回归）；插件任务全部完成，固定房间源码调研已完成，见 `docs/20-tasks/S3-fixed-arena.md`
+- **一句话**：P0/P1/P2 + S3-A/B/D 已通过；S3-C 判定失败（卡门 + 门未关，旧数字作废）；P3 ✅（ADR-045~048）、P4 ✅（ADR-049：run-scoped stop flag / additive `run_kind` / 双根回放状态隔离）均完成；下一步固定 runtime 房间、S3 重训。历史证据见 `docs/30-reports/S3-report.md` / `docs/30-reports/S3-failure.md` / `docs/00-status/SESSION_LOG.md`。
 
 ---
 
@@ -40,14 +40,14 @@
 | S2.5-P2 复审（Stage 9 Round 2） | ✅ 完成（R2 已修） | `implementation_readiness_report_round2.md`：上一轮 4 Blocker 2 修/1 部分/1 接口；新增 4 Blocker（near-wall fixture、106/101/5、reset 语义、`--no-udp` pass）已修 |
 | S2.5-P2 Pygame 控制台 MVP | ✅ **全部通过**（A/B/C/D） | ADR-032：`python/console/`（`map_view` 统一投影链 / `receiver` 校验 / `app` headless pump / `ui` 1280×720 + 中文字体回退英文）+ `scripts/console.py`（第二实例 exit 2）+ `scripts/p2_smoke.py` + `p1_live_wrap --no-udp/--session-root/--resets` + `p2_live_frame_check.py`。**A/B**：`p2_smoke` 10/10 全绿（3 帧手算逐格一致、四通道 sum>0、`ticks_per_s=46863`、`106/101/5`、reset `traj 50→0`、`episode=2`、首包无 reset log）。**实机 C**：45.01s/2019 obs/44.85 obs/s/0 重连/2 reset/UDP 发 2021/JSONL 2019 行；控制台开+点击后 game `paused=False ts=1`（diag 45/45、`[pix:tick]` 45/45），`[pix:watchdog-before]` 12×ts=0→after 12×ts=1；帧对照 3 帧 seq 5/1014/2024 逐格 diff=0、四通道非空（`p2_live_frame_check.json pass=true`）。首跑 `pass=false` 是采样口径假阴性（3×entry-before + 12×watchdog-before 被当稳态），5.6 `CHANGELOG-2` 修正后重算 `pass=true`。**性能 D**：同 seed 20261108，无控制台 3×60s `44.92/44.89/44.78`、有控制台 3×60s `44.93/44.77/44.91`，中位数 `44.89 vs 44.91`（阈值 42.645、比值 1.0004），6 次全 `pass=true / 0 重连`；`render_fps=30.04≥10`（5s/151 帧）。证据 `artifacts/p2_perf.json pass=true` |
 | S2.5-P3 难度面板 | ✅ 完成（ADR-045~048，离线 + 实机显示验收通过；已提交 `20540dd`） | `artifacts/p3_smoke.json pass=true` 31/31：1.5Hz、danger near 72.3 / far 0.0 / delta 72.3、旧 payload 兼容、`overhead_pct=1.903%`；1 局确定性 eval 实机确认 policy 1–2s 出现 / danger 波动 / 无第二 TCP / 证据未覆盖。实现 `policy_probe.py` / `console/metrics.py` / `console/charts.py` / `p3_smoke.py`，面板为 1600×900 三栏 + TensorBoard 风格 2×2 卡片 + 3×3 方向盘 |
-| S2.5-P4 启停 + 回放 | ⬜ 未开始（最后一个插件任务） | Start/Stop + JSONL 回放 |
+| S2.5-P4 启停 + 回放 | ✅ 完成（ADR-049，最后一个插件任务） | `artifacts/p4_smoke.json pass=true` 24/24：`--stop-file` 默认 None / 每 run 独立 flag + 30s 只杀自己 PID / additive `run_kind` 防 eval 误标 / 双根 15Hz 回放状态隔离 / 模型标签不 load；P2 10/10、P3 31/31。实现 `console/process.py`、`console/replay.py`、`p4_smoke.py` |
 | S3 计划审查（Stage 9） | ✅ 完成（2026-11-24） | `artifacts/reviews/S3/`：9 Blocker / 12 Major；18 条 PROPOSE FIX 已写入 `docs/20-tasks/S3-ppo.md`（auto accept） |
 | S3-A 决策频率 15Hz + dt reward + 2D 动作 | 🟡 功能完成（A/B/D ✅，C 豁免） | ADR-034；证据 `artifacts/s3_acceptance_*.json`；详情 `docs/20-tasks/S3-ppo.md` §1.5 |
 | S3-B 首次 PPO 500k + 20 局评估 | ✅ 训练流程通过（性能由 S3-C 判） | ADR-035/039；`s3b_train_summary.json pass=true`；详情 `docs/20-tasks/S3-C-recovery.md` |
 | S3 报告 / Demo A 收尾 | ❌ Demo A 未通过（卡门 + 门未关）；报告保留为负结果 | `docs/30-reports/S3-report.md`、`docs/30-reports/S3-failure.md`；ADR-041/042/043；NEXT 后续（S3 重训） |
 | S3-C 复现 / 训练 | ❌ 暂定训练失败（卡门 + 门未关）；20 局已取消 | `docs/20-tasks/S3-C-reproduce.md`、`docs/30-reports/S3-failure.md`；5 局快评发现卡门；相邻房间门未关，模型可跑出 Arena；旧 53.5/59.9 来自随机房间 `(118,132)`，不可复现；新 `(102,11)` OOD |
 | S3-C 调优 / 课程（旧结果） | ❌ 不通过（卡门/不可复现） | 旧 53.524/59.953/0.8928 作废；ADR-040/042/043；详情 `docs/30-reports/S3-failure.md` |
-| S3 固定战斗房间（新方向） | 🟡 源码调研完成；待 P4 后实现 | `docs/20-tasks/S3-fixed-arena.md`；`Dungeon.AddRuntimeRoom` + 20×20 运行时 `PrototypeDungeonRoom`；无门/无障碍/无道具；替代 1-1 `Entrance`；P4 是最后一个插件任务 |
+| S3 固定战斗房间（新方向） | 🟡 源码调研完成；下一步实现 | `docs/20-tasks/S3-fixed-arena.md`；`Dungeon.AddRuntimeRoom` + 20×20 运行时 `PrototypeDungeonRoom`；无门/无障碍/无道具；替代 1-1 `Entrance`；P4 是最后一个插件任务 |
 
 ---
 
@@ -60,7 +60,7 @@
 | PPO deterministic | ❌ 53.524s（旧随机房间/卡门，不可复现） | — | `s3_eval_v2_1501789.json`（10 局，已作废） |
 | PPO sampled | ❌ 59.953s（旧随机房间/卡门，不可复现） | — | 同上（10 局，已作废） |
 
-**结论：Demo A 未通过。** 旧 PPO 数字来自随机房间 `(118,132)`，且用户确认存活方式是**卡门/奖励作弊**，不能作为 pass；`(11,84)` 的 41.8/55.4 也是 OOD 快评，同样不算。当前模型暂定为训练失败；等 P3/P4 插件补完后重新修复训练与评估。
+**结论：Demo A 未通过。** 旧 PPO 数字来自随机房间 `(118,132)`，且用户确认存活方式是**卡门/奖励作弊**，不能作为 pass；`(11,84)` 的 41.8/55.4 也是 OOD 快评，同样不算。当前模型暂定为训练失败；P3/P4 插件均已完成，等固定房间跑通后重新修复训练与评估。
 
 ---
 
@@ -134,12 +134,14 @@
 
 ### 文档与学习
 
+- **当前唯一入口**：`START_HERE.md`
 - 文档导航：`docs/README.md`
 - 学习计划：`D:\VS Code\ETG_selfLearning\docs\01-学习路线.md`（已移出工程）
 - S1 计划：`docs/20-tasks/S1-plan.md`
 - S2 任务：`docs/20-tasks/S2-obs-reward.md`
-- S2.5 控制台：`docs/20-tasks/S2.5-console.md`
-- S3 计划：`docs/20-tasks/S3-ppo.md`
+- S2.5 控制台（P4）：`docs/20-tasks/S2.5-console.md` §7
+- S3 当前失败/修复：`docs/30-reports/S3-failure.md`；固定房间：`docs/20-tasks/S3-fixed-arena.md`
+- S3 历史（仅追溯）：`docs/20-tasks/S3-ppo.md`、`docs/20-tasks/S3-C-recovery.md`、`docs/20-tasks/S3-C-reproduce.md`
 - 工作协议：`AGENTS.md`
 
 ---

@@ -1,6 +1,7 @@
 # 文档导航
 
-> 2026-12-06 更新：按**功能**分层；P3 已完成并提交（`20540dd`，ADR-045~048），P4 / 固定房间待办。
+> **先看根目录 `START_HERE.md`（当前唯一入口）**；本文件只做完整目录与旧路径映射。
+> 2026-12-06 更新：按**功能**分层；P3（`20540dd`，ADR-045~048）与 P4（ADR-049）均已完成，插件任务收尾；固定房间 / S3 重训待办。
 > 历史记录里出现的旧路径，按本文末尾的映射表查找。
 
 ---
@@ -8,35 +9,37 @@
 ## 1. 目录结构
 
 ```text
-docs\
-├─ README.md                 # 本文件：导航 + 旧路径映射
-├─ 00-status\                # 项目状态、决策、术语、会话日志
-│  ├─ STATE.md
-│  ├─ NEXT.md
-│  ├─ DECISIONS.md
-│  ├─ GLOSSARY.md
-│  └─ SESSION_LOG.md
-├─ 10-design\                # 接口、协议、游戏 API
-│  └─ game-api-notes.md
-├─ 20-tasks\                 # 阶段计划与任务单
-│  ├─ S1-plan.md
-│  ├─ S1-A-fixed-room.md
-│  ├─ S1-B-soft-reset.md
-│  ├─ S1-C-boot.md
-│  ├─ S1-C-tcp.md
-│  ├─ S1-D-env.md
-│  ├─ S2-obs-reward.md
-│  ├─ S2.5-console.md        # P3/P4 控制台
-│  ├─ S3-ppo.md              # 历史（S3-C 已作废）
-│  ├─ S3-C-recovery.md       # 历史（ADR-039/040）
-│  ├─ S3-C-reproduce.md      # 固定 seed 复现（失败）
-│  └─ S3-fixed-arena.md      # 当前方向：固定 runtime 房间
-├─ 30-reports\               # 阶段报告（历史 + 失败分析）
-│  ├─ S0-report.md
-│  ├─ S3-report.md           # 历史/负结果
-│  └─ S3-failure.md          # 当前失败分析
-└─ 40-ops\                   # 操作手册
-   └─ RUNBOOK.md
+D:\AI_dungen\
+├─ START_HERE.md             # 当前唯一入口（先看这里）
+└─ docs\
+   ├─ README.md              # 本文件：完整导航 + 旧路径映射
+   ├─ 00-status\             # 项目状态、决策、术语、会话日志
+   │  ├─ STATE.md
+   │  ├─ NEXT.md
+   │  ├─ DECISIONS.md
+   │  ├─ GLOSSARY.md
+   │  └─ SESSION_LOG.md
+   ├─ 10-design\             # 接口、协议、游戏 API
+   │  └─ game-api-notes.md
+   ├─ 20-tasks\              # 阶段计划与任务单
+   │  ├─ S1-plan.md
+   │  ├─ S1-A-fixed-room.md
+   │  ├─ S1-B-soft-reset.md
+   │  ├─ S1-C-boot.md
+   │  ├─ S1-C-tcp.md
+   │  ├─ S1-D-env.md
+   │  ├─ S2-obs-reward.md
+   │  ├─ S2.5-console.md     # P3/P4 控制台
+   │  ├─ S3-ppo.md           # 历史（S3-C 已作废）
+   │  ├─ S3-C-recovery.md    # 历史（ADR-039/040）
+   │  ├─ S3-C-reproduce.md   # 固定 seed 复现（失败）
+   │  └─ S3-fixed-arena.md   # 当前方向：固定 runtime 房间
+   ├─ 30-reports\            # 阶段报告（历史 + 失败分析）
+   │  ├─ S0-report.md
+   │  ├─ S3-report.md        # 历史/负结果
+   │  └─ S3-failure.md       # 当前失败分析
+   └─ 40-ops\                # 操作手册
+      └─ RUNBOOK.md
 ```
 
 ---
@@ -96,19 +99,20 @@ docs\
 
 **新会话 / 换人：**
 
-1. `AGENTS.md`（根目录）
-2. `docs/00-status/STATE.md`
-3. `docs/00-status/NEXT.md`
-4. `docs/00-status/DECISIONS.md`（最近 10 条）
-5. `docs/00-status/GLOSSARY.md`
+1. `START_HERE.md`（根目录，当前唯一路径）
+2. `AGENTS.md`（工作协议）
+3. `docs/00-status/STATE.md`
+4. `docs/00-status/NEXT.md`
+5. `docs/00-status/DECISIONS.md`（最近 10 条）
+6. `docs/00-status/GLOSSARY.md`
 
 **查游戏 API：** `docs/10-design/game-api-notes.md`
 
-**做当前任务：** `docs/00-status/NEXT.md` → P3 ✅ 已完成（ADR-045~048，已提交 `20540dd`）；P4：`docs/20-tasks/S2.5-console.md` + `DECISIONS.md` ADR-045~048；固定房间：`docs/20-tasks/S3-fixed-arena.md`（ADR-044）
+**做当前任务：** `docs/00-status/NEXT.md` → 固定房间：`docs/20-tasks/S3-fixed-arena.md`（ADR-044）；P4 回顾：`docs/20-tasks/S2.5-console.md` §7 + `artifacts/p4_smoke.json`（ADR-049）；P3 回顾：`artifacts/p3_smoke.json`
 
 **跑命令：** `docs/40-ops/RUNBOOK.md`
 
-**看历史：** `docs/00-status/SESSION_LOG.md`、`docs/30-reports/S0-report.md`
+**看历史：** `docs/00-status/SESSION_LOG.md`、`docs/30-reports/S0-report.md`、`docs/30-reports/S3-report.md`、`docs/30-reports/S3-failure.md`
 
 ---
 

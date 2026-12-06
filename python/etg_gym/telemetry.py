@@ -41,6 +41,7 @@ def pack_step(
     episode: int = 0,
     msg_type: str = "step",
     policy: dict[str, Any] | None = None,
+    run_kind: str | None = None,
 ) -> dict[str, Any]:
     """Build the compact payload from a C# v2 observation dict.
 
@@ -113,6 +114,10 @@ def pack_step(
     # working when this field is absent, so no schema version bump is needed.
     if policy is not None:
         payload["policy"] = policy
+    # ADR-049: additive run_kind lets the console distinguish a training run
+    # from a 1-episode eval; absent on old payloads, so no schema bump.
+    if run_kind is not None:
+        payload["run_kind"] = run_kind
     return payload
 
 
@@ -124,10 +129,12 @@ class Telemetry:
         enabled: bool = False,
         host: str = DEFAULT_HOST,
         port: int = DEFAULT_PORT,
+        run_kind: str | None = None,
     ) -> None:
         self.enabled = bool(enabled)
         self.host = host
         self.port = int(port)
+        self.run_kind = run_kind  # ADR-049: train / eval / replay / None
         self._sock: socket.socket | None = None
         self.sent = 0
         self.failed = 0
@@ -166,7 +173,8 @@ class Telemetry:
         """Send one step datagram. Disabled mode is a true zero-cost no-op."""
         if not self.enabled:
             return False
-        return self._emit(pack_step(raw, action, reward, info, episode, "step", policy))
+        return self._emit(pack_step(raw, action, reward, info, episode, "step",
+                                    policy, run_kind=self.run_kind))
 
     def send_reset(
         self,
@@ -182,7 +190,8 @@ class Telemetry:
         """
         if not self.enabled:
             return False
-        return self._emit(pack_step(raw, None, 0.0, info, episode, "reset"))
+        return self._emit(pack_step(raw, None, 0.0, info, episode, "reset",
+                                    run_kind=self.run_kind))
 
     def close(self) -> None:
         if self._sock is not None:

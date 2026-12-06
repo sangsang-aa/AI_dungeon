@@ -58,11 +58,13 @@ def probe_game(args: argparse.Namespace) -> bool:
 
 def build_env(args: argparse.Namespace) -> tuple[ReconnectWrapper, PolicyProbe]:
     base = EtgGymEnv(host=args.host, port=args.port, timeout=args.timeout)
-    telemetry = Telemetry(enabled=not args.no_udp, port=args.udp_port)
+    telemetry = Telemetry(enabled=not args.no_udp, port=args.udp_port,
+                          run_kind="eval")
     # ADR-040: --record writes the same P1 JSONL sessions as training, so the
     # deterministic/sampled failure modes can be replayed frame by frame.
     recorder = SessionRecorder(
         enabled=bool(args.record),
+        run_kind="eval",
         root=ROOT / "artifacts" / "ppo" / "sessions",
         flush_every=100,
         meta={"stage": "S3-C-eval", "wrapper_semantics": "v2"},

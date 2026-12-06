@@ -421,3 +421,37 @@ cd D:\AI_dungen
 > `adr` 字段固定为 `ADR-045`（probe 基线）；面板迭代见 ADR-046/047/048，不需改该字段。
 > 实机显示验收另见 `artifacts/p3_live_panel.png`、`artifacts/p3_cards_render.png`；那是 1 局确定性 eval 的显示验证，**不是 S3 指标**。
 > P3 已完成，本节的命令仅用于回归，不要借机启动训练或 S3 评估。
+
+---
+
+## 18. S2.5-P4 启停 + 回放验证（ADR-049）
+
+> 离线验收，不需要游戏、不启动真实训练、不连 TCP 8765。假子进程只 `time.sleep`。
+> 对应 `docs/20-tasks/S2.5-console.md` §7。
+
+```powershell
+cd D:\AI_dungen
+
+# 离线验收（默认输出 artifacts\p4_smoke.json；避免覆盖旧证据可加 --out）
+.\.venv\Scripts\python.exe .\scripts\p4_smoke.py
+
+# 打开 P4 控制台（Start/Stop/模型选择/回放）
+.\.venv\Scripts\python.exe .\scripts\console.py
+#   可选：--ckpt-root artifacts\ppo --run-root artifacts\console\runs --stop-timeout 30
+```
+
+键盘操作：↑↓ 选模型；Enter 启动本控制台自己的训练子进程；S 写本 run 的 stop.flag；R 进入/退出回放；Space 暂停回放；←→ 跳 5s；Esc 退出回放。
+
+期望（`artifacts/p4_smoke.json`）：
+
+| 项 | 期望 |
+|---|---|
+| `pass` / checks | `pass=true`；24/24 全绿 |
+| stop 作用域 | 外部 CLI 默认 `--stop-file=None`；两 run 目录独立；超时只杀自己 PID |
+| 活动判定 | eval → `eval: external`；无字段 → `external live`；train → `train: external` |
+| 回放 | 双根 `artifacts/sessions/` + `artifacts/ppo/sessions/`；15Hz；进入/seek/退出清空 state |
+| 回归 | `p2_smoke` 10/10、`p3_smoke` 31/31 |
+| 边界 | 不启动游戏/训练/eval；不连 8765；不产生训练证据 |
+
+> `train_ppo.py` 只有在控制台显式传 `--stop-file` 时才会检查 flag；手动 CLI 训练不受控制台 Stop 影响。
+> 模型选择第一版只改标签与 `--resume` 路径，**不加载模型**；要加载给 P3 probe 用需另开 ADR。
