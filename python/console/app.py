@@ -394,10 +394,12 @@ class ConsoleApp:
         if self.headless:
             raise RuntimeError("ConsoleApp(headless=True).run() is not supported; use pump()")
         import pygame
-        from .ui import draw
+        from .ui import WIDTH, HEIGHT, draw
 
         pygame.init()
-        self._screen = pygame.display.set_mode((1280, 720))
+        # ADR-047: window size comes from the single source of truth in ui.py.
+        # The old hardcoded (1280, 720) clipped the 1600x900 three-column layout.
+        self._screen = pygame.display.set_mode((WIDTH, HEIGHT))
         pygame.display.set_caption("ETG RL Console (read-only)")
         self._clock = pygame.time.Clock()
         self._running = True

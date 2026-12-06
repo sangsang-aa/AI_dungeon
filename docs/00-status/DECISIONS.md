@@ -1022,3 +1022,60 @@
   - 保留热力图仅加方向标签/色阶图例（用户未选）；
   - 方向盘 + 热力图上下叠放（用户未选；卡片内空间不足）；
   - 把方向概率塞进中间数据列（会破坏 ADR-047 三栏数据/图分区）。
+
+## ADR-049 P4 启停 + 回放：隔离作用域的安全实现
+
+- **日期**：2026-12-06　**状态**：已采纳（用户有条件批准；评审提出的 7 点风险全部并入本 ADR）　**前置**：ADR-045~048 / NEXT 任务 1
+- **背景**：
+  - P4 草案（控制台 Start/Stop、模型选择、JSONL 回放）方向获批，但用户指出 7 处必须先钉死的风险：全局 stop.flag 会停错外部进程或残留导致下次秒停；只看 UDP 8767 会把 1 局 eval（含 P3 policy）误标为 `train: external`；回放路径漏了 `artifacts/ppo/sessions/`；`ConsoleState` 的 `last_policy`/trail/history/seq 会在回放时串局；SB3 callback 提前结束 learn 后现有循环仍会跑 quick eval；smoke 若启动真实训练会污染证据；模型选择未定义用途，可能把范围膨胀到 `PPO.load`。
+  - 另发现实现与 ADR-047 不一致：`ConsoleApp.run()` 硬编码 `pygame.display.set_mode((1280, 720))`，而 `ui.WIDTH/HEIGHT=1600×900`；`p3_smoke` 只断言 `ui` 常量，没测真实窗口。此项先修复，不属于口径变更。
+- **决定**：
+  1. **窗口尺寸前置修复**：`ConsoleApp.run()` 改为 `set_mode((ui.WIDTH, ui.HEIGHT))`，单一真源；p4_smoke 必须断言真实调用尺寸为 1600×900。
+  2. **stop.flag 作用域隔离（最关键）**：
+     - `scripts/train_ppo.py` 新增 `--stop-file`，**默认 None：外部 CLI 不检查任何 flag**。只有显式传入时才检查。
+     - 控制台启动训练时显式传 `--stop-file artifacts/console/runs/<run_id>/stop.flag`；`run_id` 形如 `20261206_163000_<pid>`。
+     - `TrainingProcess.start()` 先清理自己的 run 目录（确保无残留 flag）；`stop()` 写本 run 的 flag；确认进程退出后**由控制台删除该 flag**。
+     - `train_stop.json` 记录 `run_id / pid / requested_at / ckpt / num_timesteps / reason`。
+     - 两个训练实例各有独立 run 目录，互不干扰；外部 CLI 进程不被控制台 Stop 影响。
+  3. **外部活动判定（不能只看 UDP）**：
+     - 采用 additive `run_kind: train|eval|replay` 字段；`schema` 仍是 `etggym.step.v1`，**不改 C# / obs / payload 版本**。由 Python 入口在 `pack_step` 注入（默认 None 时不出现该字段，旧 payload 兼容）。
+     - 控制台据此显示：`train: external`（run_kind=train 且非本控制台启动）、`eval: external`、`replay`。
+     - 旧 payload 无 `run_kind` 或值未知时，只显示 `external live`，**不得写 `train: external`**。1 局 eval 绝不能被标成训练。
+  4. **回放根目录与状态隔离**：
+     - 支持两个根：`artifacts/sessions/` 与 `artifacts/ppo/sessions/`；复用 `SessionRecorder.list_sessions()/list_episodes()`，允许 `--session-root` 覆盖。
+     - 状态机写死：`on_enter_replay` → reset state + disable live receiver（停止 drain 8767）；`on_seek/reset` → clear trail / last_policy / history / seq；`on_exit` → reset state + re-enable live。
+     - replay 模式覆盖 `status()` 与 `age()`：用回放虚拟时钟，不按旧的 `sent_at` 算 stale；回放不启动游戏、不连 TCP 8765。
+  5. **StopFlagCallback 语义**：
+     - `_on_step()` 检测到 flag 返回 False，提前结束当前 `learn()`；现有 chunk 循环在 `learn()` 返回后若 `stop_requested` 则**跳过 quick eval**，用实际 `model.num_timesteps` 命名 ckpt 保存，写 `train_stop.json`，`break` 退出循环。
+     - 写 `train_stop.json` 后由控制台清理该 run 的 stop flag；30s 内未退出才强杀**本控制台启动的 PID**，不杀外部进程。
+     - 无 flag 时开销为每 64 步一次文件存在性检查；不改训练算法 / reward / env / obs / ckpt 命名规则。
+  6. **p4_smoke 不启动真实训练**：用 `python -c "import time; time.sleep(...)"` 作假子进程测 Popen / 日志 / stop.flag / 超时边界；用 fake model / fake `learn()` 测 callback；只测 `train_ppo.py --help` 或命令构造。明确不启动游戏、不连 8765、不跑 eval、不产生训练证据。
+  7. **模型选择第一版只显示/选择标签**：扫描 `artifacts/ppo/ckpt_*.zip`，数字步数优先排序，`ckpt_interrupt.zip` 等非数字名排末尾并标注 `non-step`；选中后只更新显示标签并作为 Start 的 `--resume` 路径，**不 `PPO.load`、不 attach probe**，避免范围膨胀到 device / 模型加载。
+  8. **交互与布局默认**（用户未指定，按建议；编码前可改）：键盘为主——↑↓ 选模型/会话、Enter 启停、Space 暂停/继续、←→ 跳转 5s、Esc 退出回放；控制条放 1600×900 底部日志带上方，不覆盖三栏 / 地图 / 图表。
+- **验收（14 条）**：
+  1. 外部 CLI 训练不会被控制台 stop.flag 影响（默认 `--stop-file=None`）。
+  2. 上一次 Stop 的残留 flag 不会让下一次启动立即停。
+  3. 两个训练实例互不干扰（独立 run 目录）。
+  4. 1 局 eval 不会被误标 `train: external`（run_kind=eval）。
+  5. 旧 payload 无 `run_kind` 时显示 `external live`，不写 train。
+  6. 回放支持 `artifacts/sessions/` + `artifacts/ppo/sessions/` 两个根。
+  7. 回放进入 / seek / 退出均清空 state，不沿用 live policy，期间不收 8767；回放状态不按真实时间算 stale。
+  8. Stop 后跳过 quick eval；ckpt 用实际 `num_timesteps`；`train_stop.json` 字段齐全；flag 被清理。
+  9. 30s 超时只杀本控制台启动的 PID，外部进程存活。
+  10. p4_smoke 用假进程，不启动真实训练 / 游戏 / eval，不连 8765。
+  11. 模型选择只改标签与 `--resume` 路径，不 load 模型；非数字 ckpt 排序正确。
+  12. 实际 `set_mode` 尺寸为 1600×900。
+  13. `p2_smoke` 10/10、`p3_smoke` 31/31 不回归。
+  14. 不碰 C# / obs schema / reward / 封门；不进 S3 训练或正式 eval、不做固定房间。
+- **后果**：
+  - 修改 `python/console/app.py`（尺寸修复、ReplayController、回放状态机）、`python/console/ui.py`（控制条）、`scripts/console.py`（参数）、`scripts/train_ppo.py`（`--stop-file` + callback + 跳 eval）；新增 `python/console/process.py`、`scripts/p4_smoke.py`。
+  - telemetry 新增 additive `run_kind`，由 Python 入口注入，默认缺省不影响旧消费者。
+  - 文档同步（STATE.md / NEXT.md / S2.5-console.md / RUNBOOK.md / SESSION_LOG.md）在编码完成并验收后处理。
+- **否决的替代**：
+  - 全局 `artifacts/console/stop.flag`（外部进程被误停、残留 flag 导致秒停、双实例互相干扰）；
+  - 仅凭 UDP 8767 有数据判定 `train: external`（eval 误判）；
+  - 不引入 `run_kind` 且仍写 `train: external`（误导）；
+  - 只支持单一 `artifacts/sessions` 根（漏掉 `artifacts/ppo/sessions`）；
+  - 回放复用 live state 不清空（串局、误用旧 policy）；
+  - 控制台模型选择直接 `PPO.load`（范围膨胀）；
+  - p4_smoke 启动真实 `train_ppo.py`（污染训练证据）。
