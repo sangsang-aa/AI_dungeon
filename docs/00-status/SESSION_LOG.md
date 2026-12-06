@@ -906,3 +906,24 @@
 - **最终验收**：`artifacts/p3_smoke.json pass=true` 31/31（danger 72.3/0.0、1.5Hz、`overhead_pct=1.903%`；ADR-045 初版 1.29%）；`p2_smoke` 10/10、`unittest` 10/10、全量 `py_compile` 通过；真实录制 250 帧渲染确认三栏不重叠。
 - **提交**：`20540dd feat(p3): policy probe and TensorBoard-style console panels (ADR-045..048)`，13 文件 +1485/-42；按约定只含代码 + ADR-045~048，用户自己的 ADR-044 与文档同步留在工作区。
 - **边界**：全程未碰 C# / obs schema / payload schema / reward / 封门；未训练、未评估（除 1 局显示验收）；P4 / 固定房间 / S3 重训未启动。
+
+---
+
+## 2026-12-06 文档复核（P3 后）
+
+- **核对结果**：`STATE.md` / `NEXT.md` / `S2.5-console.md` 的 P3 口径与 `artifacts/p3_smoke.json` 一致：`pass=true` 31/31、`danger 72.3/0.0`、1.5Hz、`overhead_pct=1.903%`；1 局实机显示验收已记录。
+- **修正小矛盾**：
+  - `S2.5-console.md` §5.1 的 1280×720 标注为 P2 历史规格，实际 P3 为 1600×900（ADR-047）；
+  - `S3-failure.md` 顶部/§3 的“P3/P4 后”改为“P3 ✅；P4 + 固定房间后”；
+  - `S3-fixed-arena.md` 状态补“P3 离线 + 实机显示验收通过”。
+- **遗留建议**：`RUNBOOK.md` 仍没有 P3 的 `p3_smoke` 命令；`NEXT.md` 仍把已完成的 P3 占在任务 1，可在下次整理时移到“已完成”摘要。
+- **未改代码，未跑训练/评估。**
+
+---
+
+## 2026-12-06 文档收尾（用户批准）
+
+- **处理遗留建议**：`RUNBOOK.md` 新增 §17「S2.5-P3 难度面板验证」——`p3_smoke.py` 命令（默认/指定 ckpt 与输出）、期望表（31/31、1.5Hz、danger 72.3/0.0、1600×900、1.903%）、`adr=ADR-045` 说明与「不借机训练/S3 eval」边界。
+- **NEXT.md 重排**：P3 从任务 1 移入“已完成”区（不占名额）；P4 → 任务 1、固定房间 → 任务 2；顶部阶段/总目标与「最多 3 个待办任务」口径同步。
+- **`p3_smoke.json`**：`adr` 保持 `ADR-045`（probe 基线 ADR），面板迭代 ADR-046/047/048 不改此字段。
+- 用户复核的 4 处文档修正（`SESSION_LOG.md`、`S2.5-console.md`、`S3-fixed-arena.md`、`S3-failure.md`）一并提交；未改代码，未跑训练/评估。

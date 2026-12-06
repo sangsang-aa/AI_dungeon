@@ -386,3 +386,38 @@ cd D:\AI_dungen
 期望：`reconnects=0`、`max_step_gap_s≤5`、稳态 `paused=False ts=<cfg>`。
 
 > 若 2x 训练（S3-B，cfg `Timescale=2`）：加 `--timescale 2` 再验；scaled 时间下每游戏秒仍 15 次决策，wall-clock 60s 约 120 游戏秒（步数约 1800）。
+
+---
+
+## 17. S2.5-P3 难度面板验证（ADR-045~048）
+
+> 离线验收，**不需要游戏、不启动训练/评估**；checkpoint 只做 `model.policy` 的纯 forward。
+> 对应 `docs/20-tasks/S2.5-console.md` §6。
+
+```powershell
+cd D:\AI_dungen
+
+# 离线冒烟（默认 ckpt=artifacts\ppo\ckpt_1501789.zip，默认输出=artifacts\p3_smoke.json）
+.\.venv\Scripts\python.exe .\scripts\p3_smoke.py
+
+# 指定其他 checkpoint / 输出路径（避免覆盖旧证据）
+.\.venv\Scripts\python.exe .\scripts\p3_smoke.py --ckpt artifacts\ppo\ckpt_500000.zip --out artifacts\p3_smoke_alt.json
+
+# 打开只读控制台看面板（可与训练/评估并行；只读 UDP 8767，心跳 UDP 8768）
+.\.venv\Scripts\python.exe .\scripts\console.py
+```
+
+期望（`artifacts/p3_smoke.json`）：
+
+| 项 | 期望 |
+|---|---|
+| `pass` / checks | `pass=true`；31/31 全绿 |
+| probe 频率 | 每 10 决策 ≈ 1.5Hz（1–5Hz） |
+| danger | `near=72.3`、`far=0.0`、`delta=72.3` |
+| 兼容性 | 旧 payload（无 `policy`）/ `--no-udp` 正常；同局缺失帧 latch，reset 清空 |
+| 面板 | 1600×900 三栏；60s 时间窗；3×3 方向盘方向映射 |
+| 开销 | 2000 步 `overhead_pct=1.903% < 5%` |
+
+> `adr` 字段固定为 `ADR-045`（probe 基线）；面板迭代见 ADR-046/047/048，不需改该字段。
+> 实机显示验收另见 `artifacts/p3_live_panel.png`、`artifacts/p3_cards_render.png`；那是 1 局确定性 eval 的显示验证，**不是 S3 指标**。
+> P3 已完成，本节的命令仅用于回归，不要借机启动训练或 S3 评估。
