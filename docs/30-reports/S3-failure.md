@@ -3,7 +3,7 @@
 - **日期**：2026-11-30
 - **状态**：❌ **训练失败 / 暂停训练与评估**
 - **结论**：当前 PPO 的“存活 60 秒”被环境漏洞污染，不能作为 Demo A 通过证据；等 P3/P4 插件补完后重新设计环境/奖励/评估，再重训。
-- **关联**：`ADR-042`（卡门 reward hacking）、`ADR-043`（Arena 必须封门）、`NEXT.md` 任务 3。
+- **关联**：`ADR-042`（卡门 reward hacking）、`ADR-043`（Arena 必须封门）、`ADR-044`（固定 runtime 房间）、`NEXT.md`；历史报告见 `docs/30-reports/S3-report.md`。
 
 ---
 
@@ -61,7 +61,18 @@
 
 ## 3. 修复方向（P3/P4 之后执行，现在不改代码）
 
-### 3.1 环境侧（优先）
+### 3.0 新方向：固定 runtime 战斗房间（ADR-044，优先）
+
+1-1 的 `Entrance` 房必然带门，封门只能补漏洞，不能消除门框/外部房间/seed 布局差异。改为：
+
+1. `Dungeon.AddRuntimeRoom(PrototypeDungeonRoom)` 追加一个 20×20 固定空房；
+2. 外圈墙、内部全地板、无 exit/无门/无 pits/无 placedObjects/无 roomEvents；
+3. 传送玩家 + 生成 3 个 Bullet Kin，只用这个房间训练/评估；
+4. 每步校验 `player.CurrentRoom == _fixedArenaRoom`，离开即 invalid。
+
+详细源码依据与实现方案见 `docs/20-tasks/S3-fixed-arena.md`。
+
+### 3.1 环境侧（fallback）
 
 1. **封门**：进入 Arena 后关闭/封印所有相邻房间门；优先查 ILSpy 的 `RoomHandler` 封门 API，不猜。
 2. **兜底边界**：如果封门 API 不可用，增加不可穿越边界或把玩家限制在房间可视范围内。
@@ -116,8 +127,9 @@ enemy_engaged_ratio
 ## 5. 当前动作
 
 - **不训练、不评估**（用户已暂停）；
-- 先补 P3/P4 控制台插件；
-- 插件完成后再按本报告修环境/奖励/评估，重新训练。
+- **P3 ✅ 离线验收通过；P4（启停/回放）是最后一个插件任务**；
+- P4 完成后按 `docs/20-tasks/S3-fixed-arena.md` 实现固定 runtime 房间；
+- 固定房间跑通后，再按本报告修奖励/评估并重训。
 
 ---
 

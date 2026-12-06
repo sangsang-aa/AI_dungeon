@@ -836,3 +836,73 @@
   - `S3-report.md` / `S3-C-reproduce.md` 标记“门未关”使旧数字无效。
 - **当前动作**：不训练、不评估；先补 P3/P4 插件，之后再修环境/奖励/评估并重训。
 - **未改代码，未跑训练/评估。**
+
+---
+
+## 2026-11-30 新方向：P4 后改固定 runtime 战斗房间
+
+- **用户决定**：
+  - P4（启停/回放）是最后一个插件任务，做完插件阶段结束；
+  - 1-1 是初始房间，必然有门，卡门/跑隔壁房间无法靠封门根治；
+  - 选完角色后，快捷键进入一个固定的空战斗房；房间几何固定，避免 seed 影响；
+  - 需要查源码：对局启动/地图生成、角色生成、固定房间生成；房间必须无任何障碍物/场地道具。
+- **源码调查**：
+  - `GameManager.LoadNextLevelAsync_CR` → `DungeonDatabase` → `LoopDungeonGenerator` → `Dungeon.Regenerate`；`Dungeon.Regenerate` 把玩家放在 `data.Entrance`。
+  - `Dungeon.AddRuntimeRoom(PrototypeDungeonRoom)` 可在楼层生成后追加 runtime room，几何由 prototype 决定，不依赖 seed。
+  - 角色：`CharacterSelectController.OnSelectedCharacter` 设置 `PlayerPrefabForNewGame`；`Dungeon.GeneratePlayerIfNecessary` 实例化。
+  - UnityPy 扫描 `shared_auto_001`：`BossDoorMimicRoom01` 46×33 边框空房但 1 敌 + 2 事件；`GatlingGullRoom02` 38×27 但有 34 道具；没有现成“小尺寸 + 完整边框 + 零道具”房间。
+- **方案**：运行时构造 20×20 `PrototypeDungeonRoom`（外圈墙、内部全地板、空 exit/无 pits/无道具/无事件），`Dungeon.AddRuntimeRoom` 后传送玩家 + 生成 3 敌；`ArenaController.Setup` 改用 `_fixedArenaRoom`，不再用 `Entrance`。
+- **文档**：
+  - 新增 `docs/20-tasks/S3-fixed-arena.md`（源码调用链、资产扫描、实现/验收/回退）；
+  - 新增 `ADR-044`；`NEXT.md` 改为 P4 → 固定房间 → S3 重训，P3 暂缓；
+  - `S3-failure.md` §3.0 写新方向，封门降为 fallback；
+  - `STATE.md` / `README.md` / `GLOSSARY.md` 同步。
+- **当前动作**：先做 P4；固定房间实现待 P4 后。**未改代码，未跑训练/评估。**
+
+---
+
+## 2026-11-30 修正：P3 恢复，按 P3 → P4 → 固定房间
+
+- **用户明确**：P3 能照常做；P4（启停/回放）仍是最后一个插件任务；之后再做固定战斗房间。
+- **我的职责**：给出建议、源码调研、文档与验收方案；**不写实现代码**。
+- **文档修正**：
+  - `NEXT.md` 恢复为 P3 → P4 → 固定房间；S3 重训放“后续”；
+  - `STATE.md` P3 从“暂缓”改回“未开始”，阶段改为 P3 → P4 → 固定房间；
+  - `ADR-044` 删除“P3 暂缓”，改为 P3 照常做；
+  - `S3-fixed-arena.md` / `S3-failure.md` / `S3-report.md` 同步 P3/P4 顺序。
+- **未改代码，未跑训练/评估。**
+
+---
+
+## 2026-11-30 文档整理（P0/P1）
+
+- **对齐 P3 实际状态**：工作区已有 `policy_probe.py`、`console/metrics.py` 及 telemetry/console 改动，但 `scripts/p3_smoke.py` 尚未建立、验收未完成；`NEXT.md` / `STATE.md` 从“未开始”改为“实现中（未验收）”。
+- **S2.5-console**：顶部状态改为 P0–P2 ✅ / P3 🟡 / P4 ⬜；P3 章节同步 ADR-045（5 条验收、0–100 danger 公式、8768 心跳、2000 步 `<5%` 离线基准），文件落点补 `metrics.py` / `p3_smoke.py`。
+- **历史文档加横幅**：`S3-ppo.md`、`S3-C-recovery.md` 标记为历史，旧 S3-C 通过结论已被 ADR-042/043 推翻；不改原文历史。
+- **STATE 瘦身**：把超长“一句话”压成当前状态摘要；S3-A/B/C 看板行改为状态 + 链接，详细证据留在报告/ADR。
+- **导航/交叉链接**：`README.md` 目录树补 `S3-C-recovery`、`S3-C-reproduce`、`S3-fixed-arena`、`S3-failure`、`S3-report`；“做当前任务”改为 P3/P4 与固定房间入口；`S3-report` 与 `S3-failure` 互链；`GLOSSARY` 补 P3 术语。
+- **未改代码，未跑训练/评估。**
+
+---
+
+## 2026-11-30 P3 离线验收完成
+
+- **证据**：`artifacts/p3_smoke.json` `pass=true`；`checks` 全绿。
+- **关键数字**：`danger near=72.3 / far=0.0 / delta=72.3`；`frequency=1.5Hz`（15 次/150 决策步）；`overhead_pct=1.29%`（2000 步、warmup 200、3 次中位数、CUDA 同步）。
+- **兼容性**：旧 payload（无 `policy`）和新 payload 均通过 `receiver.validate`；缺失时面板占位 `--`。
+- **范围**：纯离线；未启动游戏、未训练、未评估。
+- **文档同步**：`NEXT.md` P3 改 ✅；`STATE.md` P3 行改 ✅；`S2.5-console.md` 顶部与 P3 验收勾选；`scripts/p3_smoke.py` 已存在。
+- **未改代码，未跑训练/评估。**
+
+---
+
+## 2026-12-06 P3 面板演进 + 实机显示验收 + 提交
+
+- **用户反馈驱动的三步改版**（每步先落 ADR 再改码）：
+  - ADR-046：瞬时柱状图与「探针」文字重叠、逐帧闪烁；根因是 policy 每 10 步采样却每帧被写 None。修为同局 latch + 60s 有界历史缓冲，改 TensorBoard 风格时间序列曲线卡（纯 Pygame，无新依赖）。
+  - ADR-047：用户两次纠正后定稿——窗口 1280×720 → 1600×900，三栏布局（左 512×512 地图 / 中 11 行状态 + 4 行策略 / 右 2×2 大图）；中间误做的「右侧竖排四张细条」被否。
+  - ADR-048：移动分布热力图看不懂 → 3×3 方向盘（九宫格箭头 + 概率 + 最高格高亮），代价是失去历史趋势。
+- **实机显示验收**（用户授权 1 局 eval，非训练）：`eval_ppo.py` 补齐 ADR-045 probe attach 接线（`build_env` 注入 probe、`PPO.load` 后 `attach`、`probe.stats()` 写 additive 证据）。1 局确定性 eval：`attached=true`、`console_connected=true`、policy 1–2s 出现、danger 随子弹波动（真实录制帧重算 0–69.7）、`reconnects=0`、无第二 TCP、退出后 8 个原有 `s3_eval_*.json` 哈希逐一未变。新证据为唯一时间戳文件。
+- **最终验收**：`artifacts/p3_smoke.json pass=true` 31/31（danger 72.3/0.0、1.5Hz、`overhead_pct=1.903%`；ADR-045 初版 1.29%）；`p2_smoke` 10/10、`unittest` 10/10、全量 `py_compile` 通过；真实录制 250 帧渲染确认三栏不重叠。
+- **提交**：`20540dd feat(p3): policy probe and TensorBoard-style console panels (ADR-045..048)`，13 文件 +1485/-42；按约定只含代码 + ADR-045~048，用户自己的 ADR-044 与文档同步留在工作区。
+- **边界**：全程未碰 C# / obs schema / payload schema / reward / 封门；未训练、未评估（除 1 局显示验收）；P4 / 固定房间 / S3 重训未启动。

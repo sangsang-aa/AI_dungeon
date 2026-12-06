@@ -853,6 +853,34 @@
 
 ---
 
+## ADR-044 后续启动改为固定 runtime 战斗房间（替代 1-1 Entrance）
+
+- **日期**：2026-11-30　**状态**：已采纳（用户方向；实现待 P3/P4 后）　**前置**：ADR-042/043
+- **背景**：
+  - 用户实测：1-1 是初始房间，必然有门可开启；模型可以卡门或跑到下一个房间，存活时间不可信。
+  - 固定 seed 只固定整层布局，`Dungeon.data.Entrance` 仍是带门入口房；封门只能补漏洞，不能消除门框/外部房间影响。
+  - 源码确认：`Dungeon.AddRuntimeRoom(PrototypeDungeonRoom)` 可在楼层生成后追加固定房间；房间几何由传入的 prototype 决定，不依赖 seed。
+  - 资产扫描：没有现成的“小尺寸 + 完整边框 + 无内部障碍 + 无道具/事件”房间；`BossDoorMimicRoom01` 是 46×33 边框空房但有 1 个敌人对象/2 个事件，只能作 fallback。
+- **决定**：
+  1. **P4 启停/回放是最后一个插件任务**；P4 完成后不再加控制台功能。
+  2. **固定房间优先**：运行时构造 20×20 `PrototypeDungeonRoom`（外圈墙、内部全地板、无 exit/门/pits/道具/事件），用 `Dungeon.AddRuntimeRoom` 追加。
+  3. 选完角色后沿用 F4/固定 seed 加载基础 Dungeon 场景，然后传送玩家到 `_fixedArenaRoom` 并生成 3 个 Bullet Kin。
+  4. `ArenaController.Setup`/`SoftReset` 改用 `_fixedArenaRoom`，不再用 `data.Entrance`；每步校验 `player.CurrentRoom`。
+  5. 固定角色继续走正常选人流程（Pilot），不运行时换角色（ADR-014）。
+  6. P3 难度面板照常做；顺序为 P3 → P4 → 固定房间。
+- **理由**：从环境上消除门和道具，比奖励惩罚/评估过滤更可靠；固定房间几何不依赖 seed，训练/评估可复现；不需要 Unity 资产编辑或新 flow。
+- **后果**：
+  - 新增 `docs/20-tasks/S3-fixed-arena.md`；`NEXT.md` 任务顺序改为 P3 → P4 → 固定房间 → S3 重训；
+  - `S3-failure.md` 的 §3.0 改为固定房间，封门降为 fallback；
+  - 实现前不改 C#；P4 完成后按任务文档落代码。
+- **否决的替代**：
+  - 只对 1-1 `Entrance` 调 `SealRoom`（否决：仍有门框/外部房间，不能消除卡门/逃逸的根因）；
+  - 直接找现成空房资产（否决：扫描后没有满足条件的房间）；
+  - 自定义 Unity scene/flow 资产（否决：需要编辑器资产管线，成本高）；
+  - 加全局硬房间守卫（否决：用户要保留泛化实验；固定房间只针对训练环境）。
+
+---
+
 ## ADR-045 P3 难度面板：additive policy 遥测 + 控制台侧危险度
 
 - **日期**：2026-11-30　**状态**：已采纳（用户批准实现范围；要求编号避开已被占用的 ADR-044）　**前置**：ADR-032 / ADR-042 / ADR-043 / ADR-044

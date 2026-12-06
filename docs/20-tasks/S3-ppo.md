@@ -1,6 +1,7 @@
 # S3：PPO 训练（Demo A）
 
-> 状态：✅ **S3 完成（A/B/C）**——S3-C 于 2026-11-26 通过：DET 53.524s / SMP 59.953s / det-smp 0.8928，20 局 0 重连 0 NaN；ADR-040 降熵续训 1M（`end_step=1501789`）。证据 `artifacts/ppo/s3_eval_v2_1501789.json`；详情 `docs/20-tasks/S3-C-recovery.md` §2.6
+> 状态：🟡 **历史文档（S3-C 旧结论已作废）**——旧 53.524s / 59.953s / 0.8928 来自随机房间 `(118,132)`，且用户确认存活方式是卡门；ADR-042/043 已推翻。当前失败分析见 `docs/30-reports/S3-failure.md`，不再把本文件当 Demo A 通过证据。
+> 保留下方原文仅用于追溯 S3-B/S3-C 的训练过程、证据路径和当时判断，不修改历史结论。
 > 上游：`docs/00-status/NEXT.md`
 > 目标：在 15Hz 决策 + dt 奖励 + 2D 动作下训练 PPO；20 局平均存活 >45 秒。
 > 不做：射击/清房/导航、AutoBoot、mid-game 快照。
@@ -293,7 +294,7 @@ total_timesteps = 500_000
 - 增量：`artifacts/ppo/s3_eval_v2_1003101.json`（`s3c_pass=true`）
 - 训练 summary：`artifacts/ppo/s3b_train_summary.json`（`pass=true`、`interrupted=false`）
 
-结论：**S3-C 通过，不需要 2M、不需要退火 0.001、不进入 Step 3（墙距 obs / action mask）。**
+结论（**历史，已作废**）：当时按数值判 S3-C 通过；后续确认随机房间不可复现 + 卡门 + 门未关，因此不再作为当前结论，也不需要据此继续 2M/退火/action mask。下一步以 `docs/30-reports/S3-failure.md` 和 `docs/20-tasks/S3-fixed-arena.md` 为准。
 
 ---
 

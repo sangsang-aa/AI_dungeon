@@ -1,6 +1,6 @@
 # 文档导航
 
-> 2026-11-20 重组：按**功能**分层，不再把所有文件堆在 `docs/` 根目录。
+> 2026-12-06 更新：按**功能**分层；P3 已完成并提交（`20540dd`，ADR-045~048），P4 / 固定房间待办。
 > 历史记录里出现的旧路径，按本文末尾的映射表查找。
 
 ---
@@ -26,10 +26,15 @@ docs\
 │  ├─ S1-C-tcp.md
 │  ├─ S1-D-env.md
 │  ├─ S2-obs-reward.md
-│  ├─ S2.5-console.md
-│  └─ S3-ppo.md
-├─ 30-reports\               # 阶段报告（只读历史）
-│  └─ S0-report.md
+│  ├─ S2.5-console.md        # P3/P4 控制台
+│  ├─ S3-ppo.md              # 历史（S3-C 已作废）
+│  ├─ S3-C-recovery.md       # 历史（ADR-039/040）
+│  ├─ S3-C-reproduce.md      # 固定 seed 复现（失败）
+│  └─ S3-fixed-arena.md      # 当前方向：固定 runtime 房间
+├─ 30-reports\               # 阶段报告（历史 + 失败分析）
+│  ├─ S0-report.md
+│  ├─ S3-report.md           # 历史/负结果
+│  └─ S3-failure.md          # 当前失败分析
 └─ 40-ops\                   # 操作手册
    └─ RUNBOOK.md
 ```
@@ -66,8 +71,10 @@ docs\
 | `S1-D-env.md` | Gymnasium 封装 |
 | `S2-obs-reward.md` | 观测 v2 + reward |
 | `S2.5-console.md` | RL 控制台 + 后台训练 |
-| `S3-ppo.md` | **当前**：PPO 训练（已完成） |
-| `S3-C-recovery.md` | S3-C 恢复：三层根因 + ADR-039/040 |
+| `S3-ppo.md` | PPO 训练（S3 历史） |
+| `S3-C-recovery.md` | 历史：三层根因 + ADR-039/040；旧 pass 已作废 |
+| `S3-C-reproduce.md` | 固定 seed 房间复现记录（已判定失败） |
+| `S3-fixed-arena.md` | **当前方向**：固定 runtime 战斗房间源码调研与实现 |
 
 ### 30-reports：阶段报告
 
@@ -97,7 +104,7 @@ docs\
 
 **查游戏 API：** `docs/10-design/game-api-notes.md`
 
-**做当前任务：** `docs/00-status/NEXT.md` → `docs/20-tasks/S2.5-console.md`
+**做当前任务：** `docs/00-status/NEXT.md` → P3 ✅ 已完成（ADR-045~048，已提交 `20540dd`）；P4：`docs/20-tasks/S2.5-console.md` + `DECISIONS.md` ADR-045~048；固定房间：`docs/20-tasks/S3-fixed-arena.md`（ADR-044）
 
 **跑命令：** `docs/40-ops/RUNBOOK.md`
 

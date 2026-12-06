@@ -1,0 +1,184 @@
+# S3 固定战斗房间（Fixed Arena）— 源码调研与实现任务
+
+- **日期**：2026-11-30
+- **状态**：🟡 源码调研完成；待 P4 后实现（P3 已通过离线验收）
+- **关联**：`ADR-044`、`docs/30-reports/S3-failure.md`、`docs/00-status/NEXT.md`
+- **目标**：选完角色后，用快捷键进入一个**布局固定、无门、无障碍、无道具**的战斗房间；房间几何不随 run seed 变化，训练/评估都在这个房间里进行。
+
+---
+
+## 0. 一句话
+
+不再使用 1-1 的 `Entrance` 房（它必然带可开启的门，导致卡门/跑隔壁房间）；改为在加载后**运行时追加一个固定空房间**，把玩家和 3 个 Bullet Kin 放进去。
+
+---
+
+## 1. 源码调查结果
+
+### 1.1 对局启动 / 地图生成
+
+调用链（反编译 `Assembly-CSharp.dll`）：
+
+```text
+Foyer / F4
+  -> GameManager.LoadNextLevel()
+  -> GameManager.LoadNextLevelAsync_CR(gld)
+       -> DungeonDatabase.GetOrLoadByName(gld.dungeonPrefabPath)
+       -> LoopDungeonGenerator.GenerateDungeonLayoutDeferred()
+  -> Dungeon.Regenerate(cleanup)
+       -> GetDungeonSeed()
+            -> GameManager.Instance.CurrentRunSeed
+            -> 若为 0 则随机；否则 InitializeForRunWithSeed(seed)
+       -> GeneratePlayerIfNecessary()
+       -> data.Apply(...)
+       -> PlacePlayerInRoom(startRoom: data.Entrance)
+```
+
+关键事实：
+
+- `GameManager.CurrentRunSeed` 在加载前设置即可固定 dungeon seed；现有 `ArenaController.StartFirstFloorFromFoyer()` 已经设置 `FixedRunSeed = 20261108`。
+- `Dungeon.Regenerate` 总是把玩家放在 `data.Entrance`；`Entrance` 是随 seed/flow 生成的入口房，不是固定空房。
+- `RoomHandler.SealRoom()` 存在，但它只关闭 `connectedDoors`；入口房本身仍带门、门框和外部房间，不能从根上消除“卡门/跑出去”。
+- `Dungeon.AddRuntimeRoom(PrototypeDungeonRoom)` 可以在楼层生成后追加一个运行时房间；房间几何由传入的 `PrototypeDungeonRoom` 决定，不受当前 seed 影响。
+- `GameManager.LoadCustomFlowForDebug` / `FlowDatabase` 只能加载现成 `DungeonFlow`；游戏里没有“单个空战斗房”的 flow，自己造 flow 资产成本更高。
+
+### 1.2 角色生成
+
+调用链：
+
+```text
+CharacterSelectController.OnSelectedCharacter()
+  -> GameManager.PlayerPrefabForNewGame = selected prefab
+Dungeon.Regenerate()
+  -> GeneratePlayerIfNecessary()
+       -> Instantiate(GameManager.PlayerPrefabForNewGame)
+       -> GameManager.RefreshAllPlayers()
+```
+
+关键事实：
+
+- 角色由选人界面通过 `PlayerPrefabForNewGame` 决定；`Dungeon` 只在生成时实例化它。
+- 现有 `ArenaController` 只接受 Pilot（`PlayableCharacters.Pilot`），并已有 `ForcePilotAtCharacterSelect()` / `StartFirstFloorFromFoyer()`。
+- 不要运行时换角色（`ClearPrimaryPlayer` + 换 prefab 曾导致枪/手挂点损坏，ADR-014）；固定角色应继续走正常选人流程。
+
+### 1.3 房间资产扫描（找“空房间”）
+
+用 UnityPy 读取 `EtG_Data\StreamingAssets\Assets`：
+
+| 来源 | 房间 | 尺寸 | 内部障碍 | 道具/事件 | 结论 |
+|---|---|---:|---|---|---|
+| `shared_auto_001` | `BossDoorMimicRoom01` | 46×33 | **无**（仅边框墙） | 1 个敌人对象 + 2 个事件 | 清理后可作为空房，但偏大 |
+| `shared_auto_001` | `GatlingGullRoom02` | 38×27 | **无**（仅边框墙） | 34 个道具 + 2 个事件 | 清理后可用，但偏大 |
+| `shared_auto_001` | `BossStatuesRoom01` | 34×25 | 无 | 0 个道具 | 无边框墙，不适合直接当封闭房 |
+| `flows_base_001` | `Test Phantom Room 1/2/3/4` | 8×8–16×16 | 有内部墙 | 0 个道具 | 不满足“无障碍” |
+
+结论：**没有现成的“小尺寸 + 有完整边框 + 无内部障碍 + 无道具/事件”房间资产**；最干净的做法是运行时构造一个自定义 `PrototypeDungeonRoom`。
+
+---
+
+## 2. 推荐方案：运行时构造固定空房
+
+### 2.1 房间几何
+
+构造 `20×20` 的 `PrototypeDungeonRoom`：
+
+- 外圈 1 格 `CellType.WALL`；
+- 内部 18×18 全部 `CellType.FLOOR`；
+- `exitData.exits` 为空（不生成任何门）；
+- `pits / placedObjects / placedObjectPositions / additionalObjectLayers / eventTriggerAreas / roomEvents / paths / rectangularFeatures` 全部清空；
+- `category = NORMAL`；
+- `usesProceduralDecoration = false`、`allowFloorDecoration = false`、`allowWallDecoration = false`、`usesProceduralLighting = false`；
+- 每个 cell 的 `appearance = new PrototypeDungeonRoomCellAppearance()`（避免 `WriteRoomData` 空引用）。
+
+`Dungeon.AddRuntimeRoom(prototype)` 会：
+
+- 在 `data.Width + 6` 处扩展 tilemap；
+- 写入房间数据、构建墙/地板；
+- 注册到 `Dungeon.data.rooms`；
+- 该房间没有 `connectedDoors`，所以没有门可卡、也没有门可跑。
+
+### 2.2 启动流程（选人后）
+
+建议继续复用现有 F4 路径，减少新交互：
+
+```text
+选人完成（Pilot）
+  -> F4 / 新快捷键
+  -> StartFirstFloorFromFoyer()
+       -> CurrentRunSeed = 20261108
+       -> 加载 1-1（只作为 Dungeon 场景/基础楼层）
+  -> 等待 Dungeon.IsGenerating == false
+  -> EnsureFixedArena()
+       -> 构造 20×20 PrototypeDungeonRoom
+       -> Dungeon.AddRuntimeRoom(prototype)
+       -> 缓存 _fixedArenaRoom
+  -> TeleportToFixedArena()
+       -> player.transform.position = 房间中心
+       -> player.Reinitialize()
+       -> player.ForceChangeRoom(_fixedArenaRoom)
+       -> room.visibility = CURRENT
+       -> room.SetRoomActive(true)
+       -> room.PlayerEnter(player)
+       -> MainCameraController.ForceToPlayerPosition(player)
+  -> Spawn 3 Bullet Kin（固定偏移）
+  -> 清空 base floor 的旧敌人/子弹（避免干扰）
+  -> 进入训练/评估
+```
+
+> 如果希望完全避免“先加载 1-1 再追加房间”的中间状态，也可以后续改成加载一个固定的 `Base_Castle`/`tt_castle` 场景；但第一版先复用现有 F4 路径，验证 runtime room 本身。
+
+### 2.3 `ArenaController` 需要改的地方
+
+当前 `ArenaController.Setup` 直接使用 `gm.Dungeon.data.Entrance`；需要改为：
+
+- 增加 `private static RoomHandler _fixedArenaRoom;`
+- `Setup()` 中优先 `EnsureFixedArena()`，然后使用 `_fixedArenaRoom`；
+- `SoftReset()` 复用同一个房间，不重复 `AddRuntimeRoom`；
+- `LogRoomInfo()` / wall cache 使用 `_fixedArenaRoom`；
+- `IsInDungeon()` 不再只检查 `Entrance != null`，改为 `Dungeon.data.rooms.Count > 0`；
+- 房间创建失败时 fallback：`BossDoorMimicRoom01` 清理后使用，或至少 `Entrance.SealRoom()`，并明确日志标记 `fixed_arena_fallback`。
+
+### 2.4 评估约束
+
+- 每步检查 `player.CurrentRoom == _fixedArenaRoom`；
+- `connectedDoors.Count == 0` 作为房间创建成功的验收条件；
+- eval JSON 继续写 `room_base` / `room_name` / `scope=fixed_room`；
+- 若玩家离开房间（理论上不应发生），该局立即 invalid，`room_escape_count++`。
+
+---
+
+## 3. 验收标准（实现后）
+
+- [ ] 重启游戏 3 次，每次 F4 后进入同一个 20×20 房间；`room_base`/`dims` 可复现。
+- [ ] 日志显示 `fixed_arena`，`connectedDoors=0`，`placedObjects=0`，`pits=0`，`roomEvents=0`。
+- [ ] 玩家出生点在房间中心，距四边 ≥ 5 格。
+- [ ] 3 个 Bullet Kin 正常生成并交战；无场景道具/障碍物。
+- [ ] 20 局 eval：`room_escape_count=0`，`door_camping_ratio<10%`。
+- [ ] 不出现“卡门/跑隔壁房间”的存活；死亡/超时/重置正常。
+- [ ] 无 `QuickRestart`、无存档写入、无运行时换角色。
+
+---
+
+## 4. 风险与回退
+
+| 风险 | 处理 |
+|---|---|
+| `AddRuntimeRoom` 后 tilemap/相机/小地图异常 | 第一版只做房间+传送+敌人生成；异常记录日志，保留 `Entrance` fallback |
+| `PrototypeDungeonRoom` 运行时构造空引用 | 所有 list 初始化；cell `appearance` 初始化；单元/实机各验一次 |
+| 房间位置随 base floor 宽度变化 | 固定 `CurrentRunSeed`；eval 记录 `room_base`；房间几何本身固定 |
+| 20×20 太小/太大 | 先 20×20；若 3 敌过挤再调 24×24，只改常量 |
+| `RoomHandler.SealRoom` 对无门房间无意义 | 仍调用一次并记录 `IsSealed`，不作为主要手段 |
+
+**回退顺序**：
+
+1. runtime 20×20 空房（首选）；
+2. `BossDoorMimicRoom01` 清理后 append；
+3. `Entrance.SealRoom()` + 每步 `player.CurrentRoom` 校验（只作为临时兜底）。
+
+---
+
+## 5. 与现有文档的关系
+
+- 本方案取代 `S3-failure.md` §3.1 的“封印入口房门”作为主方案；封门只保留 fallback。
+- P3/P4 照常做；P4（启停/回放）是**最后一个插件任务**；P3/P4 完成后做本任务，再做 S3 重训。
+- 不改变“不加硬房间守卫”的原则：`room_base`/`scope` 仍是软标记；固定房间只针对训练 Arena 的环境完整性。

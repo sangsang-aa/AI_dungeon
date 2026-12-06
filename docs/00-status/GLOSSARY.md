@@ -164,3 +164,20 @@
 | `room_escape_count` | 一局中玩家离开 Arena 房间的次数 | 任何 >0 的局判 invalid，不算存活通过 |
 | `outside_room_steps` / `outside_room_ratio` | 在 Arena 外停留的步数/比例 | 与 `player.CurrentRoom` 比较得到 |
 | `door_camping_ratio` | 贴门/贴墙且低速的步数比例 | 超过阈值（草案 10%）判该局 invalid |
+| 固定战斗房间 / Fixed Arena | 运行时构造并追加的固定几何房间 | 20×20，边框墙，无门/无 pits/无道具/无事件；不依赖 1-1 `Entrance`（ADR-044） |
+| runtime room | 用 `Dungeon.AddRuntimeRoom(PrototypeDungeonRoom)` 在楼层生成后追加的房间 | 几何由 prototype 决定；固定房间用它实现 |
+| `PrototypeDungeonRoom` | 游戏用来描述房间 tile 布局的 ScriptableObject | 固定房间在运行时构造：`Width/Height/FullCellData/exitData` |
+
+## S2.5-P3 新增
+
+| 术语 | 一句话 | 在本项目里 |
+|---|---|---|
+| policy probe | 只读读取策略 entropy / V(s) / 动作概率 | `python/etg_gym/policy_probe.py`；每 10 个决策步一次 |
+| `policy` payload | P3 附加到 8767 UDP 的可选字段 | `valid/entropy/value/move_probs/roll_probs`；旧控制台忽略 |
+| P3 heartbeat | 控制台在线判定，不用 UDP `sendto` 成功猜测 | 控制台发 8768 `P3PING`；probe 超过 2s 未收到即跳过 |
+| danger score | 控制台侧 0–100 危险度 | HP + 最近子弹 + 2m 内数量 + TTI；ADR-045 |
+| `overhead_pct` | P3 probe 的相对开销 | 2000 步离线基准，同一循环 baseline，`<5%` 才 pass；实测 `1.903%` |
+| policy latch（ADR-046） | 同局内 policy 字段缺失时沿用上一有效值 | 只在「本局从未收到 policy」时显示 `--`，避免每 10 步采样造成的逐帧闪烁 |
+| 历史缓冲 / 60s 时间窗 | 控制台侧按 payload `t` 滑动的有界序列 | danger 每 step 采样（15Hz）、policy 每 10 step（1.5Hz），各按自身时间戳、不重采样对齐；reset 清空 |
+| 三栏布局（ADR-047） | P3 面板分区：左地图 / 中数据 / 右图 | 窗口 1600×900；地图 512×512 冻结不动，中栏 11 行状态 + 4 行策略，右栏 2×2 大图 |
+| 3×3 方向盘（罗盘，ADR-048） | 移动分布从时间热力图改为九宫格罗盘 | 每格箭头 + 当前概率、最高概率格高亮；一眼看出模型想往哪走，代价是失去历史趋势 |
