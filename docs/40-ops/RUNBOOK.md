@@ -622,3 +622,39 @@ echo "EVAL_EXIT=$?"
 默认写 `artifacts/ppo_no_roll_1000ep/s3_eval_move_only_<ckpt>_<stamp>.json`（与 `[9,2]` 证据隔离）。判据：`frozen_split=20`、`escape_source=additive`、`room_escape_count=0`、`all_episodes_fixed=true`、0 重连/0 NaN、`effective_roll_count=0`；如实报 `s3c_pass`（smp>=45 / det>=30 / ratio>=0.75）。EVAL_EXIT=1 为“未达标”正常信号，不是崩溃。若未达标写失败结论、保留证据，不改写历史数字。
 
 **中断协议**：用户关游戏或 TCP 断连 → `ckpt_interrupt.zip` 保留、标 INTERRUPTED、归档日志到新根 `interrupted_<stamp>/`，不覆盖已写 JSON；重开确认固定房后从中断 ckpt 另起一轮（动作空间已是 `[9,1]`，可 `--resume`），不 overwrite 旧证据。
+
+## 24. ADR-057 反蹲坑 reward + 从零重训 1000 局（阶段 0 ✅ / 阶段 1 实机）
+
+> **单变量**：只改 reward 公式 `effective_dt = dt × min(1,(位移/0.20)²)`；动作空间 `[9,1]`（真禁翻滚）、obs/C#/DLL/判据全不变。ADR-055 772 局的左下角 (1,2) 无伤刷 dt（角落 reward＝其它 7.5×）已被 ADR-056 诊断为 reward hacking，本轮消除该最优解。
+
+**前置**：游戏在 canonical 固定房（F4、日志 `fixed=True escape_count=0 fallback=none`、3 敌）、无其它训练/eval 客户端占 8765；阶段 0 证据 `artifacts/anti_camp_smoke.json` 19/19 + unittest 18/18。**训练期间保持游戏运行、不开第二客户端、禁止强杀游戏。**
+
+```bash
+set -o pipefail
+mkdir -p artifacts/ppo_no_roll_1000ep_anticamp
+./.venv/Scripts/python.exe ./scripts/train_ppo.py \
+  --episodes 1000 --episodes-per-chunk 100 --move-only \
+  --chunk-size 50000 --seed 20261108 --timescale 2 --record \
+  --out ./artifacts/ppo_no_roll_1000ep_anticamp --device cuda \
+  2>&1 | tee artifacts/ppo_no_roll_1000ep_anticamp/train_1000ep.log
+echo "TRAIN_EXIT=$?"
+```
+
+**启动核对**：日志首行含 `episode_mode=True target_episodes=1000 move_only=True`；每块打印 `learn(...) episodes N->M`。回放/telemetry 的 info 会带 `displacement / move_factor / reward_effective_dt`。
+
+**反蹲坑验收（训练中抽查 + 收尾）**：从 `artifacts/ppo_no_roll_1000ep_anticamp/sessions/` 的 JSONL 统计——左下角 (room-local (1,2)) 的 `reward_effective_dt` 均值应显著塌缩（目标角落/其它位置 reward 比 <1.5，原 7.5），角落冻结帧占比应下降；`move_factor` 在角落 ≈0.096、正常走位=1。
+
+**收尾——20 局正式 eval**：
+
+```bash
+set -o pipefail
+./.venv/Scripts/python.exe ./scripts/eval_ppo.py \
+  --ckpt ./artifacts/ppo_no_roll_1000ep_anticamp/ckpt_<final>.zip \
+  --episodes 20 --move-only --record --device cuda \
+  2>&1 | tee artifacts/ppo_no_roll_1000ep_anticamp/eval_20ep.log
+echo "EVAL_EXIT=$?"
+```
+
+判据同 §23：`frozen_split=20`、`escape=0+additive`、0 重连/0 NaN、`effective_roll_count=0`；如实报 s3c_pass（smp≥45 / det≥30 / ratio≥0.75）。EVAL_EXIT=1 为未达标正常信号。未达标写失败结论、保留证据、不改写历史数字。
+
+**中断协议**：同 §23——`ckpt_interrupt.zip` 保留、归档日志，重开确认固定房后从中断 ckpt 续跑（`[9,1]` 可 resume），不覆盖旧证据。

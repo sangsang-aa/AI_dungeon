@@ -26,6 +26,25 @@ NEAR_MISS_STEP_CAP = 0.01
 REWARD_MIN, REWARD_MAX = -12.0, 2.0
 DEATH_PENALTY = 10.0
 
+# ADR-057 anti-camping: survival dt is only fully earned while the player
+# actually moves. MOVE_REF ~= p25 of normal per-decision displacement (0.187
+# world units); the square makes near-zero displacement cheap fast. Default
+# displacement=None keeps the legacy ADR-034 reward byte-for-byte.
+MOVE_REF = 0.20
+ANTI_CAMP_POWER = 2
+
+
+def movement_factor(displacement: float | None) -> float:
+    """ADR-057: fraction of dt earned for a step's displacement.
+
+    ``None`` means no displacement information (e.g. the first step after a
+    reset) and returns 1.0 so the legacy reward is unchanged there.
+    """
+    if displacement is None:
+        return 1.0
+    d = max(0.0, float(displacement))
+    return float(min(1.0, (d / MOVE_REF) ** ANTI_CAMP_POWER))
+
 
 def compute_dt_reward(
     game_time: float,
@@ -34,12 +53,15 @@ def compute_dt_reward(
     prev_hp: float,
     death_delta: int,
     near_miss: int = 0,
+    displacement: float | None = None,
 ) -> tuple[float, float, bool, float]:
-    """Pure reward function (ADR-034 / S3-A).
+    """Pure reward function (ADR-034 / ADR-057).
 
     Returns ``(reward, dt, dt_clipped, damage)``. ``dt`` is measured in scaled
     game seconds and capped at 200ms; ``dt_clipped`` reports whether the cap
-    fired, so acceptance can assert it stayed zero at 15Hz.
+    fired. ADR-057: when ``displacement`` is supplied, dt is multiplied by
+    ``movement_factor(displacement)`` so camping a safe corner earns no free
+    survival credit. ``None`` keeps the frozen S3-A formula unchanged.
     """
     raw_dt = max(0.0, float(game_time) - float(prev_game_time))
     dt_clipped = raw_dt > DT_CAP + 1e-9
@@ -50,7 +72,8 @@ def compute_dt_reward(
         if NEAR_MISS_WEIGHT > 0.0
         else 0.0
     )
-    reward = dt - damage - DEATH_PENALTY * int(death_delta) + bonus
+    effective_dt = dt * movement_factor(displacement)
+    reward = effective_dt - damage - DEATH_PENALTY * int(death_delta) + bonus
     reward = float(np.clip(reward, REWARD_MIN, REWARD_MAX))
     return reward, dt, dt_clipped, damage
 
@@ -79,6 +102,9 @@ class EtgGymEnv(gym.Env):
         self.timeout = float(timeout)
 
         self.client = EtgClient(host, port, timeout=timeout)
+
+        # ADR-057: previous player world position for anti-camping displacement.
+        self._prev_pos: tuple[float, float] | None = None
 
         # S2 observation: 7-channel 64x64 grid, 20 normalized scalars, 32 ray values.
         self.observation_space = spaces.Dict(
@@ -171,6 +197,15 @@ class EtgGymEnv(gym.Env):
         self._start_time = float(raw.get("time", 0.0))
         self._prev_game_time = self._start_time
         self._prev_hp = float(raw.get("player", {}).get("hp", 0.0))
+        start_player = raw.get("player") or {}
+        # ADR-057: seed position so the first step has a real displacement; if
+        # x/y are absent we leave it None and the step falls back to factor=1.
+        if "x" in start_player and "y" in start_player:
+            self._prev_pos = (
+                float(start_player["x"]), float(start_player["y"])
+            )
+        else:
+            self._prev_pos = None
         self._start_death_count = int((raw.get("events") or {}).get("death_count", 0))
         self.dt_clipped_steps = 0
         self._last_obs = raw
@@ -206,9 +241,20 @@ class EtgGymEnv(gym.Env):
         death_count = int(events.get("death_count", 0))
         death_delta = max(0, death_count - self._start_death_count)
 
-        # S3-A dt reward (ADR-034): survival scales with scaled GAME time, so
-        # 15Hz and 2x timescale both yield ~1.0 reward/second. near_miss=0.
+        # S3-A dt reward (ADR-034) + ADR-057 anti-camping: survival scales with
+        # scaled GAME time, but only fully counts while the player moves. A
+        # static safe corner therefore earns ~0 dt instead of free credit.
         game_time = float(raw.get("time", 0.0))
+        player = raw.get("player") or {}
+        cur_pos: tuple[float, float] | None = (
+            (float(player["x"]), float(player["y"]))
+            if "x" in player and "y" in player else None
+        )
+        displacement: float | None = None
+        if cur_pos is not None and self._prev_pos is not None:
+            displacement = math.hypot(
+                cur_pos[0] - self._prev_pos[0], cur_pos[1] - self._prev_pos[1]
+            )
         reward, dt, dt_clipped, damage = compute_dt_reward(
             game_time=game_time,
             prev_game_time=self._prev_game_time,
@@ -216,11 +262,14 @@ class EtgGymEnv(gym.Env):
             prev_hp=self._prev_hp,
             death_delta=death_delta,
             near_miss=0,
+            displacement=displacement,
         )
+        move_factor = movement_factor(displacement)
         if dt_clipped:
             self.dt_clipped_steps += 1
         self._prev_hp = hp
         self._prev_game_time = game_time
+        self._prev_pos = cur_pos
 
         terminated = bool(death_delta > 0)
         truncated = bool(
@@ -239,6 +288,9 @@ class EtgGymEnv(gym.Env):
             dt_clipped_steps=self.dt_clipped_steps,
             nonfinite_obs_fields=self.nonfinite_obs_fields,
             nonfinite_obs_fields_step=self.nonfinite_obs_fields_step,
+            displacement=displacement,
+            move_factor=move_factor,
+            reward_effective_dt=dt * move_factor,
         )
 
     def render(self):
@@ -291,6 +343,9 @@ class EtgGymEnv(gym.Env):
         dt_clipped_steps: int = 0,
         nonfinite_obs_fields: int = 0,
         nonfinite_obs_fields_step: int = 0,
+        displacement: float | None = None,
+        move_factor: float = 1.0,
+        reward_effective_dt: float = 0.0,
     ) -> dict[str, Any]:
         # ADR-051: additive arena-membership evidence. `fixed`/`escape_count`
         # are optional C# fields (schema stays version=2). When absent we mark
@@ -326,4 +381,8 @@ class EtgGymEnv(gym.Env):
             "fixed": arena_fixed,
             "escape_count": arena_escape_count,
             "escape_source": escape_source,
+            # ADR-057 anti-camping evidence (additive, not part of obs space):
+            "displacement": (-1.0 if displacement is None else float(displacement)),
+            "move_factor": float(move_factor),
+            "reward_effective_dt": float(reward_effective_dt),
         }

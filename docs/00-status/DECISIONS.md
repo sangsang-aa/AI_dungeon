@@ -1334,7 +1334,7 @@
 ## ADR-057 反蹲坑 reward：dt 按位移折算，消除"静止刷分"最优解
 
 - **日期**：2026-12-17
-- **状态**：⚠️ **草案，待用户批准**；前置 ADR-056 用户已选修复方向 1（reward 加反蹲坑项）
+- **状态**：✅ **用户已批准执行（2026-12-17，“批准并执行”）；阶段 0 离线验收 PASS（19/19 + 单测 18/18 + 6 项既有 smoke 不回归），阶段 1 从零重训 1000 局待游戏确认**
 - **背景**：ADR-055 的 772 局回放证明 `reward = dt - damage - 10*death` 下"钻左下角零位移不动"拿全额 dt（角落 0.0564/step，是全房 0.0075 的 7.5 倍），PPO 收敛到 reward hacking。禁翻滚（动作空间 `[9,1]`）本身正确，保留。
 - **数据依据**（`artifacts/ppo_no_roll_1000ep/corner_camping_diagnosis.json` + 本次位移统计）：正常走位每决策位移中位数 **0.312**、p25=0.187、p10=0.062、零位移 10%；角落位移中位数 **0.062**、48% 步完全不动。用 0.20（≈正常走位 p25）作满额阈值，可把正常走位与蹲坑分开。
 - **决定（单变量：只改 reward 公式，不碰 obs / 动作空间 / C# / DLL / 判据）**：
@@ -1347,3 +1347,8 @@
   7. **中断协议**：同 ADR-055——断连/关游戏则 `ckpt_interrupt.zip` 保留、归档日志、不覆盖旧 JSON，重开确认固定房后从中断 ckpt 续跑（动作空间 `[9,1]` 可 resume）。
 - **不做**：不改敌人生成/行为（方向 2/4 需动 C#，本轮不采用）；不改 obs schema / 固定房 / 判据；不把旧 772 局数字改写为通过；不删 `.workbuddy/`。
 - **否决的替代**：方向 2/4（动 C#，成本高、单变量被破坏）；方向 3（威胁绑定语义变化大，无法和本轮 reward 单变量对比）；只降 dt 不全折算（角落仍留正 reward，可能不足以去动机）。
+
+**阶段 0 实施记录（2026-12-17）**：
+- 代码：`python/etg_gym/env.py` 新增 `MOVE_REF=0.2 / ANTI_CAMP_POWER=2 / movement_factor()`；`compute_dt_reward` 加末尾可选参 `displacement=None`（默认＝ADR-034 旧公式，6 处旧调用零改动）；`reset/step` 维护 `_prev_pos` 并算欧氏位移；`_info` 增 additive `displacement/move_factor/reward_effective_dt`；`telemetry.py` 白名单同步透传。obs schema/动作空间 `[9,1]`/C#/DLL/判据**未动**。
+- 数值核对：角落 disp=0.062→factor=0.0961→reward 0.00641（原 0.0564，塌缩 8.8×）；正常 disp=0.312→factor=1→满额 0.0667；零位移→0；旧签名 `reward==dt` 完全不变。
+- 离线验收：`scripts/anti_camp_smoke.py` → `artifacts/anti_camp_smoke.json` **19/19 pass=true**（含 `s3_acceptance.check_rewards()` 纯函数断言、env 位移追踪 stub、telemetry 透传、无 TCP、旧证据存在）；unittest **18/18**；`p2/p3/p4/s3_retrain/roll_ablation/move_only` 全 pass；`py_compile` 通过。

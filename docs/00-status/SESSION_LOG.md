@@ -1090,3 +1090,11 @@
 - **只读抓 obs**：`scripts/obs_preview.py` 抓当前 raw obs（不发动作）→ `artifacts/map_issue_20261217/obs_raw_now.json` + `grid_now.png`；房间仍 `fixed=True escape=0 base=(263,6) dims=20x20`、252 walls、3 敌、无 NaN；日志无 escape/fallback。排除地图与插件问题。
 - **回放诊断**（772 局 / 159579 步）：左下角内角 room-local (1,2)＝世界 (264.44,8.12) 是**无伤刷分点**——23561 步（14.8%）、伤害恒 0、reward 均值 0.0564（其它位置 0.0075 的 7.5 倍）、97.5% 正 reward、敌人平均距离 8m 打不到；350/772 局到过，171 局该点主动作 `down-left`；冻结帧 72% 在此，单次最长 793 步。策略学到"钻死角不动刷 dt"，存活卡 17-18s。**根因是 reward `dt - damage - 10*death` 对静止无惩罚**。证据 `artifacts/ppo_no_roll_1000ep/corner_camping_diagnosis.json` + ADR-056。
 - **状态**：训练中断、无最终 summary/eval；7 个 checkpoint + eval_history + s3_eval_100k 保留不覆盖；未改 reward/obs/C#/DLL。修复候选 4 项待用户拍板（反蹲坑 reward / 随机化敌人 / 威胁绑定 dt / curriculum），选定前不重开训练。
+
+## 2026-12-17 ADR-057 反蹲坑 reward 批准 + 阶段 0 离线通过（16:20）
+
+- **用户拍板**：ADR-056 修复方向 1（reward 加反蹲坑项），ADR-057 草案“批准并执行”。
+- **代码**：`env.py` 加 `MOVE_REF=0.2/ANTI_CAMP_POWER=2/movement_factor()`；`compute_dt_reward` 末尾可选 `displacement=None`（6 处旧调用零改）；reset/step 维护 `_prev_pos`；`_info` 加 additive `displacement/move_factor/reward_effective_dt`；`telemetry.py` 白名单同步。obs/动作空间/C#/DLL/判据未动。
+- **数值**：角落 disp=0.062→reward 0.00641（原 0.0564，塌 8.8×）；正常 0.312→满额 0.0667；零位移→0；旧签名 reward==dt。
+- **验收**：`artifacts/anti_camp_smoke.json` 19/19（含 env 位移追踪 stub、telemetry 透传、s3_acceptance 纯函数）；unittest 18/18；p2/p3/p4/s3_retrain/roll_ablation/move_only 6 项不回归；py_compile OK。
+- **下一步**：确认游戏 canonical 固定房 + 8765 空闲后，从零重训 1000 局 move-only（新 reward），输出 `artifacts/ppo_no_roll_1000ep_anticamp/`；训练中抽查角落 reward 塌缩与冻结帧下降，末尾跑 20 局正式 eval 如实报 s3c_pass。
