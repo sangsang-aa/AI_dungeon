@@ -1454,3 +1454,80 @@
 - **核心失败机制不是单纯换向，而是主动贴右墙**：固定房内部 local x∈[1,18]，死亡局有 57.4% 步处于 x>18 的右墙带；80/94 命中（85.1%）发生在右墙带；贴墙时命中率 2.95%，非贴墙 0.70%，相差 4.24×。19 次死亡中 16 次精确停在 x=18.563、18 次 x≥18.25。
 - 49 次进入墙带的事件全部是继续向墙内移动（`deeper=1.0`），仅 2.04% 同时挨打——不是被弹幕击退，而是策略主动走右并按住。贴墙时动作 3（按位移反推≈向右）1971/3442 步，位移≈0；`reward_effective_dt` 贴墙 0.0253 vs 非贴墙 0.0559，策略在已明显低回报的位置仍不脱离。
 - 采样局里 98% 命中前 3 步内有换向，用户观察成立；但逐帧证据表明更上游的问题是「走到右墙后出不来」，仅罚换向无法覆盖。下一步待用户决定写 ADR-060：优先目标是墙边脱离/动作语义或 obs 表达，而不是继续加 reward 权重。
+
+---
+
+## ADR-060 墙边脱离 / 动作语义 / obs 表达：修复 DET 退化为右墙贴墙（草案，待用户拍板）
+
+- **日期**：2026-12-18　**状态**：草案，**待用户拍板**；本 ADR 未改 reward / ent_coef / obs / 动作空间 / C# / DLL / 60s 截断 / 通过判据，未启动训练，未连接 TCP。　**前置**：ADR-059 阶段 1 结果 + 死亡逐帧只读诊断。
+- **用户本轮硬约束**：
+  1. **不再直接调 reward 权重或 ent_coef 重跑 1000 局**；现有证据已经说明问题不在「奖励不够重」。
+  2. 先写 ADR-060，目标是**墙边脱离 / 动作语义 / obs 表达**，优先于继续加 reward 惩罚。
+  3. 候选方向至少覆盖：obs 显式墙特征、action mask、墙边停留终止/强惩罚（须防新 reward hack）、BC/规则 bot 脱离样本、deterministic 模式单独做 checkpoint 选择。
+  4. **不能用 quick eval 的 35.16s 判断 DET 恢复**：最终冻结 20 局只有 `det=21.805s`、`det_median=17.455s`、`det_max=60s`、确定性 10 局中 9 局死亡；后续至少用 20 局或固定多 checkpoint 对比，不能被单局 60s 拉高。
+- **背景（先看数据）**：
+  - ADR-059 训练流程本身完整：`EsWdca` exit=0、1000/1000 局、10 个 checkpoint、0 重连 / 0 NaN / 0 roll / 0 escape，全部固定房。`s3b_train_summary.json pass=true` 只代表流程完成，**不代表能力达标**。
+  - 训练末次快评 `det=35.16s / smp=17.99s`，但最终 20 局冻结 eval（`ckpt_214760.zip`）为 `det=21.805s / smp=21.106s / det_median=17.455s / det_max=60s / death_rate=0.95`，`s3c_pass=false`。确定性 10 局里 **9 局死亡**、采样 10 局 **10 局死亡**；一局 60s 明显掩盖了整体退化。证据 `artifacts/ppo_no_roll_1000ep_coherence/adr059_acceptance.json` + `s3_eval_final_20ep.json`。
+  - 死亡逐帧诊断（`artifacts/death_frame_diagnosis.json` / `artifacts/adr059_death_diagnosis_summary.json`）：固定房内部 local x∈[1,18]，死亡局 **57.4% 步处于 x>18 右墙带**；**80/94 命中（85.1%）**发生于此；贴墙命中率 **2.95%** vs 非贴墙 **0.70%**（**4.24×**）；16/19 死亡精确停在 `x=18.563`，18/19 在 `x≥18.25`。
+  - **不是被击退**：49 次进入墙带全部继续深入（`deeper=1.0`），仅 2.04% 同时挨打。贴墙时动作 3（按位移反推≈向右）1971/3442 步、位移≈0；`reward_effective_dt=0.0253`，只有非贴墙 `0.0559` 的 45%。
+  - 采样局 98% 命中前 3 步内确有换向，用户观察成立；但换向不是最上游根因。**策略主动走到右墙、按住无效方向、在那里挨打**才是本轮要修的失败机制。
+- **问题定义（待验证的机制假设）**：
+  1. 当前 obs 虽有 7 通道 grid（含墙通道），但没有把「我贴墙了 / 我正朝墙推 / 离最近墙多远」做成策略易读的显式信号；21万+ 决策步训练后策略仍在墙边选择零位移动作，说明现有表达不足以让策略学到脱离。
+  2. 当前动作语义允许 `[9,1]` 中的方向被反复选中却产生≈0 位移；reward 已把该步 dt 压到 45%，但**低回报没有转化为换动作**，因此继续调大惩罚权重缺少证据支持。
+  3. 末次 checkpoint 被 quick eval 的高 det 数字选中，但冻结 20 局显示是「一局 60s + 其余早死」；checkpoint 选择协议本身需要改。
+- **目标**：让策略在墙边产生**有效脱离动作**，降低右墙带停留占比与贴墙命中占比；把 DET 恢复建立在 20 局冻结 eval 与多 checkpoint 对比上，而不是单局/单次快评。
+- **非目标（本 ADR 明确不做）**：
+  - 不改 reward 公式、任何权重、`ent_coef`、clip、60s 截断或 `s3c_pass` 判据；不把墙边停留直接塞进 reward 强惩罚（见候选 3）。
+  - 不改 C# payload schema / DLL / 固定房几何 / escape 判据；墙特征优先从 Python 已可见的 raw `room.walls` + `player` 推导。
+  - 不覆盖 ADR-055/057/058/059 任何 checkpoint、eval、诊断证据；不删 `.workbuddy/`。
+  - 不在未拍板前启动训练、不连 8765、不改生产代码。
+
+### 候选方向（用户列出的 5 项，逐项评估）
+
+| 候选 | 做法 | 兼容性 / 成本 | 风险与判断 |
+|---|---|---|---|
+| ① obs 显式墙特征（**结构修复推荐**） | 在 obs 增加显式分支，例如新增 `wall` 字典键（3 个 float，保持既有 `grid/scalars/rays` 不动）：`near_wall`（距最近墙 ≤ 阈值）、`pushing_wall`（上一动作方向指向墙格）、`wall_dist`（归一化墙距）。Python 侧从 raw `room.walls` + `player` 计算，C# / DLL 不动 | **旧 ckpt 不兼容**（观察空间与特征提取器输入变化），必须新策略从零或重训；新根隔离 | 直接补「策略看不见/看不清贴墙」的表示缺口；不改 reward。需先离线校验特征在 ADR-059 回放上的召回/误报 |
+| ② action mask / 墙边脱离动作语义（**先做 A/B 推荐**） | 分两级：**B1 wrapper 后处理**（默认关闭）：检测到 `near_wall && pushing_wall` 时，把该步 move 重映射到“安全且可位移”的方向，沿用并泛化 ADR-039 的 wall-aware fallback；additive 记 `wall_escape_applied` / 原动作 / 新动作。**B2 策略 logit mask**：在 MultiDiscrete 分布层屏蔽无效方向，需新 policy 类 | B1 保持 `[9,1]`、旧 ckpt 可加载、无需训练，适合先在 ADR-059 末 ckpt 上做 20 局 A/B；B2 结构性更强但改动大 | B1 可能把「策略没学会」掩盖成「wrapper 会救」，因此正式 eval 必须同时报 with/without；B2 等 B1 证明有效后再决定 |
+| ③ 墙边停留终止 / 强惩罚（**本轮不采用**） | 连续推墙 N 步则终止该局，或在 reward 里对墙边停留额外重罚 | 改生存定义或 reward 语义 | **高风险**：终止会让「存活 60s」口径失真，强惩罚会变成新的 reward hack（策略可能绕到别的无效点）。本轮只做 additive 诊断 `wall_stall_steps`，**不进 terminated / reward**；若将来采用，必须另写 ADR 预注册 |
+| ④ BC / 规则 bot 脱离样本后再 PPO（备选） | 先用规则 bot 生成墙边脱离专家轨迹，做行为克隆预热，再接 PPO | 成本最高，需新数据管线与 warm-start 判据 | 只在 ①② 都失败后启用；当前还没有证明策略缺的是「示范」而不是「表示/动作语义」 |
+| ⑤ deterministic checkpoint 选择协议（**强制纳入**） | 不再用末次 quick eval 选 ckpt；固定候选列表（如 200/400/600/800/1000 局），每个候选跑 **20 局确定性冻结 eval + 10 局采样护栏**，按 `det_median` 排序、`det_mean` 次之；最终验收仍走 20 局 10det+10smp | 只改评估/选择脚本与文档，不动 reward/obs/模型 | 直接对应用户「不要被单局 60s 拉高」的约束；单局最大值只作诊断，不作选择依据 |
+
+### 推荐执行路径（分阶段，单变量可归因；每阶段需用户确认再进入下一阶段）
+
+1. **阶段 0：离线构造墙特征 + wrapper（不连 TCP / 不训练）**
+   - 从 ADR-059 的 20 局正式 eval 回放计算 `near_wall / pushing_wall / wall_dist`；以 `x>18` 的 pinned 步为正例校验：召回目标 ≥95%，非 pinned 步误报目标 ≤5%；阈值（如 0.75m 贴墙、4m 归一化上限）用回放标定后写死。
+   - 实现 `WallEscapeActionWrapper(wall_escape=False)` 默认关闭；开启时仅对 `near_wall && pushing_wall` 的步重映射，additive info 记录原动作、新动作、是否应用；不碰 obs/reward/动作空间。
+   - 离线验收：新 smoke 覆盖墙特征边界、重映射安全格、旧动作逐项不变（默认关）、旧证据哈希不变、无 TCP 连接。
+2. **阶段 1：在 ADR-059 末 ckpt 上做 20 局 A/B（诊断，不训练）**
+   - 同一 `ckpt_214760.zip`、同一冻结 split，分别跑 `wall_escape=off`（已有基线）与 `on`；如实报 det/smp、pinned 占比、贴墙命中占比、`wall_escape_applied` 次数。
+   - **预注册决策门**（待用户确认数值）：`det_median` 相对 17.455s 提升 ≥30%（即 ≥22.7s），且 pinned 步占比从 57.4% 降到 <20%，贴墙命中数下降 >50%，`smp_mean` 相对 21.106s 不恶化 >10%。**过门才进入结构重训**；不过门则停在此处重新诊断，不擅自调 reward 权重。
+3. **阶段 2：结构修复 + 从零重训（仅在阶段 1 过门且用户再次确认后）**
+   - 采用候选 ① 的显式 `wall` obs 分支；训练时 wrapper 默认 **off**，让策略必须从 obs 学会脱离。正式 eval 同时报 `wall_escape=off/on` 两套数字；只有 off 达标才算纯策略能力达标，on 达标则把 wrapper 作为「部署动作语义」单独声明。
+   - **reward 与 ent_coef 冻结为 ADR-059 现值**，不调任何权重/系数；动作空间仍 `[9,1]`（若采用 B2 需另行确认）。
+   - 从零 1000 局 move-only，新根 `artifacts/ppo_no_roll_1000ep_wallobs/`；不覆盖 ADR-059 及更早证据。
+4. **阶段 3：多 checkpoint 选择 + 正式验收**
+   - 按候选 ⑤，对 200/400/600/800/1000 局 ckpt 各跑 20det + 10smp 护栏；按 `det_median` 选 ckpt，不按末次 quick eval。
+   - 选定 ckpt 后跑最终 20 局 10det+10smp 冻结 eval，沿用 ADR-051 的 `s3c_pass` 门槛（smp≥45 / det≥30 / ratio≥0.75）+ escape/additive/0 重连/0 NaN/roll=0；未过如实归档，不降低门槛、不续训调权重。
+
+### 验收标准（ADR-060 实施完成的定义）
+
+- [ ] 阶段 0：墙特征在 ADR-059 回放上 pinned 召回 ≥95%、误报 ≤5%；wrapper 默认关闭逐项等价；smoke 全绿；旧证据 SHA256 不变；不连 TCP。
+- [ ] 阶段 1：20 局 A/B 完整（frozen_split=20、escape=0+additive、0 重连/0 NaN），预注册门槛逐项给出 pass/fail；未过门不进入训练。
+- [ ] 阶段 2（若批准）：新根从零 1000 局完成、`move_only=true`、0 重连/0 NaN/0 roll/0 escape；reward/ent_coef 与 ADR-059 逐字一致（代码 diff 可证）。
+- [ ] 阶段 3：多 checkpoint 对比表落盘（每个候选 20det + 10smp，含 median/mean/max 与 pinned 占比）；最终 20 局 eval 如实报 `s3c_pass`，不把单局 60s 写成恢复。
+- [ ] 全过程不覆盖旧证据、不删 `.workbuddy/`、不改 C# / DLL / 固定房 / 60s 截断 / 判据。
+
+### 回滚与隔离
+
+- 阶段 0/1 的 wrapper 默认关闭，旧行为可一键恢复；不写旧 ckpt、不改旧 eval JSON。
+- 阶段 2 若采用 obs 分支，新观察空间只在新根/新环境变体中生效；旧 ckpt 仍在 ADR-059 根下可加载用于对照，不强行迁移。
+- 任一阶段失败：保留该阶段日志/JSON/回放，标 FAILED 或 INCONCLUSIVE，回退到 ADR-059 末 ckpt 作基线；**不通过调权重掩盖失败**。
+
+### 否决 / 暂缓
+
+- ❌ 继续加 reward 惩罚权重或调 `ent_coef` 再跑 1000 局（用户明确禁止，且贴墙步 dt 已只有 45% 仍未脱离）。
+- ❌ 墙边停留直接进 termination 或 reward 强罚（生存口径失真 / 新 reward hack 风险；本轮只做 additive 诊断）。
+- ❌ 用末次 quick eval `det=35.16s` 或任何单局 60s 宣称 DET 恢复。
+- ❌ 用末次 checkpoint 直接当最终模型（必须走阶段 3 多 checkpoint 20 局对比）。
+- ❌ 改 C# / DLL / 固定房几何 / escape 判据 / `s3c_pass` 门槛来「让数字变好」。
+- ⏸ BC / 规则 bot 脱离样本：作为候选 ④ 保留，仅在 ①② 失败后另案启动。

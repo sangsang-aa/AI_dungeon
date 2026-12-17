@@ -761,3 +761,15 @@ echo "EVAL_EXIT=$?"
 只读 JSONL；不连 TCP、不控制游戏、不改 reward。HP 相邻帧下降 ≥0.25 记为命中；死亡重置行剔除，死亡状态取重置前最后一行；弹幕/敌人来源为距离启发式（≤0.55/≤0.85），最后一击的弹幕已移除，不能当作引擎事件真值。
 
 **实测结果（2026-12-17）**：19/20 死，94 次命中中弹幕接触 60 / 敌人本体 4 / 未知 30。更上游的失败是右墙卡死：死亡局 57.4% 步在 local x>18 的右墙带，80/94 命中（85.1%）发生于此，贴墙命中率 2.95% vs 非贴墙 0.70%（4.24×），16/19 死亡精确停在 x=18.563；49 次入墙全部继续深入、仅 2.04% 同时挨打（非击退）。贴墙时动作 3（≈向右）1971/3442 步、位移≈0，`reward_effective_dt=0.0253` vs 非贴墙 0.0559。摘要 `artifacts/adr059_death_diagnosis_summary.json`。下一步写 ADR-060 决定干预点（墙边脱离/动作语义/obs 表达），不在本轮改 reward 或重训。
+
+## 28. ADR-060 墙边脱离 / 动作语义 / obs 表达（草案，待用户拍板）
+
+**当前状态：仅 ADR 草案，未实现、不开训。** 详见 `DECISIONS.md` ADR-060。用户硬约束：不再直接调 reward 权重或 `ent_coef` 重跑 1000 局；不能用 quick eval `det=35.16s` 或单局 60s 判断 DET 恢复。
+
+推荐顺序（每阶段需用户确认）：
+1. **阶段 0 离线**：从 ADR-059 正式 eval 回放推导 `near_wall / pushing_wall / wall_dist`（pinned 召回≥95%、误报≤5%），实现默认关闭的墙边脱离 wrapper；不连 TCP、不训练。
+2. **阶段 1 A/B**：在当前 `ckpt_214760.zip` 上跑 20 局冻结 eval，wrapper on vs 基线；预注册门槛：`det_median` 相对 17.455s 提升≥30%、右墙带步占比降到 <20%、贴墙命中减半、smp 退化≤10%。不过则不进入重训。
+3. **阶段 2 结构重训（需另行批准）**：新增显式 `wall` obs 分支（Python 从 raw `room.walls` + `player` 推导，C# / DLL 不动），旧 ckpt 不兼容，新根 `artifacts/ppo_no_roll_1000ep_wallobs/` 从零 1000 局 move-only；reward / ent_coef 冻结为 ADR-059 现值。
+4. **阶段 3 checkpoint 选择**：固定候选列表每个跑 20 局确定性冻结 eval + 10 局采样护栏，按 `det_median` 排序、`det_mean` 次之；最终验收仍走 20 局 10det+10smp，如实报 `s3c_pass`。
+
+**禁止**：墙边停留终止/强惩罚进 reward 或 termination（只做 additive 诊断）、覆盖旧证据、用末次 ckpt 或单次 quick eval 宣称 DET 恢复。
