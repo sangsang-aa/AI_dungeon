@@ -1098,3 +1098,9 @@
 - **数值**：角落 disp=0.062→reward 0.00641（原 0.0564，塌 8.8×）；正常 0.312→满额 0.0667；零位移→0；旧签名 reward==dt。
 - **验收**：`artifacts/anti_camp_smoke.json` 19/19（含 env 位移追踪 stub、telemetry 透传、s3_acceptance 纯函数）；unittest 18/18；p2/p3/p4/s3_retrain/roll_ablation/move_only 6 项不回归；py_compile OK。
 - **下一步**：确认游戏 canonical 固定房 + 8765 空闲后，从零重训 1000 局 move-only（新 reward），输出 `artifacts/ppo_no_roll_1000ep_anticamp/`；训练中抽查角落 reward 塌缩与冻结帧下降，末尾跑 20 局正式 eval 如实报 s3c_pass。
+
+## 2026-12-17 ADR-057 阶段 1 开训 1000 局（16:2x，运行中）
+
+- **前置核对**：游戏 PID 3900 存活、canonical 固定房（日志 `room tag=setup/1s-after-setup ... fixed=True escape=0 fallback=none`、3 敌、timescale=2.00、decision clock 15Hz）、无残留 python 客户端（8765 LISTENING 为游戏服务端本身）。
+- **启动**：后台 task `VGbJ7i`，`--episodes 1000 --episodes-per-chunk 100 --move-only --chunk-size 50000 --seed 20261108 --timescale 2 --record --out artifacts/ppo_no_roll_1000ep_anticamp --device cuda`，pipefail + tee。日志首行 `start_step=0 target=2000000 chunk=50000 episode_mode=True target_episodes=1000 move_only=True`，进入 `learn(200000) episodes 0->100`。reward 已启用 ADR-057 反蹲坑（新根隔离，不覆盖 ADR-055 772 局产物）。
+- **下一步**：每 100 局 checkpoint + 5det+5smp 快评；抽查角落 (1,2) 的 `reward_effective_dt/move_factor` 确认刷 dt 塌缩、冻结帧下降；1000 局完成后核对 summary（0 重连/0 NaN/move_only=true），跑 20 局 `--move-only` 正式 eval 如实报 s3c_pass。训练期间保持游戏运行、不开第二客户端；断连按 §24 中断协议归档。
