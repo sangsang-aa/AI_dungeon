@@ -20,7 +20,7 @@ P3 ✅ 完成（ADR-045~048）
 - P3 实机显示验收：1 局确定性 eval；policy 1–2 秒出现；`artifacts/p3_live_panel.png`。
 - P4 离线验收：`artifacts/p4_smoke.json` → `pass=true`，24/24；P2 10/10、P3 31/31 不回归。
 - S3-C 当前判定：❌ 失败（卡门 + 门未关；旧 53.5/59.9 作废）。
-- 固定房（ADR-050）：🟡 C# 实现完成，Debug/Release 0 错 0 警；DLL 已部署（2026-12-17，当前 SHA256 `45C0300E…E2B71E6`；回滚备份见证据表）；**待实机验收，未判定通过**。
+- 固定房（ADR-050）：🟡 C# 实现完成，Debug/Release 0 错 0 警；DLL 已部署（2026-12-17，当前 SHA256 `8898197B…D4B5303`，已修 `OnAfterDeserialize` 空引用；回滚备份见证据表）；**待实机复验，未判定通过**。首次实机主方案失败走 fallback，见 `docs/20-tasks/S3-fixed-arena.md` §7。
 - 固定房间跑通前：不训练、不跑 20 局正式 eval。
 
 ---
@@ -69,8 +69,8 @@ P3 ✅ 完成（ADR-045~048）
 | P3 实机面板 | `artifacts/p3_live_panel.png` |
 | P3 卡片渲染 | `artifacts/p3_cards_render.png` |
 | P4 离线验收 | `artifacts/p4_smoke.json` |
-| 固定房部署备份（回滚用） | `artifacts/deploy_backup/20261217_084534/`（固定房首版 `10F550EA…`，回滚到键位文案改动前）、`20261217_084104/`（固定房之前的旧 DLL `72867B96…`） |
-| 固定房实机验收日志/截图 | 待用户实机执行后归档（脚本路径见 RUNBOOK §19） |
+| 固定房部署备份（回滚用） | `artifacts/deploy_backup/20261217_113010/`（修复前 `45C0300E…`）、`20261217_084534/`（固定房首版 `10F550EA…`）、`20261217_084104/`（固定房之前旧 DLL `72867B96…`） |
+| 固定房实机验收日志/截图 | 首轮日志已在 `<游戏>\BepInEx\LogOutput.log`（2026-12-17：主方案失败走 fallback）；复验待用户执行，步骤见 RUNBOOK §19 |
 | P2 控制台回归 | `artifacts/p2_console_smoke.json` |
 | S3-C 旧 20 局（作废） | `artifacts/ppo/s3_eval_v2_1501789.json` |
 | S3 固定 seed 5 局（作废） | `artifacts/ppo_fixedseed/s3_eval_fixedseed_5ep.json` |

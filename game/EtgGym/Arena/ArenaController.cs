@@ -294,7 +294,11 @@ namespace EtgGym.Arena
                 proto.roomEvents = new List<RoomEventDefinition>();
                 proto.paths = new List<SerializedPath>();
                 proto.rectangularFeatures = new List<PrototypeRectangularFeature>();
-                proto.OnAfterDeserialize();
+                // ADR-050 bugfix: do NOT call OnAfterDeserialize() here. A freshly created
+                // PrototypeDungeonRoom has m_serializedCellType == null, so OnAfterDeserialize
+                // throws NullReferenceException; it would also rebuild m_cellData from empty
+                // serialized arrays and wipe the wall ring. Width/Height setters already
+                // InitializeArray() every cell (all FLOOR + appearance), so cellData is ready.
                 proto.UpdatePrecalculatedData();
 
                 RoomHandler room = gm.Dungeon.AddRuntimeRoom(proto);

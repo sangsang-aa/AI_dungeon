@@ -190,13 +190,13 @@ Dungeon.Regenerate()
 
 ## 5. 实现记录（2026-12-17，ADR-050）
 
-**状态**：✅ C# 实现完成、Debug/Release 0 error 0 warning、DLL 已部署；🟡 **实机验收未做，未判定通过**。
+**状态**：✅ C# 实现完成、Debug/Release 0 error 0 warning、DLL 已部署；🟡 **首轮实机失败已修，待复验，未判定通过**（见 §7）。
 
 **改动文件**
 - `game/EtgGym/Arena/ArenaController.cs`：
   - 新增 `_fixedArenaRoom` / `ArenaSize=20` / `ArenaCenterCell=10` / `IsFixedArenaReady` / `ArenaEscapeCount` / `FixedArenaFallback`。
   - `StartFirstFloorFromFoyer()` 加 canonical 标记与状态重置（seed `20261108`）。
-  - `EnsureFixedArena()`：构造 20×20 `PrototypeDungeonRoom`（外圈 WALL / 内部 18×18 FLOOR / 空 exits/pits/objects/events / 每 cell 初始化 `appearance`），`Dungeon.AddRuntimeRoom()` 追加。
+  - `EnsureFixedArena()`：构造 20×20 `PrototypeDungeonRoom`（外圈 WALL / 内部 18×18 FLOOR / 空 exits/pits/objects/events / 每 cell 初始化 `appearance`），`Dungeon.AddRuntimeRoom()` 追加。**不调用 `OnAfterDeserialize()`**——见 §7 空引用修复。
   - `EnsureFallbackBossMimic()`：尽力而为，失败记日志走三级 `Entrance.SealRoom()`；走 fallback 写 `fixed_arena_fallback=<level>`，**不算 20×20 通过**。
   - `TeleportToFixedArena()`：清 1-1 门/敌/弹 + 传送 + 居中 + `visibility=CURRENT`/`SetRoomActive(true)`/`PlayerEnter`。
   - `ValidateArenaMembership()`：每步 `player.CurrentRoom == _fixedArenaRoom`，否则 `arena_escape++`（只日志/静态计数，**不改 obs schema**）。
@@ -212,8 +212,8 @@ Dungeon.Regenerate()
 
 **编译与部署**
 - Debug + Release：`0 error 0 warning`。
-- 游戏进程确认关闭后部署 Release 到 `<游戏>\BepInEx\plugins\EtgGym\EtgGym.dll`；最终 `79872` bytes，SHA256 `45C0300E0B884CD311E34F27DB487BC5A2044E5D40FD20EBC49161DE5A2B71E6`（键位文案版）。
-- 备份：`artifacts/deploy_backup/20261217_084534/`（固定房首版 `10F550EA…5986`，回滚到键位文案改动前）、`artifacts/deploy_backup/20261217_084104/`（固定房之前旧 DLL `72867B96…`，完全回滚用）。
+- 游戏进程确认关闭后部署 Release 到 `<游戏>\BepInEx\plugins\EtgGym\EtgGym.dll`；当前 `79872` bytes，SHA256 `8898197BB29371C47856AEADD3B49AB3BF2623C48283B0C335D1D6E31D4B5303`（空引用修复版）。
+- 备份：`artifacts/deploy_backup/20261217_113010/`（修复前 `45C0300E…E2B71E6`）、`artifacts/deploy_backup/20261217_084534/`（固定房首版 `10F550EA…5986`）、`artifacts/deploy_backup/20261217_084104/`（固定房之前旧 DLL `72867B96…`，完全回滚用）。
 
 **关键说明**：编译通过只证明 API 签名正确；`AddRuntimeRoom` 时序、cell 构造、传送能否 `PlayerEnter` 必须实机验证。
 
@@ -234,3 +234,25 @@ Dungeon.Regenerate()
 7. 反例验证（可选但建议）：在随机 1-1 里按 F4，应被拒并记 `fixed_arena_base_not_seeded`，不记通过。
 
 实机通过后：归档日志/截图 → 更新 STATE/NEXT 状态为 ✅ → 提交本任务的 C# 改动（`ArenaController.cs`/`Plugin.cs`，当前仍在工作区未提交）与说明文档。ADR-050 已于 `88a8341` 单独提交。
+
+---
+
+## 7. 首轮实机结果：主方案失败 → 根因修复（2026-12-17）
+
+**现象**：用户按 canonical 路径（Foyer 选 Pilot → F4）进入，截图显示的是**圆形场地 + 中央祭坛雕像 + 火把**，不是 20×20 空房。
+
+**日志铁证**（`<游戏>\BepInEx\LogOutput.log`，旧 DLL `45C0300E…`）：
+- `[fixed_arena] canonical start: seed=20261108 from Foyer`（canonical 入口正确）
+- `[fixed_arena] EnsureFixedArena FAILED: Object reference not set to an instance of an object`（主方案空引用）
+- `[fixed_arena] fixed_arena_fallback=seal_entrance (NOT a 20x20 pass)`（6 次重试全部 fallback）
+- `[S1-A] room tag ... name=Gungeon Entrance base=(11,84) dims=(20,20) ... fixed=False fallback=seal_entrance`（玩家留在 1-1 Entrance——即截图那个带雕像的旧房）
+
+**判定**：ADR-050 的守卫按设计工作——fallback 触发即判主方案失败、不算 20×20 通过。这次**不是**验收通过，是实机暴露了实现 bug。
+
+**根因**（反编译核实）：`EnsureFixedArena()` 构造完 room 后调了 `proto.OnAfterDeserialize()`。该方法读私有字段 `m_serializedCellType.Length`，而 `new PrototypeDungeonRoom()` 从未序列化，`m_serializedCellType` 为 `null` → `NullReferenceException`。此外该方法本会用 serialized 数组重建 `m_cellData`，即使不抛异常也会冲掉已设置的墙圈。实际上 `Width/Height` setter 已通过 `RecalculateCellDataArray→InitializeArray` 把全 room 填成 FLOOR + 初始化 appearance，无需再调 `OnAfterDeserialize()`。
+
+**修复**：删除 `EnsureFixedArena()` 中的 `proto.OnAfterDeserialize();` 一行（保留 `UpdatePrecalculatedData()`，它只读已设置的 `name` 与 cellData）。未改 ADR、未改 obs schema、未改几何口径——纯 bug 修复。
+
+**修复后动作**：Debug/Release 重编 0 错 0 警 → 备份修复前 DLL 到 `artifacts/deploy_backup/20261217_113010/` → 部署当前 DLL `8898197B…D4B5303`（哈希与编译产物一致）。
+
+**待复验**：重新走 §6 步骤，重点确认日志出现 `[fixed_arena] created ... dims=(20,20) connectedDoors=0` 且**无** `EnsureFixedArena FAILED` / `fixed_arena_fallback`。若 `AddRuntimeRoom` 后续步骤（WriteRoomData/GenerateLightsForRoom）再抛异常，需按新堆栈继续定位。

@@ -465,8 +465,9 @@ cd D:\AI_dungen
 
 **前置（已由 AI 完成，2026-12-17）**
 - Debug/Release 均 0 error 0 warning；游戏关闭后部署 Release 到 `<游戏>\BepInEx\plugins\EtgGym\EtgGym.dll`：
-  - 大小 `79872` bytes，SHA256 `45C0300E0B884CD311E34F27DB487BC5A2044E5D40FD20EBC49161DE5A2B71E6`；
-  - 回滚备份：`artifacts\deploy_backup\20261217_084534\`（固定房首版 `10F550EA…5986`）、`20261217_084104\`（固定房之前旧 DLL `72867B96…`）。
+  - 大小 `79872` bytes，SHA256 `8898197BB29371C47856AEADD3B49AB3BF2623C48283B0C335D1D6E31D4B5303`（已修 `OnAfterDeserialize` 空引用）；
+  - 回滚备份：`artifacts\deploy_backup\20261217_113010\`（修复前 `45C0300E…E2B71E6`）、`20261217_084534\`（固定房首版 `10F550EA…5986`）、`20261217_084104\`（固定房之前旧 DLL `72867B96…`）。
+  - **首轮实机（2026-12-17）主方案失败**：旧 DLL `45C0300E…` 因 `EnsureFixedArena` 误调 `OnAfterDeserialize` 抛空引用，6 次均走 `fixed_arena_fallback=seal_entrance`，玩家留在 1-1 Entrance（截图为带祭坛雕像的旧房）。已修并重新部署，务必确认日志无 fallback 再验。
 - 若需回滚：先关闭游戏，把备份 DLL 覆盖回去并校验哈希。
 
 **操作步骤（canonical 唯一入口，必须从 Foyer 开始）**

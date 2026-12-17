@@ -963,3 +963,14 @@
 - **同步文档**：`START_HERE.md`、`docs/README.md`、`STATE.md`、`NEXT.md`、`S3-fixed-arena.md`（新增 §5 实现记录 / §6 实机验收）、`RUNBOOK.md`（新增 §19）。统一口径：固定房**代码完成 + DLL 已部署，🟡 待实机验收，未判定通过**；20 局 eval 属 S3 重训。
 - **现状/下一步**：等用户启动游戏 → Pilot → Foyer 按 F4 → 3 次重启一致 + `connectedDoors=0` 等 + 3 敌交战 + 30–60s `arena_escape=0`；提供 `LogOutput.log` + 截图后再判定并归档、提交 C#/文档。编译通过只证明 API 签名正确，`AddRuntimeRoom` 时序/传送必须实机验证。
 - **边界**：未训练、未跑 20 局正式 eval、未碰 obs schema/reward/存档/QuickRestart/运行时换角色。
+
+---
+
+## 2026-12-17 固定房首轮实机失败 → 根因修复（ADR-050）
+
+- **首轮实机（用户截图 + 日志）**：canonical F4 后截图是圆形带祭坛雕像的旧 1-1 房，不是 20×20 空房。日志铁证：`EnsureFixedArena FAILED: Object reference not set to an instance of an object` + 6 次 `fixed_arena_fallback=seal_entrance`，`room tag ... name=Gungeon Entrance fixed=False fallback=seal_entrance`。守卫按设计判主方案失败、不算通过。
+- **根因（反编译核实，`decompiled/types/PrototypeDungeonRoom.cs`）**：`EnsureFixedArena()` 误调 `proto.OnAfterDeserialize()`，它读 `m_serializedCellType.Length`，而 `new PrototypeDungeonRoom()` 该私有字段为 null → 空引用；且本会用 serialized 数组重建 cellData 冲掉墙圈。Width/Height setter 早已 `InitializeArray` 填好全 FLOOR + appearance，无需此调用。
+- **修复**：删 `EnsureFixedArena()` 里 `proto.OnAfterDeserialize();` 一行（保留 `UpdatePrecalculatedData()`）。不改 ADR / obs schema / 几何口径，纯 bug 修复。Debug/Release 重编 0 错 0 警；游戏关闭后备份旧 DLL 到 `artifacts/deploy_backup/20261217_113010/`（存修复前 `45C0300E…`）并部署新 DLL `8898197B…D4B5303`（哈希一致）。
+- **文档**：START_HERE / README 导航、STATE / NEXT、S3-fixed-arena（新增 §7）、RUNBOOK §19 的当前哈希与回滚备份全部更新；状态保持🟡待实机复验、未判定通过。
+- **待办**：用户重开游戏走 canonical F4 复验，确认日志有 `[fixed_arena] created ... dims=(20,20) connectedDoors=0` 且无 `EnsureFixedArena FAILED` / fallback；通过后归档日志截图、改状态为 ✅、提交 C# + 文档。若后续步骤再抛异常按新堆栈定位。
+- **教训**：ScriptableObject 运行时构造不要调 `OnAfterDeserialize`（序列化回调，字段默认 null）；编译通过不等于运行时正确，实机是唯一验收。
