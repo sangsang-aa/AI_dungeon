@@ -1062,3 +1062,10 @@
 - **判定**：ADR-053 阶段 B 预注册门槛（smp +20% 且 ratio>=0.75）未过，**不触发 move-only 重训**。翻滚在提供有效位移/无敌帧，先前“高翻滚=低存活”的相关性被 A/B 反证为混淆；软惩罚 roll 也可能误伤，reward 方案需重新拍板。
 - **修正**：发现 `telemetry.pack_step` info 白名单会丢 roll additive（eval JSON 计数不受影响），已补 additive 复制；`roll_ablation_smoke.json` 从 11/11 升到 **13/13**，P4 24/24 不回归。
 - **证据**：`artifacts/ppo_retrain/roll_ablation/s3_eval_no_roll_ckpt_100352_20261217_135626.json` + `s3_eval_no_roll_acceptance.json`；日志 `eval_20ep_no_roll.log`。**未改 reward、未训练、未覆盖旧证据。**
+
+## 2026-12-17 ADR-054 批准并开训 500k（14:12，运行中）
+
+- **决策**：用户明确选择“不改 reward，续训”。ADR-054 草案写盘后批准：从 `ckpt_100352` resume 到绝对 500352 步（+400000），reward/动作空间/C#/DLL/判据全不动；新根 `artifacts/ppo_retrain_500k/` 隔离证据，`launch_train.bat` 仍保持从零 100k。
+- **开训前**：游戏 PID 3900 存活、canonical 固定房（`fixed=True escape=0`、3 敌无 fallback）、`com.etggym.demo.cfg Timescale=2`、无残留 python 客户端；不强杀、不覆盖 DLL。
+- **执行**：后台 task `AJLBTc`，`set -o pipefail` + tee；日志首行 `start_step=100352 target=500352 chunk=50000 timescale=2.00 device=cuda`，已进 `learn(50000)`。**训练仍在跑，未出 checkpoint/eval 结论**。
+- **下一步**：分块跟踪（每 50k 快评、每 100k 全评）；训练结束后核对 summary/旧证据哈希，跑最终 20 局正式 eval 并写 acceptance；若中途断连按 ADR-054 中断协议归档，不覆盖旧证据。

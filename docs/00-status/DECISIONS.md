@@ -1264,3 +1264,25 @@
   - 直接在 reward 里给翻滚加惩罚再训练（两变量同时变，无法归因；留作阶段 B 备选）；
   - 改 C# 侧屏蔽翻滚输入（要重编译/部署 DLL，风险与收益不匹配）；
   - 覆盖原 20 局 eval JSON 记录“新结果”（毁证据链，禁止）。
+
+## ADR-054 不改 reward，从 ckpt_100352 续训到 500k（草案，待用户批准）
+
+- **日期**：2026-12-17
+- **状态**：✅ **已采纳（用户 2026-12-17 批准开训）；后台训练已启动（task `AJLBTc`，14:12，`start_step=100352 target=500352 device=cuda`），运行中、未出结论**（用户先在 ADR-053 阶段 A 后选择“不改 reward，续训”）
+- **背景**：ADR-051 阶段 3 从零 100k 的 20 局 eval 性能判据全败（smp=19.50s、det=13.72s、ratio=0.7035、death_rate=1.0）。ADR-053 禁翻滚 A/B 反证硬禁翻滚更差（smp 降 17.4%、冻结帧升到 43.8%），因此**不改动作空间、不改 reward**，改为继续训练当前策略，检验是否是样本量不足。
+- **决定（拟）**：
+  1. **续训起点/规模**：`--resume artifacts/ppo_retrain/ckpt_100352.zip`，`--timesteps 400000`（绝对 num_timesteps 到 **500352**，沿用 50k 分块）；`--chunk-size 50000 --seed 20261108 --timescale 2 --record`。不 `--no-roll`、不改 reward 公式、不碰 C#/DLL/obs/60s 截断/判据。
+  2. **输出隔离**：新根 `artifacts/ppo_retrain_500k/`（checkpoint、`eval_history.json`、`s3b_train_summary.json`、TensorBoard、`sessions/` 全在新根），**不覆盖** `artifacts/ppo_retrain/` 里 100k 的 ckpt、曲线、20 局 baseline 与 ADR-053 roll-ablation 证据。`launch_train.bat` 仍固化为从零 100k，不改。
+  3. **监控**：每 50k 分块后照旧 5 det+5 smp 快评；`--full-eval-every 100000` 在 200352/300352/400352/500352 写 `s3_eval_v2_<step>.json`（含 ADR-051 的 `s3c_pass` 硬判据），便于看趋势但不提前宣称通过。
+  4. **收尾**：训练完成后在最终 ckpt 上用 `eval_ppo.py` 跑一次正式 20 局（10 det+10 smp）并写 acceptance JSON；与 100k baseline 同口径比较 smp/det/ratio/death_rate/damage，并报 entropy/ep_len/ep_rew/escape=0/重连/NaN。
+  5. **中断协议**：用户关闭游戏或 TCP 断连导致脚本异常 → `ckpt_interrupt.zip` 保留，本轮标 INTERRUPTED、归档日志到 `artifacts/ppo_retrain_500k/interrupted_<stamp>/`，不覆盖已完成 JSON；重开游戏并确认 canonical 固定房后再从中断 ckpt 另起一轮，输出仍用新根。禁止强杀游戏。
+  6. **前置**：游戏处于 canonical 固定房（F4、`fixed=True escape=0`）、8765 无其它客户端、部署 DLL 仍 `4f61a9e0…`；训练期间用户保持游戏运行。
+- **验收**：
+  - [ ] 目标步数 500352 达成，`s3b_train_summary.json pass=true`、0 重连/0 NaN、日志 paused/ts/decision_clock 正常；
+  - [ ] 全程 `arena_escape=0`、无 fallback/base_not_seeded，roll 走默认 `roll_enabled=True`；
+  - [ ] 原有 100k 与 roll-ablation 证据 SHA256 前后一致；
+  - [ ] 20 局正式 eval 完整（frozen_split=20、escape=0+additive、door_camping N/A、0 重连/0 NaN），并如实报告 `s3c_pass`；
+  - [ ] 若仍未达标，写失败结论并保留证据，不改写历史数字。
+- **不做**：不改 reward/动作空间/obs/C#/DLL；不覆盖旧证据；不在未批准前启动训练；不把续训结果预写成 Demo A 通过。
+
+**启动记录（2026-12-17 14:12）**：用户批准草案。开训前确认游戏 PID 3900 存活、canonical 固定房日志 `fixed=True escape=0`、3 敌无 fallback、配置 `com.etggym.demo.cfg Timescale=2`、无残留 python 客户端。后台命令（task `AJLBTc`，`set -o pipefail` + tee）已启动，`artifacts/ppo_retrain_500k/train_500k.log` 首行确认 `start_step=100352 target=500352 chunk=50000 timescale=2.00 device=cuda`。**训练仍在跑，未完成、未出 eval 结论**。
