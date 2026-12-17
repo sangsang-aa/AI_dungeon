@@ -59,7 +59,9 @@
 
 **关键区分**：固定房阶段就有的日志行 `room tag=... fixed=True escape=0` **不能**证明 additive 字段进 obs；本次用 TCP 客户端读到原始 obs JSON 的 `fixed`/`escape_count` 才是阶段 2 的确证。
 
-### 阶段 3：从零 100k 训练 + 20 局正式 eval（未开始）
+### 阶段 3：从零 100k 训练 + 20 局正式 eval（🟡 训练中，2026-12-17 12:24 起）
+
+后台 task `i9dp11`：`--timesteps 100000 --out artifacts/ppo_retrain --seed 20261108 --timescale 2 --record`（不 `--resume`），日志 `artifacts/ppo_retrain/train_100k.log`。已确认 cuda、`learn(50000)` 开跑、游戏 `TrainingMode=ON`、8765 established。完成后跑 20 局正式 eval。
 
 - `train_ppo.py --timesteps 100000 --chunk-size 50000 --seed 20261108`，**不用 `--resume`**；每块后 5 det+5 smp quick eval；100k 后跑 20 局。
 - 输出目录用新根（如 `artifacts/ppo_retrain/`），不覆盖旧 `artifacts/ppo/` 证据。

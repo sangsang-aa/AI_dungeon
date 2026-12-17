@@ -11,7 +11,7 @@
 P3 ✅ 完成（ADR-045~048）
   -> P4 ✅ 完成（ADR-049，最后一个插件任务）
   -> 固定 runtime 战斗房间（✅ 实机验收通过，ADR-050）
-  -> S3 重训（ADR-051：阶段 0/1/2 ✅ 全完成 / 阶段 3 从零 100k 待启动）
+  -> S3 重训（ADR-051：阶段 0/1/2 ✅ 全完成 / 阶段 3 🟡 从零 100k 训练中）
   -> 启动快捷键（ADR-052：✅ 已实现，桌面图标待用户本地生成）
   -> 从零 100k 分块训练 + 20 局（阶段 3）
 ```
@@ -23,7 +23,7 @@ P3 ✅ 完成（ADR-045~048）
 - P4 离线验收：`artifacts/p4_smoke.json` → `pass=true`，24/24；P2 10/10、P3 31/31 不回归。
 - S3-C 当前判定：❌ 失败（卡门 + 门未关；旧 53.5/59.9 作废）。
 - 固定房（ADR-050）：✅ **实机验收通过**（2026-12-17 11:45）——3 次独立启动（PID 13460/9232/11128）base/dims/玩家/3 敌 local 全一致，截图 + TCP 45s smoke（1155 obs/0 重连/0 `arena_escape`）通过，无 fallback；DLL SHA256 `8898197B…D4B5303`。证据 `artifacts/fixed_arena_live/20261217_1145_final/acceptance_summary.json`。C# Debug/Release 0 错 0 警。
-- S3 重训（ADR-051）：✅ **阶段 0/1/2 全完成，阶段 3 从零 100k + 20 局待启动**。发现 escape/camping 从未进 Python 评估链，已补 C# additive `fixed`/`escape_count` + Python eval 硬判据；`artifacts/s3_retrain_smoke.json` 8/8、回归全绿、Debug/Release 0 错 0 警。阶段 2 实机 PASS（12:19，PID 7288）：只读 TCP 抓真实 raw obs 含 `fixed=True escape_count=0 base=(263,6) dims=(20,20)`，383 obs/0 重连/0 NaN/0 fallback；证据 `artifacts/fixed_arena_live/20261217_1219_phase2_verify/acceptance_summary.json`。方案见 `docs/20-tasks/S3-retrain.md` + RUNBOOK §21。
+- S3 重训（ADR-051）：✅ **阶段 0/1/2 全完成；阶段 3 🟡 从零 100k 训练中（12:24 起，`artifacts/ppo_retrain/train_100k.log`），完成后 20 局 eval**。发现 escape/camping 从未进 Python 评估链，已补 C# additive `fixed`/`escape_count` + Python eval 硬判据；`artifacts/s3_retrain_smoke.json` 8/8、回归全绿、Debug/Release 0 错 0 警。阶段 2 实机 PASS（12:19，PID 7288）：只读 TCP 抓真实 raw obs 含 `fixed=True escape_count=0 base=(263,6) dims=(20,20)`，383 obs/0 重连/0 NaN/0 fallback；证据 `artifacts/fixed_arena_live/20261217_1219_phase2_verify/acceptance_summary.json`。方案见 `docs/20-tasks/S3-retrain.md` + RUNBOOK §21。
 - 启动快捷键（ADR-052）：✅ 已实现，`scripts/launch_console.bat`（Ctrl+Alt+C）/ `launch_train.bat`（Ctrl+Alt+T，固化从零 100k）/ `create_shortcuts.ps1`，`artifacts/launcher_smoke.json` 7/7。桌面 `.lnk` 需用户本地跑 `powershell -File .\scripts\create_shortcuts.ps1` 生成（沙箱禁 COM）。见 RUNBOOK §20。
 - 固定房间跑通前：不训练、不跑 20 局正式 eval。
 
@@ -53,7 +53,7 @@ P3 ✅ 完成（ADR-045~048）
 | 我想知道 | 看哪里 |
 |---|---|
 | 现在做到哪了 | `docs/00-status/STATE.md` |
-| 下一个任务是什么 | `docs/00-status/NEXT.md`（当前：S3 重训阶段 3 从零 100k + 20 局待启动） |
+| 下一个任务是什么 | `docs/00-status/NEXT.md`（当前：S3 重训阶段 3 从零 100k 训练中） |
 | S3 重训做了什么、四阶段与验收 | `docs/20-tasks/S3-retrain.md`；ADR-051；`artifacts/s3_retrain_smoke.json` |
 | 怎么一键开控制台/训练、快捷键 | RUNBOOK §20；ADR-052；`scripts/launch_console.bat` / `launch_train.bat` / `create_shortcuts.ps1`；`artifacts/launcher_smoke.json` |
 | 固定房做了什么、怎么实机验收 | `docs/20-tasks/S3-fixed-arena.md`；ADR-044/050；`docs/40-ops/RUNBOOK.md` §19 |
