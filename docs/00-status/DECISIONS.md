@@ -1290,7 +1290,7 @@
 ## ADR-055 真禁翻滚（动作空间 [9,1]），从零训练 1000 局（用户直接指令）
 
 - **日期**：2026-12-17
-- **状态**：✅ **用户明确指令**（“就把翻滚禁掉，训1000次”；口径经确认＝1000 局 episode）；阶段 0 离线验收 PASS（11/11 + unittest 18/18 + P2/P3/P4 不回归），阶段 1 实机训练中（task `QaMcLT`，日志首行 `start_step=0 target=2000000 episode_mode=True target_episodes=1000 move_only=True`，未出 checkpoint）
+- **状态**：✅ **用户明确指令**（“就把翻滚禁掉，训1000次”；口径经确认＝1000 局 episode）；阶段 0 离线验收 PASS（11/11 + unittest 18/18 + P2/P3/P4 不回归），阶段 1 实机训练 ⛔ 用户 16:05 叫停（task `QaMcLT` 跑 1h41m / 772 局，诊断出 **reward hacking：左下角无伤刷分点**，见 ADR-056）
 - **背景**：ADR-053 阶段 A 的 `--no-roll` 只是 A/B 诊断——策略动作空间仍是 `[9,2]`，79.3% 的步还在“想翻滚”，只是送达 C# 的 roll 被强制为 0，结果更差。用户指出这偏离了本意：要的是**策略根本没有翻滚这个动作**，再从头训。ADR-054 续训因此被叫停。
 - **决定**：
   1. **动作空间**：`DemoAActionWrapper(move_only=True)` 把策略 `MultiDiscrete` 从 `[9,2]` 改为 **`[9,1]`**——第二维 nvec=1，策略无法表示 roll=1；6D 控制仍为 `[move,0,0,0,0,0]`。**不是** ADR-053 的 `[9,2]+roll_enabled=False`（那是可达但被屏蔽）。
@@ -1315,3 +1315,18 @@
 **阶段 0 实施记录（2026-12-17）**：
 - 代码：`DemoAActionWrapper(move_only=...)` 新增结构维度；`train_ppo.py` 新增 `--episodes / --episodes-per-chunk / --move-only` 与 `EpisodeLimitCallback`，episode 模式为从零、禁 `--resume`；`eval_ppo.py` 新增 `--move-only` 与隔离输出路径。
 - 离线验收：`scripts/move_only_smoke.py` → `artifacts/move_only_smoke.json` **11/11 pass=true**（真 PPO 在 `[9,1]` 上可构建/predict、episode 回调正确停块、送达 6D roll 恒 0、CLI/隔离路径/from-scratch 守卫、旧证据哈希不变）；`tests/test_action_wrapper.py` **18/18**（新增 4 条 ADR-055 用例）；`p2/p3/p4/smoke_retrain/roll_ablation_smoke` 不回归；`py_compile` 通过。
+
+## ADR-056 左下角卡死诊断：reward hacking，修复方向待拍板
+
+- **日期**：2026-12-17
+- **状态**：⛔ 诊断完成，**修复方案待用户选择**；本 ADR 未改任何代码/reward/C#/DLL
+- **触发**：ADR-055 训练 1h41m（772/1000 局）时用户报告"人物老走到左下角卡死"，随后确认地图本身没问题（看错），是策略问题。
+- **诊断（数据）**：证据 `artifacts/ppo_no_roll_1000ep/corner_camping_diagnosis.json`。引擎是 reward `dt - damage - 10*death`：左下角内角（room-local (1,2)，世界 (264.44,8.12)）是静态安全点——3 敌生成在房间上方 y≈14-15，从不靠近，弹幕也打不到该点。在该点 23561 步 / 伤害恒 0 / reward 均值 0.0564（全房其它位置 0.0075 的 **7.5 倍**）/ 97.5% 正 reward；350/772 局到过该点，其中 171 局在该点主要动作是 `down-left`（往死角钻）；全部冻结帧的 72% 发生在该点，单次最长冻结 793 步。策略收敛到"钻进无伤角落不动刷 dt"，存活卡在 17-18s，远低于 45s/30s 门槛。
+- **排除项**：非地图几何问题（用户复核确认）、非 C# 墙格误报（该格本就是 floor）、非固定房 escape/fallback（日志 fixed=True escape=0）、非 NaN、非重连。是**reward 设计缺陷 + 策略利用**。
+- **修复候选（择一，需用户拍板后才动）**：
+  1. **reward 加反蹲坑项**：对近乎零位移/低速的步扣减 dt 奖励，使"静止刷 dt"不再划算（改 `python/etg_gym/env.py` 的 `compute_dt_reward`，单变量、不碰 obs/C#）；
+  2. **改变敌人生成/行为**：随机化敌人出生点或主动追击，消除静态安全角（要动 C#，需重编译 DLL + 部署 + 固定房三次验收，成本高）；
+  3. **存活奖励绑定威胁**：只有处在敌人威胁范围内才给全额 dt 奖励（改 reward，语义变化较大）；
+  4. ** curriculum**：提高敌人 aggro / 强制进角落追击（同 2，动 C#）。
+- **不做**：诊断阶段不改 reward/obs/C#/DLL；不覆盖 ADR-055 已写 checkpoint 与 eval_history；不在未拍板前重开训练；不把 772 局中断结果写成通过。
+- **中断产物**：`artifacts/ppo_no_roll_1000ep/` 下 7 个 checkpoint（18264…131462）、`eval_history.json`、`s3_eval_100k.json`、`train_1000ep.log`；无最终 summary/eval；旧证据哈希未变。

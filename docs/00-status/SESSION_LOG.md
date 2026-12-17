@@ -1083,3 +1083,10 @@
 - **前置已核对**：游戏 PID 3900 存活、canonical 固定房（日志 `room tag=setup ... fixed=True escape=0 fallback=none`、3 敌 spawn）、无残留 python 客户端（8765 LISTENING 为游戏服务端本身）。
 - **启动**：后台 task `QaMcLT`，`--episodes 1000 --episodes-per-chunk 100 --move-only --chunk-size 50000 --seed 20261108 --timescale 2 --record --out artifacts/ppo_no_roll_1000ep --device cuda`，`set -o pipefail` + tee。日志首行 `start_step=0 target=2000000 ... episode_mode=True target_episodes=1000 move_only=True`，已进入 `learn(200000) episodes 0->100`。
 - **下一步**：每 100 局快评 + checkpoint；1000 局完成后核对 summary（episodes_done=1000/move_only=true/0 重连 0 NaN），跑 20 局 `--move-only` 正式 eval 并如实报 s3c_pass。训练期间保持游戏运行、不开第二客户端。
+
+## 2026-12-17 ADR-055 训练叫停 → ADR-056 reward hacking 诊断（16:05）
+
+- **用户报告**："怎么地图出现问题了，左下角多出来一块，人物老是走到那里卡死"，随即复核确认地图没问题（看错），"但策略明显有问题"。**立即 kill** task `QaMcLT`（运行 1h41m，772/1000 局，停在第 8 个 chunk 中途）；python 进程已退出，游戏 PID 3900 仍在。
+- **只读抓 obs**：`scripts/obs_preview.py` 抓当前 raw obs（不发动作）→ `artifacts/map_issue_20261217/obs_raw_now.json` + `grid_now.png`；房间仍 `fixed=True escape=0 base=(263,6) dims=20x20`、252 walls、3 敌、无 NaN；日志无 escape/fallback。排除地图与插件问题。
+- **回放诊断**（772 局 / 159579 步）：左下角内角 room-local (1,2)＝世界 (264.44,8.12) 是**无伤刷分点**——23561 步（14.8%）、伤害恒 0、reward 均值 0.0564（其它位置 0.0075 的 7.5 倍）、97.5% 正 reward、敌人平均距离 8m 打不到；350/772 局到过，171 局该点主动作 `down-left`；冻结帧 72% 在此，单次最长 793 步。策略学到"钻死角不动刷 dt"，存活卡 17-18s。**根因是 reward `dt - damage - 10*death` 对静止无惩罚**。证据 `artifacts/ppo_no_roll_1000ep/corner_camping_diagnosis.json` + ADR-056。
+- **状态**：训练中断、无最终 summary/eval；7 个 checkpoint + eval_history + s3_eval_100k 保留不覆盖；未改 reward/obs/C#/DLL。修复候选 4 项待用户拍板（反蹲坑 reward / 随机化敌人 / 威胁绑定 dt / curriculum），选定前不重开训练。
