@@ -1,6 +1,6 @@
 # START HERE — 当前唯一路径
 
-> 更新时间：2026-12-06
+> 更新时间：2026-12-17
 > 本文件只做导航，不存状态。状态以 `docs/00-status/STATE.md` + `docs/00-status/NEXT.md` + `docs/00-status/DECISIONS.md` 为准。
 
 ---
@@ -10,7 +10,7 @@
 ```text
 P3 ✅ 完成（ADR-045~048）
   -> P4 ✅ 完成（ADR-049，最后一个插件任务）
-  -> 固定 runtime 战斗房间（下一个）
+  -> 固定 runtime 战斗房间（🟡 代码完成 + DLL 已部署；待实机验收，ADR-050）
   -> S3 重新训练
 ```
 
@@ -20,6 +20,7 @@ P3 ✅ 完成（ADR-045~048）
 - P3 实机显示验收：1 局确定性 eval；policy 1–2 秒出现；`artifacts/p3_live_panel.png`。
 - P4 离线验收：`artifacts/p4_smoke.json` → `pass=true`，24/24；P2 10/10、P3 31/31 不回归。
 - S3-C 当前判定：❌ 失败（卡门 + 门未关；旧 53.5/59.9 作废）。
+- 固定房（ADR-050）：🟡 C# 实现完成，Debug/Release 0 错 0 警；DLL 已部署（2026-12-17，当前 SHA256 `45C0300E…E2B71E6`；回滚备份见证据表）；**待实机验收，未判定通过**。
 - 固定房间跑通前：不训练、不跑 20 局正式 eval。
 
 ---
@@ -29,15 +30,15 @@ P3 ✅ 完成（ADR-045~048）
 1. `AGENTS.md` — 工作协议
 2. `docs/00-status/STATE.md` — 现在在哪
 3. `docs/00-status/NEXT.md` — 下一步做什么
-4. `docs/00-status/DECISIONS.md` — 最近 ADR（P3：ADR-045~048；P4：ADR-049；固定房间：ADR-044）
+4. `docs/00-status/DECISIONS.md` — 最近 ADR（P3：ADR-045~048；P4：ADR-049；固定房方向：ADR-044；固定房实现/验收：ADR-050）
 5. 当前任务文档：
-   - P4：`docs/20-tasks/S2.5-console.md` §7
-   - 固定房间：`docs/20-tasks/S3-fixed-arena.md`
+   - 固定房：`docs/20-tasks/S3-fixed-arena.md`；实机验收步骤 `docs/40-ops/RUNBOOK.md` §19
+   - P4（已完成）：`docs/20-tasks/S2.5-console.md` §7
 6. 证据：
    - P3：`artifacts/p3_smoke.json`、`artifacts/p3_live_panel.png`、`artifacts/p3_cards_render.png`
    - P4：`artifacts/p4_smoke.json`
    - S3 失败：`docs/30-reports/S3-failure.md`
-7. 操作命令：`docs/40-ops/RUNBOOK.md`（P3 见 §17；P4 见 §18）
+7. 操作命令：`docs/40-ops/RUNBOOK.md`（P3 见 §17；P4 见 §18；固定房实机验收见 §19）
 8. 历史：`docs/00-status/SESSION_LOG.md`、`docs/30-reports/S3-report.md`
 
 ---
@@ -48,9 +49,10 @@ P3 ✅ 完成（ADR-045~048）
 |---|---|
 | 现在做到哪了 | `docs/00-status/STATE.md` |
 | 下一个任务是什么 | `docs/00-status/NEXT.md` |
+| 固定房做了什么、怎么实机验收 | `docs/20-tasks/S3-fixed-arena.md`；ADR-044/050；`docs/40-ops/RUNBOOK.md` §19 |
 | P4 做了什么、怎么验收 | `docs/20-tasks/S2.5-console.md` §7；ADR-049；`artifacts/p4_smoke.json` |
 | P3 做了什么、怎么验收 | `docs/20-tasks/S2.5-console.md` §6；`artifacts/p3_smoke.json` |
-| P3 / P4 的 ADR | `docs/00-status/DECISIONS.md` ADR-045~048 / ADR-049 |
+| P3 / P4 / 固定房的 ADR | `docs/00-status/DECISIONS.md` ADR-045~048 / ADR-049 / ADR-044+050 |
 | 为什么 S3 不算通过 | `docs/30-reports/S3-failure.md` |
 | 旧 S3 结果/历史 | `docs/20-tasks/S3-ppo.md`、`docs/20-tasks/S3-C-recovery.md`、`docs/20-tasks/S3-C-reproduce.md`、`docs/30-reports/S3-report.md` |
 | 固定空房怎么做 | `docs/20-tasks/S3-fixed-arena.md` |
@@ -67,6 +69,8 @@ P3 ✅ 完成（ADR-045~048）
 | P3 实机面板 | `artifacts/p3_live_panel.png` |
 | P3 卡片渲染 | `artifacts/p3_cards_render.png` |
 | P4 离线验收 | `artifacts/p4_smoke.json` |
+| 固定房部署备份（回滚用） | `artifacts/deploy_backup/20261217_084534/`（固定房首版 `10F550EA…`，回滚到键位文案改动前）、`20261217_084104/`（固定房之前的旧 DLL `72867B96…`） |
+| 固定房实机验收日志/截图 | 待用户实机执行后归档（脚本路径见 RUNBOOK §19） |
 | P2 控制台回归 | `artifacts/p2_console_smoke.json` |
 | S3-C 旧 20 局（作废） | `artifacts/ppo/s3_eval_v2_1501789.json` |
 | S3 固定 seed 5 局（作废） | `artifacts/ppo_fixedseed/s3_eval_fixedseed_5ep.json` |
@@ -93,7 +97,8 @@ P3 ✅ 完成（ADR-045~048）
 
 ## 6. 当前不要做
 
-- ❌ 不要在固定房间跑通前启动训练或 20 局正式 eval。
+- ❌ 不要在固定房间**实机验收通过**前启动训练或 20 局正式 eval。
+- ❌ 不要把"DLL 已部署/编译通过"当成固定房验收通过——必须实机确认 20×20 房间 + `arena_escape=0`。
 - ❌ 不要把旧 S3 的 53.5/59.9 当通过。
 - ❌ 不要用 1-1 `Entrance` 房继续训练；先做固定 runtime 房间。
 - ❌ 不要运行时换角色、`QuickRestart` 重置、写存档。

@@ -950,3 +950,16 @@
 - **验收**：`artifacts/p4_smoke.json pass=true` 24/24（含 ADR-049 14 条）；`p2_smoke` 10/10、`p3_smoke` 31/31 不回归。假子进程验证 stop/超时，无游戏、无真实训练、无 eval、无 8765。
 - **文档**：本轮 P4 状态同步是在用户新建的 `START_HERE.md` 与入口文档改动基础上做的，未覆盖其导航内容；RUNBOOK 新增 §18。
 - **边界保持**：未训练、未跑 20 局正式 eval、未碰 C#/obs schema/reward/封门；固定房间与 S3 重训未开始。
+
+---
+
+## 2026-12-17 固定 runtime 战斗房间实现（ADR-044 方向 / ADR-050）
+
+- **ADR 先行**：用户逐点批准 5 项 + 5 条硬约束，落 ADR-050 并提交 `88a8341`（canonical 唯一入口 / 20×20 几何 / 三级 fallback / 每步 `arena_escape` 校验 / 不碰 obs schema / 20 局 eval 移到 S3 重训 / DLL 部署协议）。
+- **C# 实现**：`ArenaController.cs` 新增 `_fixedArenaRoom`/`EnsureFixedArena`/`EnsureFallbackBossMimic`/`TeleportToFixedArena`/`ValidateArenaMembership` + canonical 守卫 + 每步 `arena_escape` 校验；`Setup` 走三级 fallback（主方案 20×20 → BossDoorMimic → SealRoom，fallback 不算通过）；`SoftReset` 复用固定房；`Plugin.cs` 的 `BuildObservation` 开头做成员校验。所有 API 签名先经 `decompiled/types/` 反编译核实（UTF-16LE），未猜。
+- **编译/部署**：Debug + Release 0 error 0 warning；游戏进程确认关闭后部署 Release（79872B）。首版 DLL SHA256 `10F550EA…5986`（清 1-1 敌后重编译版）。
+- **备份实际哈希（核对后更正）**：`artifacts/deploy_backup/20261217_084104/` = 固定房之前的**旧 DLL**（74752B，`72867B96…`）；`artifacts/deploy_backup/20261217_084534/` = 固定房首版（79872B，`10F550EA…5986`，键位文案改动前）。
+- **说明文档更新（用户要求）**：把 F4 键位提示改为 "setup FIXED ARENA (Foyer -> 1-1 -> 20x20 runtime room)"（在 `Plugin.cs` 内），因此重新编译 Release 并二次备份（备份旧部署 → `084534`）后重新部署；最终 DLL SHA256 `45C0300E0B884CD311E34F27DB487BC5A2044E5D40FD20EBC49161DE5A2B71E6`（与编译产物一致）。
+- **同步文档**：`START_HERE.md`、`docs/README.md`、`STATE.md`、`NEXT.md`、`S3-fixed-arena.md`（新增 §5 实现记录 / §6 实机验收）、`RUNBOOK.md`（新增 §19）。统一口径：固定房**代码完成 + DLL 已部署，🟡 待实机验收，未判定通过**；20 局 eval 属 S3 重训。
+- **现状/下一步**：等用户启动游戏 → Pilot → Foyer 按 F4 → 3 次重启一致 + `connectedDoors=0` 等 + 3 敌交战 + 30–60s `arena_escape=0`；提供 `LogOutput.log` + 截图后再判定并归档、提交 C#/文档。编译通过只证明 API 签名正确，`AddRuntimeRoom` 时序/传送必须实机验证。
+- **边界**：未训练、未跑 20 局正式 eval、未碰 obs schema/reward/存档/QuickRestart/运行时换角色。

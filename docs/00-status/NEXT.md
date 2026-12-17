@@ -4,9 +4,9 @@
 > 每个任务必须先写验收标准，再写代码。
 > 当前入口：`START_HERE.md`。
 
-- **更新时间**：2026-12-06
-- **当前阶段**：**P3 ✅ → P4 ✅ → 固定战斗房间（runtime room）**；S3-C 暂定失败，训练/评估继续暂停
-- **总目标**：插件任务全部完成；下一步用“固定空房”重做训练环境，最后重训 S3。
+- **更新时间**：2026-12-17
+- **当前阶段**：**P3 ✅ → P4 ✅ → 固定战斗房间（🟡 代码完成 + DLL 已部署，待实机验收）**；S3-C 暂定失败，训练/评估继续暂停
+- **总目标**：插件任务全部完成；固定空房代码完成 + DLL 已部署，实机验收通过后用“固定空房”重做训练环境，最后重训 S3。
 
 ---
 
@@ -17,7 +17,8 @@
 - **P3 ✅ 完成（ADR-045~048，离线 + 实机显示验收通过，已提交 `20540dd`）**；
 - **P4 ✅ 完成（ADR-049，24/24 离线验收通过；P2 10/10、P3 31/31 不回归）**；
 - 现在改用**运行时固定空房**（20×20，边框墙，无门、无障碍、无道具），不再依赖 1-1 的 `Entrance` 房；
-- 固定房间跑通前不训练、不跑 20 局正式 eval。
+- **固定房（ADR-050）代码完成 + DLL 已部署**（2026-12-17），Debug/Release 0 错 0 警，当前 SHA256 `45C0300E…E2B71E6`（回滚备份 `artifacts/deploy_backup/20261217_084534/`）；🟡 **待实机验收，未判定通过**；
+- 固定房间实机验收通过前不训练、不跑 20 局正式 eval。
 
 ---
 
@@ -44,8 +45,8 @@
 
 ## 任务 1：固定战斗房间（Fixed Arena）
 
-**状态**：🟡 源码调研完成；待 P4 后实现
-**详细方案**：`docs/20-tasks/S3-fixed-arena.md`
+**状态**：🟡 **代码完成 + DLL 已部署；待实机验收（未判定通过）**——ADR-044 方向 / ADR-050 实现约束；C# Debug/Release 0 错 0 警；DLL 部署见下。
+**详细方案**：`docs/20-tasks/S3-fixed-arena.md`（§5 实现记录 / §6 实机验收）；`docs/40-ops/RUNBOOK.md` §19。
 
 **目标**
 选完角色后，用 F4/快捷键进入一个固定空房：
@@ -61,20 +62,23 @@
 - `Dungeon.AddRuntimeRoom(PrototypeDungeonRoom)` 可在生成后追加固定房间；
 - 角色由 `CharacterSelectController.OnSelectedCharacter` 设置 `PlayerPrefabForNewGame`，`Dungeon.GeneratePlayerIfNecessary` 实例化。
 
-**实现要点**
-1. 新增 `EnsureFixedArena()`：构造 20×20 `PrototypeDungeonRoom`（边框墙/内部地板/空 exits/空道具/空事件），调用 `Dungeon.AddRuntimeRoom`。
-2. `ArenaController.Setup` 改用 `_fixedArenaRoom`，不再用 `data.Entrance`。
-3. 传送后设置 `visibility=CURRENT`、`SetRoomActive(true)`、`PlayerEnter`，再生成 3 敌。
-4. `SoftReset` 复用同一个房间，不重复 append。
-5. 每步校验 `player.CurrentRoom == _fixedArenaRoom`；离开即 invalid。
-6. 失败 fallback：`BossDoorMimicRoom01` 清理后 append；最后才用 `Entrance.SealRoom()`。
+**实现要点（✅ 均已落代码，ADR-050）**
+1. ✅ `EnsureFixedArena()`：构造 20×20 `PrototypeDungeonRoom`（边框墙/内部地板/空 exits/空道具/空事件），调用 `Dungeon.AddRuntimeRoom`。
+2. ✅ canonical 守卫：只接受 Foyer 按 F4 → seed 20261108 → 加载 1-1 → 追加固定房；随机 1-1 里按 F4 直接拒绝并记 `fixed_arena_base_not_seeded`。
+3. ✅ `ArenaController.Setup` 改用 `_fixedArenaRoom`，不再用 `data.Entrance`；传送前清 1-1 门/敌/弹，就绪前不计时。
+4. ✅ 传送后设置 `visibility=CURRENT`、`SetRoomActive(true)`、`PlayerEnter`，再生成 3 敌；`SoftReset` 复用同一房间。
+5. ✅ 每步校验 `player.CurrentRoom == _fixedArenaRoom`，不一致 `arena_escape++`（只记日志/静态计数，**不碰 obs schema**）。
+6. ✅ 三级 fallback：20×20 → `BossDoorMimicRoom01`（尽力而为）→ `Entrance.SealRoom()`；走 fallback 记 `fixed_arena_fallback=<level>` 且**本任务判主方案失败**。
 
-**验收**
-- [ ] 重启 3 次，F4 后都是同一个 20×20 房间；`room_base`/`dims` 可复现。
-- [ ] 日志 `fixed_arena`：`connectedDoors=0`、`placedObjects=0`、`pits=0`、`roomEvents=0`。
-- [ ] 玩家在中心，3 个 Bullet Kin 正常交战，无道具/障碍。
-- [ ] 20 局 `room_escape_count=0`、`door_camping_ratio<10%`。
-- [ ] 不用 `QuickRestart`、不写存档、不运行时换角色。
+**验收（本任务只验这些；20 局 eval 移到 S3 重训阶段）**
+- [ ] canonical F4 后日志有 `[fixed_arena] created ... connectedDoors=0 pits=0 placedObjects=0 roomEvents=0`；`fixed=True escape=0 fallback=none`。
+- [ ] 玩家在名义中心 `(10,10)`，距四边 ≥5 格；3 个 Bullet Kin 正常交战，无道具/障碍。
+- [ ] 重启 3 次，每次 canonical F4 后 `room_base`/`dims`/玩家 local 一致可复现。
+- [ ] 随机 1-1 里按 F4 被拒并记 `fixed_arena_base_not_seeded`，不记通过。
+- [ ] 30–60s 短线 smoke：`arena_escape=0`、敌人交战、玩家未离开房间。
+- [ ] 不用 `QuickRestart`、不写存档、不运行时换角色；fallback 未触发。
+
+> 20 局 `room_escape_count=0`、`door_camping_ratio<10%` 属 **S3 重训阶段**验收，本任务不做（用户已确认拆分）。
 
 ---
 
@@ -91,7 +95,7 @@
 
 ## 本轮不做
 
-- ❌ 不跑训练 / 不跑 20 局正式 eval（固定房间完成前）。
+- ❌ 不跑训练 / 不跑 20 局正式 eval（固定房间**实机验收通过**前）。
 - ❌ 不把旧 PPO 数字写成 Demo A 通过。
 - ❌ 不运行时换角色；不恢复 `QuickRestart`；不写存档。
 - ❌ 不加全局硬房间守卫（`room_base`/`scope` 仍软标记）。

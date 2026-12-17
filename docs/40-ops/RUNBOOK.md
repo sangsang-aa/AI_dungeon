@@ -455,3 +455,47 @@ cd D:\AI_dungen
 
 > `train_ppo.py` 只有在控制台显式传 `--stop-file` 时才会检查 flag；手动 CLI 训练不受控制台 Stop 影响。
 > 模型选择第一版只改标签与 `--resume` 路径，**不加载模型**；要加载给 P3 probe 用需另开 ADR。
+
+---
+
+## 19. 固定 runtime 战斗房间实机验收（ADR-044 方向 / ADR-050）
+
+> 🟡 **代码完成 + DLL 已部署，待实机验收，未判定通过**。本节只有手工实机步骤，没有离线 smoke——依赖 Unity 运行时行为。
+> 完整方案与实现记录见 `docs/20-tasks/S3-fixed-arena.md` §5/§6；编译通过 ≠ 运行时正确，必须实机核对。
+
+**前置（已由 AI 完成，2026-12-17）**
+- Debug/Release 均 0 error 0 warning；游戏关闭后部署 Release 到 `<游戏>\BepInEx\plugins\EtgGym\EtgGym.dll`：
+  - 大小 `79872` bytes，SHA256 `45C0300E0B884CD311E34F27DB487BC5A2044E5D40FD20EBC49161DE5A2B71E6`；
+  - 回滚备份：`artifacts\deploy_backup\20261217_084534\`（固定房首版 `10F550EA…5986`）、`20261217_084104\`（固定房之前旧 DLL `72867B96…`）。
+- 若需回滚：先关闭游戏，把备份 DLL 覆盖回去并校验哈希。
+
+**操作步骤（canonical 唯一入口，必须从 Foyer 开始）**
+
+```text
+1. 关闭游戏（确认 Get-Process EtG 无进程）→ 启动游戏
+2. 选人界面选 Pilot
+3. 进入 Foyer
+4. 在 Foyer 按 F4
+     -> 设 seed 20261108 -> DelayedLoadNextLevel 加载 1-1
+     -> 楼层生成后 AddRuntimeRoom 追加 20×20 空房 -> 传送 + 生成 3 敌
+5. 观察画面 + 收集 <游戏>\BepInEx\LogOutput.log
+6. 关游戏重开，重复步骤 1-5 共 3 次
+```
+
+**日志核对（`LogOutput.log`，缺一不可）**
+
+| 关键行 | 期望 |
+|---|---|
+| `canonical start` | `[fixed_arena] canonical start: seed=20261108 from Foyer` |
+| `created` | `connectedDoors=0 pits=0 placedObjects=0 roomEvents=0`，`dims=(20,20)` |
+| 状态汇总 | `fixed= True escape= 0 fallback= none` |
+| 禁止出现 | `fixed_arena_base_not_seeded`（随机 1-1 按 F4）、`fixed_arena_fallback=...`（走了 fallback） |
+
+**画面核对**：空 20×20 方房、玩家在名义中心 `(10,10)`、3 个 Bullet Kin 交战、无门/障碍/道具。
+
+**30–60s 短线 smoke**：静置不动，确认日志 `arena_escape` 始终 `0`、敌人持续交战、玩家未离开房间。
+
+**判定**：全部满足才把固定房状态改为 ✅；任一 fallback 触发即判主方案失败（46×33 fallback 房不算 20×20 通过）。
+**之后**：归档日志/截图 → 更新 STATE/NEXT → 才允许进入 S3 重训与 20 局正式 eval。
+
+> 边界：本任务不训练、不跑 20 局 eval、不碰 obs schema/reward/存档/QuickRestart/运行时换角色；F4 在随机 1-1 里按不会生效（设计如此，防不可复现）。

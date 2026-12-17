@@ -122,7 +122,7 @@ namespace EtgGym
         {
             LogSource = Logger;
             Logger.LogInfo(Name + " " + Version + " loaded.");
-            Logger.LogInfo("Keys: P toggle TrainingMode | F2 reset | K repair gun/hand/aim | L recover player state | O save rainbow mode OFF | F3 clear arena | F4 force Pilot (select screen) / setup arena (Foyer -> 1-1 or fixed entrance) | F5 timescale | H toggle test mode (invulnerable) | J 20x consistency test | T 20x soft reset test | F6 room/projectile info | F7 dump DB | F8 status | F9 move | F10 roll | F11 fire | F12 aim");
+            Logger.LogInfo("Keys: P toggle TrainingMode | F2 reset | K repair gun/hand/aim | L recover player state | O save rainbow mode OFF | F3 clear arena | F4 force Pilot (select screen) / setup FIXED ARENA (Foyer -> 1-1 -> 20x20 runtime room) | F5 timescale | H toggle test mode (invulnerable) | J 20x consistency test | T 20x soft reset test | F6 room/projectile info | F7 dump DB | F8 status | F9 move | F10 roll | F11 fire | F12 aim");
 
             // ADR-029c: focus-loss pause patch is always installed; its Prefix is a no-op
             // outside training mode. Install it on its own Harmony instance so toggling
@@ -1656,6 +1656,9 @@ namespace EtgGym
 
         private string BuildObservation(PlayerController player)
         {
+            // ADR-050: every observed step validates arena membership. An escape is
+            // counted/logged; the obs schema is unchanged (no new field).
+            ArenaController.ValidateArenaMembership(player);
             StringBuilder sb = new StringBuilder(8192);
             Vector2 pos = player.CenterPosition;
             HealthHaver hh = player.healthHaver;

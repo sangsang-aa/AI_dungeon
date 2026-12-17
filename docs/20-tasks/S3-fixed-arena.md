@@ -1,8 +1,8 @@
 # S3 固定战斗房间（Fixed Arena）— 源码调研与实现任务
 
-- **日期**：2026-11-30
-- **状态**：🟡 源码调研完成；待 P4 后实现（P3 ✅ 离线 + 实机显示验收通过）
-- **关联**：`ADR-044`、`docs/30-reports/S3-failure.md`、`docs/00-status/NEXT.md`
+- **日期**：2026-11-30（调研）／2026-12-17（实现）
+- **状态**：🟡 **代码完成 + DLL 已部署；待实机验收，未判定通过**（P3 ✅ / P4 ✅ 均已完成）— 见 §5 实现记录、§6 实机验收
+- **关联**：`ADR-044`（方向）、`ADR-050`（实现/验收硬约束）、`docs/30-reports/S3-failure.md`、`docs/00-status/NEXT.md`、`docs/40-ops/RUNBOOK.md` §19
 - **目标**：选完角色后，用快捷键进入一个**布局固定、无门、无障碍、无道具**的战斗房间；房间几何不随 run seed 变化，训练/评估都在这个房间里进行。
 
 ---
@@ -147,15 +147,18 @@ Dungeon.Regenerate()
 
 ---
 
-## 3. 验收标准（实现后）
+## 3. 验收标准（按 ADR-050 锁定；20 局 eval 已移到 S3 重训）
 
-- [ ] 重启游戏 3 次，每次 F4 后进入同一个 20×20 房间；`room_base`/`dims` 可复现。
-- [ ] 日志显示 `fixed_arena`，`connectedDoors=0`，`placedObjects=0`，`pits=0`，`roomEvents=0`。
-- [ ] 玩家出生点在房间中心，距四边 ≥ 5 格。
-- [ ] 3 个 Bullet Kin 正常生成并交战；无场景道具/障碍物。
-- [ ] 20 局 eval：`room_escape_count=0`，`door_camping_ratio<10%`。
-- [ ] 不出现“卡门/跑隔壁房间”的存活；死亡/超时/重置正常。
-- [ ] 无 `QuickRestart`、无存档写入、无运行时换角色。
+> 本任务只验"房间生成正确 + 3 敌交战 + canonical 可复现 + 短线不越界"；**20 局 `room_escape_count` 正式 eval 放到 S3 重训阶段**（用户确认拆分）。
+> ADR-050 硬约束：随机 1-1 里按 F4 不算通过；fallback 房（46×33）不算 20×20 通过。
+
+- [ ] canonical F4（Foyer → seed 20261108 → 1-1 → 追加固定房）后日志有 `[fixed_arena] created ... connectedDoors=0 pits=0 placedObjects=0 roomEvents=0`；`fixed=True escape=0 fallback=none`。
+- [ ] 玩家出生在名义中心 cell `(10,10)`，距四边 ≥ 5 格。
+- [ ] 3 个 Bullet Kin 正常生成并交战；无场景道具/障碍物/门。
+- [ ] 重启游戏 3 次，每次 canonical F4 后 `room_base`/`dims`/玩家 local 一致可复现。
+- [ ] 随机 1-1 里按 F4 被拒绝并记 `fixed_arena_base_not_seeded`，不记通过。
+- [ ] 30–60s 短线 smoke：`arena_escape=0`、敌人交战、玩家未离开房间。
+- [ ] 无 `QuickRestart`、无存档写入、无运行时换角色；fallback 未触发（触发即判主方案失败）。
 
 ---
 
@@ -182,3 +185,52 @@ Dungeon.Regenerate()
 - 本方案取代 `S3-failure.md` §3.1 的“封印入口房门”作为主方案；封门只保留 fallback。
 - P3/P4 照常做；P4（启停/回放）是**最后一个插件任务**；P3/P4 完成后做本任务，再做 S3 重训。
 - 不改变“不加硬房间守卫”的原则：`room_base`/`scope` 仍是软标记；固定房间只针对训练 Arena 的环境完整性。
+
+---
+
+## 5. 实现记录（2026-12-17，ADR-050）
+
+**状态**：✅ C# 实现完成、Debug/Release 0 error 0 warning、DLL 已部署；🟡 **实机验收未做，未判定通过**。
+
+**改动文件**
+- `game/EtgGym/Arena/ArenaController.cs`：
+  - 新增 `_fixedArenaRoom` / `ArenaSize=20` / `ArenaCenterCell=10` / `IsFixedArenaReady` / `ArenaEscapeCount` / `FixedArenaFallback`。
+  - `StartFirstFloorFromFoyer()` 加 canonical 标记与状态重置（seed `20261108`）。
+  - `EnsureFixedArena()`：构造 20×20 `PrototypeDungeonRoom`（外圈 WALL / 内部 18×18 FLOOR / 空 exits/pits/objects/events / 每 cell 初始化 `appearance`），`Dungeon.AddRuntimeRoom()` 追加。
+  - `EnsureFallbackBossMimic()`：尽力而为，失败记日志走三级 `Entrance.SealRoom()`；走 fallback 写 `fixed_arena_fallback=<level>`，**不算 20×20 通过**。
+  - `TeleportToFixedArena()`：清 1-1 门/敌/弹 + 传送 + 居中 + `visibility=CURRENT`/`SetRoomActive(true)`/`PlayerEnter`。
+  - `ValidateArenaMembership()`：每步 `player.CurrentRoom == _fixedArenaRoom`，否则 `arena_escape++`（只日志/静态计数，**不改 obs schema**）。
+  - `Setup()` 加 canonical 守卫（非 Foyer 起源拒绝 + `fixed_arena_base_not_seeded`）+ 三级 fallback；`SoftReset()` 复用固定房；`IsInDungeon()` / `LogRoomInfo()` 兼容固定房。
+- `game/EtgGym/Plugin.cs`：`BuildObservation()` 开头调 `ValidateArenaMembership()`；F4 键位提示改为 "setup FIXED ARENA (Foyer -> 1-1 -> 20x20 runtime room)"。
+
+**API 依据**（反编译 `decompiled/types/`，UTF-16LE，均已核实签名）
+- `Dungeon.AddRuntimeRoom(PrototypeDungeonRoom, Action<RoomHandler>=null, LightGenerationStyle=FORCE_COLOR)`；
+- `PrototypeDungeonRoom` 全局命名空间、`CellType` 在 `Dungeonator`；`Width/Height` setter 触发 resize（默认全 FLOOR）；`ForceGetCellDataAtPoint` 自动初始化数组；
+- `WriteRoomData`→`StampAdditionalAppearanceData` 逐 cell 解引用 `appearance`，故每 cell 必须 `new PrototypeDungeonRoomCellAppearance()`；`exitData=new PrototypeRoomExitData()`；
+- `SealRoom()` / `SetRoomActive(bool)` / `PlayerEnter(PlayerController)` / `ForceChangeRoom` 均存在。
+- **无公开的"按房间名加载 prototype"API** → `BossDoorMimicRoom01` 二级 fallback 为尽力而为；主方案成功则不触发，不影响本次验收。
+
+**编译与部署**
+- Debug + Release：`0 error 0 warning`。
+- 游戏进程确认关闭后部署 Release 到 `<游戏>\BepInEx\plugins\EtgGym\EtgGym.dll`；最终 `79872` bytes，SHA256 `45C0300E0B884CD311E34F27DB487BC5A2044E5D40FD20EBC49161DE5A2B71E6`（键位文案版）。
+- 备份：`artifacts/deploy_backup/20261217_084534/`（固定房首版 `10F550EA…5986`，回滚到键位文案改动前）、`artifacts/deploy_backup/20261217_084104/`（固定房之前旧 DLL `72867B96…`，完全回滚用）。
+
+**关键说明**：编译通过只证明 API 签名正确；`AddRuntimeRoom` 时序、cell 构造、传送能否 `PlayerEnter` 必须实机验证。
+
+---
+
+## 6. 实机验收（待用户执行，步骤见 RUNBOOK §19）
+
+1. 关闭游戏 → 从选人界面选 **Pilot** → 进 **Foyer**。
+2. 在 Foyer 按 **F4**（canonical 唯一入口）→ 等加载 1-1 → 自动追加 20×20 固定房并传送。
+3. 收集 `<游戏>\BepInEx\LogOutput.log`，核对 §3 的关键行（缺一不可）：
+   - `[fixed_arena] canonical start: seed=20261108 from Foyer`
+   - `[fixed_arena] created base=(...) dims=(20,20) connectedDoors=0 pits=0 placedObjects=0 roomEvents=0`
+   - `fixed= True escape= 0 fallback= none`
+   - **不能出现** `fixed_arena_base_not_seeded` 或 `fixed_arena_fallback=...`。
+4. 截图确认：空方房、玩家居中、3 个 Bullet Kin 交战、无门无障碍。
+5. 重复关游戏重开 3 次，每次都从 Foyer 按 F4，确认 `room_base`/`dims`/玩家 local 一致。
+6. 30–60 秒不动，确认日志 `arena_escape=0` 不增长（短线 smoke）。
+7. 反例验证（可选但建议）：在随机 1-1 里按 F4，应被拒并记 `fixed_arena_base_not_seeded`，不记通过。
+
+实机通过后：归档日志/截图 → 更新 STATE/NEXT 状态为 ✅ → 提交本任务的 C# 改动（`ArenaController.cs`/`Plugin.cs`，当前仍在工作区未提交）与说明文档。ADR-050 已于 `88a8341` 单独提交。

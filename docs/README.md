@@ -1,7 +1,7 @@
 # 文档导航
 
 > **先看根目录 `START_HERE.md`（当前唯一入口）**；本文件只做完整目录与旧路径映射。
-> 2026-12-06 更新：按**功能**分层；P3（`20540dd`，ADR-045~048）与 P4（ADR-049）均已完成，插件任务收尾；固定房间 / S3 重训待办。
+> 2026-12-17 更新：按**功能**分层；P3（`20540dd`，ADR-045~048）与 P4（`efa416e`，ADR-049）均已完成，插件任务收尾；固定房（ADR-044 方向 / ADR-050 实现）代码完成 + DLL 已部署，🟡 待实机验收，未判定通过；S3 重训待办。
 > 历史记录里出现的旧路径，按本文末尾的映射表查找。
 
 ---
@@ -108,7 +108,7 @@ D:\AI_dungen\
 
 **查游戏 API：** `docs/10-design/game-api-notes.md`
 
-**做当前任务：** `docs/00-status/NEXT.md` → 固定房间：`docs/20-tasks/S3-fixed-arena.md`（ADR-044）；P4 回顾：`docs/20-tasks/S2.5-console.md` §7 + `artifacts/p4_smoke.json`（ADR-049）；P3 回顾：`artifacts/p3_smoke.json`
+**做当前任务：** `docs/00-status/NEXT.md` → 固定房实机验收：`docs/20-tasks/S3-fixed-arena.md`（ADR-044 方向 / ADR-050 实现与验收）+ `docs/40-ops/RUNBOOK.md` §19；P4 回顾：`docs/20-tasks/S2.5-console.md` §7 + `artifacts/p4_smoke.json`（ADR-049）；P3 回顾：`artifacts/p3_smoke.json`
 
 **跑命令：** `docs/40-ops/RUNBOOK.md`
 
