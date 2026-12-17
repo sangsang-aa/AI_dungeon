@@ -1552,3 +1552,11 @@
 - 阈值标定：在 ADR-059 正式 eval 的 5537 步回放上，`positive_pinned = local x>18.0` 共 3443 步，`near_wall = wall_dist<=0.75m` 共 3512 步；pinned 召回 **100%**、非 pinned 误报 **3.3%**、near_wall 对 pinned 精确率 **98.04%**。边界不一致样本全部在 x=17.75–17.94（未用调宽阈值换召回）。证据 `artifacts/wall_escape_smoke.json`。
 - 离线验收：`scripts/wall_escape_smoke.py` **29/29 pass=true**（纯函数/几何安全方向不读子弹/默认关闭逐项等价/开启后原动作→安全动作与 info 语义/not-near 与 non-push 不干预/回放阈值/telemetry additive/旧证据哈希/无 TCP）；既有 anti_camp 19/19、antipace 20/20、coherence 25/25、move_only 11/11、roll_ablation 13/13、s3_retrain 8/8、P2/P3/P4 全绿，unittest **18/18**。未启动训练、未连 8765、未覆盖旧证据。
 - Stage 1 就绪：在 `ckpt_214760.zip` 上跑 `--move-only --wall-escape` 20 局冻结 eval，与已有 `s3_eval_final_20ep.json` 基线同口径对比；Stage 2/3 仍待 Stage 1 结果再批。
+
+**阶段 1 实施与结果（2026-12-18，动作语义诊断完成，❌ 未过预注册门槛）**：
+- 命令：`eval_ppo.py --ckpt ckpt_214760.zip --move-only --wall-escape --episodes 20`，exit=1（未达标正常信号）；`artifacts/adr060_wall_escape/s3_eval_wall_escape_20ep.json` + 回放 `sessions/eval_wall_escape_20ep/20261218_074714_193424/`。frozen_split=20、escape=0+additive、all_fixed、0 重连 / 0 NaN / 0 roll，death_rate=1.0。
+- 只读分析：`scripts/wall_escape_ab_diagnosis.py` → `artifacts/adr060_wall_escape/adr060_stage1_ab_diagnosis.json`，与 ADR-059 基线同口径对比。
+- **行为层有效**：确定性 pinned 步占比 **67.01%→32.67%**、near_wall 占比 67.40%→59.86%；贴墙命中 **42→21（-50%）**；wrapper 实际改写 729（det）+236（smp）步。
+- **性能层失败**：`det_median` **17.455→17.515s（+0.34%）**，`det_mean` 21.805→18.679s，`smp_mean` 21.106→18.577s（**-11.98%**），`det_max` 60→29.22s（单局掩盖消失）。总命中未下降：det 47→49、smp 50→50；**非墙带命中 det 5→28、smp 9→28**——伤害从右墙搬到场内，并未减少。
+- **DET 坍缩指标**：`det_move_entropy` 0.9783→1.172，`det_single_action_ratio` 0.6449→0.5209，`det_action_change_count` 8.9→40.8，执行动作 single-action ratio 0.3971。argmax 坍缩与贴墙确实缓解，但没有转化为存活。
+- **预注册门槛 2/4 pass，整体 `false`**：det_median +30% ❌（+0.34%）、pinned<20% ❌（32.67%）、贴墙命中减半 ✅、smp 退化≤10% ❌（-11.98%）。按 ADR-060「过门才允许讨论 Stage 2」，**Stage 2 / Stage 3 不自动启动、不加 reward 权重、不重训**；需用户基于本结果重新决策。

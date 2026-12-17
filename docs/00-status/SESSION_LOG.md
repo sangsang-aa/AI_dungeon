@@ -1171,3 +1171,11 @@
 - **代码**：`WallEscapeActionWrapper` 默认关闭，包装顺序 `Telemetry → WallEscape → DemoA → Env`；`pushing_wall` 基于实际执行动作；additive 7 个墙字段 + `--wall-escape` CLI（train/eval 默认 off）。reward/ent_coef/obs/动作空间/C#/DLL/判据未动。
 - **阈值**：ADR-059 正式 eval 5537 步回放，pinned(local x>18)=3443、near_wall(dist≤0.75m)=3512；pinned 召回 100%、非 pinned 误报 3.3%、near_wall 精确率 98.04%；边界不一致只在 x=17.75–17.94。证据 `artifacts/wall_escape_smoke.json`。
 - **验收**：wall_escape_smoke 29/29；既有 7 项 smoke + unittest 18/18 全绿；旧证据 SHA256 不变；无 TCP、无训练、无游戏控制。下一步 Stage 1：当前 ckpt 上 20 局 `--wall-escape` A/B。
+
+## 2026-12-18 ADR-060 Stage 1 完成（动作语义诊断，未过门）
+
+- **执行**：`eval_ppo.py --ckpt ckpt_214760.zip --move-only --wall-escape --episodes 20` exit=1（正常未达标信号），frozen_split=20、escape=0+additive、0 重连/0 NaN/0 roll；新根 `artifacts/adr060_wall_escape/`。
+- **只读对比**：新增 `scripts/wall_escape_ab_diagnosis.py` → `artifacts/adr060_wall_escape/adr060_stage1_ab_diagnosis.json`，与 ADR-059 基线同口径。
+- **有效部分**：det pinned 67.01%→32.67%，near_wall 67.40%→59.86%，贴墙命中 42→21（-50%），wrapper 改写 det 729 / smp 236 步；DET 熵 0.9783→1.172、单动作比 0.6449→0.5209、方向变化 8.9→40.8。
+- **失败部分**：det_median 17.455→17.515s（+0.34%）、smp 21.106→18.577s（-11.98%）；总命中未降（det 47→49 / smp 50→50），非墙带命中 det 5→28 / smp 9→28——伤害从右墙搬到场内。预注册门 2/4 pass，整体失败。
+- **结论**：Stage 1 只证明动作语义能减少贴墙，未证明能提升存活；按 ADR-060 不启动 Stage 2/3，不加 reward 权重、不重训，等用户决策。

@@ -785,4 +785,6 @@ echo "EVAL_EXIT=$?"
 ```
 与基线 `artifacts/ppo_no_roll_1000ep_coherence/s3_eval_final_20ep.json` 同口径对比；必须额外从回放计算 pinned 占比、贴墙命中与 DET 坍缩指标。
 
+**Stage 1 实测（2026-12-18，❌ 未过门）**：`s3_eval_wall_escape_20ep.json` exit=1、frozen_split=20、escape=0+additive、0 重连/NaN/roll。det pinned 67.01%→32.67%，贴墙命中 42→21（-50%），wrapper 改写 det 729 / smp 236 步；但 det_median 仅 17.455→17.515s（+0.34%），smp 21.106→18.577s（-11.98%），总命中未降且非墙带命中 det 5→28 / smp 9→28。DET 熵 0.9783→1.172、单动作比 0.6449→0.5209、方向变化 8.9→40.8。预注册门 2/4（仅贴墙命中减半过），整体失败；证据 `artifacts/adr060_wall_escape/adr060_stage1_ab_diagnosis.json`。**Stage 2/3 未授权，不加 reward 权重、不重训。**
+
 **禁止**：墙边停留终止/强惩罚进 reward 或 termination（只做 additive 诊断）、覆盖旧证据、用末次 ckpt 或单次 quick eval 宣称 DET 恢复。
