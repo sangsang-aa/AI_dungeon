@@ -21,7 +21,7 @@ pushd "%REPO_ROOT%" >nul 2>&1 || (echo [EtGym] ERROR: repo root not found & paus
 title [EtGym] train (fresh 100k)
 echo [EtGym] repo : %CD%
 echo [EtGym] PRECHECK: fixed arena + phase2 verified + 8765 free (see ADR-051/052)
-echo [EtGym] run  : .venv\Scripts\python.exe scripts\train_ppo.py --timesteps 100000 --out artifacts\ppo --seed 20261108 --timescale 2 --record %*
+echo [EtGym] run  : .venv\Scripts\python.exe scripts\train_ppo.py --timesteps 100000 --out artifacts\ppo_retrain --seed 20261108 --timescale 2 --record %*
 
 if not exist ".venv\Scripts\python.exe" (
     echo [EtGym] ERROR: .venv not found. Create it first, see RUNBOOK setup.
@@ -30,7 +30,7 @@ if not exist ".venv\Scripts\python.exe" (
     exit /b 1
 )
 
-".venv\Scripts\python.exe" "scripts\train_ppo.py" --timesteps 100000 --out artifacts\ppo --seed 20261108 --timescale 2 --record %*
+".venv\Scripts\python.exe" "scripts\train_ppo.py" --timesteps 100000 --out artifacts\ppo_retrain --seed 20261108 --timescale 2 --record %*
 set "RC=%ERRORLEVEL%"
 popd
 if errorlevel 1 exit /b %RC%

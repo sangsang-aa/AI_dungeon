@@ -515,7 +515,7 @@ cd D:\AI_dungen
 | 文件 | 作用 |
 |---|---|
 | `scripts\launch_console.bat` | 相对自身定位仓库根 + `.venv`，启动只读控制台 `console.py`；额外参数透传（如 `--window-pos 1920,0`） |
-| `scripts\launch_train.bat` | 同样定位仓库根，启动 `train_ppo.py`，固定 `--timesteps 100000 --out artifacts\ppo --seed 20261108 --timescale 2 --record`，**无 `--resume` / 无 `--stop-file`**；额外参数透传 |
+| `scripts\launch_train.bat` | 同样定位仓库根，启动 `train_ppo.py`，固定 `--timesteps 100000 --out artifacts\ppo_retrain --seed 20261108 --timescale 2 --record`，**无 `--resume` / 无 `--stop-file`**；输出新根 `ppo_retrain/` 不覆盖旧 `ppo/` 证据；额外参数透传 |
 | `scripts\create_shortcuts.ps1` | 生成桌面 `.lnk`；`-Preview` 只打印计划、不写文件（离线验收用） |
 
 **生成桌面快捷方式（用户本地跑一次）**

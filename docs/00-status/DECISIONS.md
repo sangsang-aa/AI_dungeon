@@ -1189,7 +1189,7 @@
 - **决定**：
   1. **启动器脚本（项目内，纳入 git）**：新增两个批处理包装脚本，全部用相对自身位置的路径，避免硬编码盘符漂移：
      - `scripts/launch_console.bat`：`<repo>\.venv\Scripts\python.exe <repo>\scripts\console.py %*`，工作目录切到 `<repo>`，标题标记 `[EtGym] console`。
-     - `scripts/launch_train.bat`：同样 python + `scripts\train_ppo.py`，固定参数 `--timesteps 100000 --out artifacts\ppo --seed 20261108 --timescale 2 --record`，并透传 `%*` 便于临时追加（如 `--stop-file`）；标题标记 `[EtGym] train`。
+     - `scripts/launch_train.bat`：同样 python + `scripts\train_ppo.py`，固定参数 `--timesteps 100000 --out artifacts\ppo_retrain --seed 20261108 --timescale 2 --record`，并透传 `%*` 便于临时追加（如 `--stop-file`）；标题标记 `[EtGym] train`。**输出用新根 `artifacts\ppo_retrain/`（ADR-051 阶段 3），不覆盖旧 `artifacts\ppo/` 证据**（阶段 3 开工前修正：初版误写 `artifacts\ppo`）。
      - **不写死 `--resume`**：ADR-051 明确从零起步、不用旧 ckpt；续训由用户在控制台或手动决定。
      - 使用 `%~dp0..` 推导仓库根，`pushd`/`popd` 切目录；`python` 用 `.venv`，失败时给出明确错误并 `pause`。
   2. **桌面快捷方式（用户桌面，不纳入 git）**：用 PowerShell `WScript.Shell.CreateShortcut` 生成两个 `.lnk`：
@@ -1215,7 +1215,7 @@
   - **不改变 S3 重训阶段状态**：本 ADR 只做启动便利化；阶段 2 实机验证、阶段 3 训练仍按 ADR-051 推进，快捷键就绪 ≠ 训练就绪。
 - **验收**：
   1. 两个 `.bat` 在项目根任意当前目录下双击/调用都能正确切到仓库根并使用 `.venv` python（以 `echo`/`--help` 验证，不实际训练）。
-  2. `launch_train.bat` 打印的命令行含 `--timesteps 100000 --seed 20261108 --timescale 2 --record` 且**不含** `--resume`。
+  2. `launch_train.bat` 打印的命令行含 `--timesteps 100000 --out artifacts\ppo_retrain --seed 20261108 --timescale 2 --record` 且**不含** `--resume`、`--out` 不是旧 `artifacts\ppo`。
   3. 两个桌面 `.lnk` 存在，HotKey 分别为 `Ctrl+Alt+C` / `Ctrl+Alt+T`，目标脚本正确；重复运行生成脚本不报重复错误。
   4. `create_shortcuts.ps1` 可重复执行（幂等），不写注册表、不设开机自启。
   5. 离线验收不启动训练、不连 8765、不动 DLL；真实训练留 ADR-051 阶段 3。

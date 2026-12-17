@@ -58,7 +58,7 @@ def main() -> int:
     # 3) train exec line has fixed ADR-051 args and NO --resume
     t_exec = exec_lines(train)
     t_line = t_exec[0] if t_exec else ""
-    fixed = ["--timesteps 100000", "--out artifacts\\ppo", "--seed 20261108",
+    fixed = ["--timesteps 100000", "--out artifacts\\ppo_retrain", "--seed 20261108",
              "--timescale 2", "--record"]
     args_ok = all(f in t_line for f in fixed)
     no_resume = "--resume" not in t_line
