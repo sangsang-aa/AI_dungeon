@@ -748,3 +748,16 @@ echo "EVAL_EXIT=$?"
 **中断协议**：同 §25——`ckpt_interrupt.zip` 保留、归档日志，重开确认固定房后从中断 ckpt 续跑（`[9,1]` 可 resume），不覆盖旧证据。
 
 **实测结果（2026-12-17）**：`EsWdca` exit=0、1000/1000 局、end_step=214760、0 重连/0 NaN/0 roll/0 escape；正式 eval `s3_eval_final_20ep.json` exit=1（正常未达标信号），`det=21.805s`、`smp=21.106s`、`death_rate=0.95`、`s3c_pass=false`。一致性因子生效（低/中桶 `coherence_factor≈0.26/0.45`）但训练后期行为未收敛（一致性 0.405→0.382、反转率 0.197→0.348）。正式 eval 中确定性模式 run 中位 12 步却 56.5% 近零位移，采样模式 run 中位 1 步却 16.1% 近零位移——长 run 不等于有效直线移动。完整证据 `artifacts/ppo_no_roll_1000ep_coherence/adr059_acceptance.json` + `artifacts/adr059_direction_diagnosis.json`。按协议不再擅自改 reward，下一步需新 ADR 获批。
+
+## 27. 死亡逐帧只读诊断（ADR-059 后，用户选择先诊断）
+
+```bash
+./.venv/Scripts/python.exe ./scripts/death_frame_diagnosis.py \
+  --eval-json artifacts/ppo_no_roll_1000ep_coherence/s3_eval_final_20ep.json \
+  --replay-root artifacts/ppo_no_roll_1000ep_coherence/sessions/eval_final_20ep/20261217_232545_634977 \
+  --out artifacts/death_frame_diagnosis.json
+```
+
+只读 JSONL；不连 TCP、不控制游戏、不改 reward。HP 相邻帧下降 ≥0.25 记为命中；死亡重置行剔除，死亡状态取重置前最后一行；弹幕/敌人来源为距离启发式（≤0.55/≤0.85），最后一击的弹幕已移除，不能当作引擎事件真值。
+
+**实测结果（2026-12-17）**：19/20 死，94 次命中中弹幕接触 60 / 敌人本体 4 / 未知 30。更上游的失败是右墙卡死：死亡局 57.4% 步在 local x>18 的右墙带，80/94 命中（85.1%）发生于此，贴墙命中率 2.95% vs 非贴墙 0.70%（4.24×），16/19 死亡精确停在 x=18.563；49 次入墙全部继续深入、仅 2.04% 同时挨打（非击退）。贴墙时动作 3（≈向右）1971/3442 步、位移≈0，`reward_effective_dt=0.0253` vs 非贴墙 0.0559。摘要 `artifacts/adr059_death_diagnosis_summary.json`。下一步写 ADR-060 决定干预点（墙边脱离/动作语义/obs 表达），不在本轮改 reward 或重训。

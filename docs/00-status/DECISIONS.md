@@ -1447,3 +1447,10 @@
 - 正式 eval：`artifacts/ppo_no_roll_1000ep_coherence/s3_eval_final_20ep.json`，`ckpt_214760.zip`，frozen_split=20（10det+10smp）；`mean=21.4555s`、`det=21.805s`、`smp=21.106s`、`det/smp=1.0331`、`death_rate=0.95`、0 重连 / 0 NaN / 0 roll / 0 escape / all_fixed。`pass=false`、`s3c_pass=false`（smp<45 且 det<30）为真实结果。
 - 行为诊断：`artifacts/adr059_direction_diagnosis.json`。一致性因子已生效（训练期低/中一致性桶 `coherence_factor` 均值约 0.26/0.45，高一致性桶接近满额），但策略没有向更长直线 run 收敛：ADR-058→ADR-059 后期一致性 0.405→0.382、位移反转率 0.197→0.348、≤3 步 run 占比 0.851→0.896。正式 eval 中确定性模式动作 run 中位 12 步但 56.5% 步几乎无位移、平均路径仅 53.6，采样模式 run 中位 1 步但 16.1% 步几乎无位移、平均路径 110.7；「长方向 run」不等于有效直线移动。
 - 结论：ADR-059 堵住了 reward 漏网口，但**性能门槛仍失败**；继续单纯压低锯齿 reward 没有证据支持。按协议不再擅自改 reward；需先确定新的诊断/方案并写 ADR 获批。完整证据见 `artifacts/ppo_no_roll_1000ep_coherence/adr059_acceptance.json`。
+
+**补充：死亡逐帧只读诊断（2026-12-17，用户选择「先做死亡逐帧诊断」后完成；未改代码/reward/训练）**：
+- 证据：`artifacts/death_frame_diagnosis.json`（逐事件明细）、`artifacts/adr059_death_diagnosis_summary.json`（摘要）；脚本 `scripts/death_frame_diagnosis.py` 只读 JSONL，不连 TCP。
+- 20 局正式 eval 回放中 19 局死亡，共 94 次可识别 HP 下降（不含重置行）：距离启发式判为弹幕接触 60、敌人本体 4、未知 30；最后一击时弹幕通常已被移除，19 次中 18 次无法由状态行直接定源，但前序命中模式一致。
+- **核心失败机制不是单纯换向，而是主动贴右墙**：固定房内部 local x∈[1,18]，死亡局有 57.4% 步处于 x>18 的右墙带；80/94 命中（85.1%）发生在右墙带；贴墙时命中率 2.95%，非贴墙 0.70%，相差 4.24×。19 次死亡中 16 次精确停在 x=18.563、18 次 x≥18.25。
+- 49 次进入墙带的事件全部是继续向墙内移动（`deeper=1.0`），仅 2.04% 同时挨打——不是被弹幕击退，而是策略主动走右并按住。贴墙时动作 3（按位移反推≈向右）1971/3442 步，位移≈0；`reward_effective_dt` 贴墙 0.0253 vs 非贴墙 0.0559，策略在已明显低回报的位置仍不脱离。
+- 采样局里 98% 命中前 3 步内有换向，用户观察成立；但逐帧证据表明更上游的问题是「走到右墙后出不来」，仅罚换向无法覆盖。下一步待用户决定写 ADR-060：优先目标是墙边脱离/动作语义或 obs 表达，而不是继续加 reward 权重。
