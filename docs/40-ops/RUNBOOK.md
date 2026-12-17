@@ -658,3 +658,5 @@ echo "EVAL_EXIT=$?"
 判据同 §23：`frozen_split=20`、`escape=0+additive`、0 重连/0 NaN、`effective_roll_count=0`；如实报 s3c_pass（smp≥45 / det≥30 / ratio≥0.75）。EVAL_EXIT=1 为未达标正常信号。未达标写失败结论、保留证据、不改写历史数字。
 
 **中断协议**：同 §23——`ckpt_interrupt.zip` 保留、归档日志，重开确认固定房后从中断 ckpt 续跑（`[9,1]` 可 resume），不覆盖旧证据。
+
+**ADR-057 实测记录（2026-12-17）**：1000 局训练 `pass=true`（VGbJ7i，2h53m，最终 `ckpt_204801.zip`）；反蹲坑生效——角落停留 14.8%→~1%、角落冻结帧 72%→2.5%、全局 move_factor 中位 1.0（刷 dt 的 reward hacking 消除）。20 局正式 eval 环境判据全过、性能未过（smp=19.66<45 / det=17.87<30 / death_rate=1.0 / s3c_pass=false），真实能力缺口，证据 `artifacts/ppo_no_roll_1000ep_anticamp/adr057_acceptance.json`。**注意**：`--move-only` 未传 `--out` 时默认输出已改为从 ckpt 父目录推导（曾硬编码旧根 `ppo_no_roll_1000ep` 导致首版 eval 写错目录，已修 `994f6a0`）；建议显式传 `--out` 到目标根更稳妥。
