@@ -1077,3 +1077,9 @@
 - **口径确认**：用户选“1000 局 episode”（非步数）。ADR-055 写盘：`MultiDiscrete([9,1])` 结构禁翻滚、`--episodes 1000 --episodes-per-chunk 100 --move-only` 从零训练、reward/obs/C#/DLL/判据不动、新根 `artifacts/ppo_no_roll_1000ep/`。
 - **阶段 0 实现 + 离线验收 PASS**：`python/etg_gym/wrappers.py` 加 `move_only`（`[9,1]`、6D roll 恒 0、info additive `move_only`）；`scripts/train_ppo.py` 加 `EpisodeLimitCallback` + `--episodes/--episodes-per-chunk/--move-only` + episode 驱动循环 + from-scratch 守卫 + summary 证据；`scripts/eval_ppo.py` 加 `--move-only` 与隔离输出；新增 `scripts/move_only_smoke.py` → `artifacts/move_only_smoke.json` **11/11**（含真 PPO 在 `[9,1]` 构建/predict、episode 回调停块、旧证据哈希不变）；unittest **18/18**；p2/p3/p4/s3_retrain/roll_ablation smoke 全过；py_compile 通过。
 - **待办**：确认游戏 PID 3900 仍为 canonical 固定房 + 8765 空闲后开训 1000 局；训练结束跑 20 局 `--move-only` 正式 eval 并如实报 s3c_pass。**本轮未训练、未改 reward、未动 C#**。
+
+## 2026-12-17 ADR-055 阶段 1 开训 1000 局（14:2x，运行中）
+
+- **前置已核对**：游戏 PID 3900 存活、canonical 固定房（日志 `room tag=setup ... fixed=True escape=0 fallback=none`、3 敌 spawn）、无残留 python 客户端（8765 LISTENING 为游戏服务端本身）。
+- **启动**：后台 task `QaMcLT`，`--episodes 1000 --episodes-per-chunk 100 --move-only --chunk-size 50000 --seed 20261108 --timescale 2 --record --out artifacts/ppo_no_roll_1000ep --device cuda`，`set -o pipefail` + tee。日志首行 `start_step=0 target=2000000 ... episode_mode=True target_episodes=1000 move_only=True`，已进入 `learn(200000) episodes 0->100`。
+- **下一步**：每 100 局快评 + checkpoint；1000 局完成后核对 summary（episodes_done=1000/move_only=true/0 重连 0 NaN），跑 20 局 `--move-only` 正式 eval 并如实报 s3c_pass。训练期间保持游戏运行、不开第二客户端。
