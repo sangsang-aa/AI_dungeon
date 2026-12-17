@@ -110,6 +110,11 @@ def pack_step(
         },
         "sent_at": round(time.time(), 4),
     }
+    # ADR-053: additive roll A/B evidence. Only copied when the wrapper put
+    # them in info, so old payloads stay byte-compatible.
+    for key in ("requested_roll", "effective_roll", "roll_disabled"):
+        if info is not None and key in info:
+            payload["info"][key] = info[key]
     # ADR-045: additive only. Existing consumers (and receiver.validate) keep
     # working when this field is absent, so no schema version bump is needed.
     if policy is not None:

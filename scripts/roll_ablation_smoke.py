@@ -21,6 +21,7 @@ sys.path.insert(0, str(ROOT / "python"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from etg_gym.env import EtgGymEnv  # noqa: E402
+from etg_gym.telemetry import pack_step  # noqa: E402
 from etg_gym.wrappers import DemoAActionWrapper  # noqa: E402
 from stable_baselines3 import PPO  # noqa: E402
 from stable_baselines3.common.monitor import Monitor  # noqa: E402
@@ -120,6 +121,24 @@ def main() -> int:
           and info.get("roll_disabled") is True
           and step_stub.last_action == [5, 0, 0, 0, 0, 0],
           {k: info.get(k) for k in ("requested_roll", "effective_roll", "roll_disabled")})
+
+    roll_payload = pack_step(
+        {"player": {}, "room": {}}, action=[5, 1],
+        info={"episode_reason": "running", "death_count": 0,
+              "requested_roll": 1, "effective_roll": 0, "roll_disabled": True},
+    )
+    old_payload = pack_step(
+        {"player": {}, "room": {}}, action=[5, 0],
+        info={"episode_reason": "running", "death_count": 0},
+    )
+    check("telemetry_roll_info_additive",
+          roll_payload["info"].get("requested_roll") == 1
+          and roll_payload["info"].get("effective_roll") == 0
+          and roll_payload["info"].get("roll_disabled") is True,
+          roll_payload["info"])
+    check("telemetry_old_info_unchanged",
+          set(old_payload["info"]) == {"episode_reason", "death_count"},
+          old_payload["info"])
 
     env = Monitor(DemoAActionWrapper(EtgGymEnv(), roll_enabled=False))
     model = PPO.load(str(ROOT / "artifacts" / "ppo_retrain" / "ckpt_100352.zip"),

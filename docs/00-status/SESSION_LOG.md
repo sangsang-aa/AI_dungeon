@@ -1054,3 +1054,11 @@
 - **阶段 0 实现**：`DemoAActionWrapper(roll_enabled=...)` + additive info `requested_roll`/`effective_roll`/`roll_disabled`；`eval_ppo.py --no-roll` / `--record-root`，默认写 `artifacts/ppo_retrain/roll_ablation/`；旧 ckpt 仍可加载、动作空间 `[9,2]` 不变；reward / obs / C# / DLL 均未动。
 - **证据**：`artifacts/roll_ablation_smoke.json` **11/11 pass=true**；`tests/test_action_wrapper.py` **14/14**（新增 4 条）；`p2/p3/p4_smoke` 全绿；`py_compile` 通过；旧 ckpt/eval JSON SHA256 前后一致。首版 smoke 曾误触一次真实 TCP move（游戏 PID 3900，未 reset），已改成无 TCP stub 并重跑。
 - **判定**：阶段 0 ✅；阶段 A 待用户在 PID 3900 游戏上确认 canonical 固定房 + 8765 空闲后开跑。**本轮未训练、未跑 20 局 eval、未改 reward。**
+
+## 2026-12-17 ADR-053 阶段 A 禁翻滚 A/B ❌ 未过门槛（13:56）
+
+- **执行**：PID 3900 游戏确认 canonical 固定房（`fixed=True escape=0`、3 敌、无 fallback）、8765 无其它客户端；task `D3JAOP` 2m47s 跑完旧 ckpt 20 局 `--no-roll --record`，`EVAL_EXIT=1` 为正常未达标信号（非崩溃）。环境判据全过：escape=0 additive / all_fixed / 0 重连 / 0 NaN / frozen_split 20=10+10。
+- **结果**：roll 关掉后 smp **16.11s vs 19.50s（-17.4%）**、det 13.98s vs 13.72s（+1.9%）、ratio **0.8678 vs 0.7035**（只因 smp 变差）、mean 15.04s vs 16.61s、death_rate 1.0、damage 2.5；策略 79.3% 步仍请求翻滚（`requested_roll_count=3283`，`effective_roll_count=0`），回放冻结帧 43.8% vs 训练后期 roll-on 参考 21.3%。
+- **判定**：ADR-053 阶段 B 预注册门槛（smp +20% 且 ratio>=0.75）未过，**不触发 move-only 重训**。翻滚在提供有效位移/无敌帧，先前“高翻滚=低存活”的相关性被 A/B 反证为混淆；软惩罚 roll 也可能误伤，reward 方案需重新拍板。
+- **修正**：发现 `telemetry.pack_step` info 白名单会丢 roll additive（eval JSON 计数不受影响），已补 additive 复制；`roll_ablation_smoke.json` 从 11/11 升到 **13/13**，P4 24/24 不回归。
+- **证据**：`artifacts/ppo_retrain/roll_ablation/s3_eval_no_roll_ckpt_100352_20261217_135626.json` + `s3_eval_no_roll_acceptance.json`；日志 `eval_20ep_no_roll.log`。**未改 reward、未训练、未覆盖旧证据。**

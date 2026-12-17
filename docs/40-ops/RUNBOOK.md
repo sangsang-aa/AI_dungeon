@@ -565,11 +565,12 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\create_shortcu
 
 **判定**：字段齐全且正确才把阶段 2 标 ✅；缺失/NaN/走 fallback 即停，回退到 `8898197B…`（备份在 `artifacts\deploy_backup\20261217_120818\`）并排查。**已于 12:19 全项通过并标 ✅，进入阶段 3 前无需重做。**
 
-## 22. ADR-053 翻滚禁用 A/B（阶段 0 ✅ / 阶段 A 待跑）
+## 22. ADR-053 翻滚禁用 A/B（阶段 0 ✅ / 阶段 A ❌ 未过门槛，2026-12-17）
 
 > **单变量诊断**：只屏蔽送达 C# 的 roll，reward / obs / DLL / 动作空间 `[9,2]` / 旧 ckpt 全不变。跑的是**旧策略在禁翻滚条件下的表现**，不是新模型，禁止把它写成 Demo A 通过。
+> **已跑结果**：smp 19.50→16.11s（-17.4%）、det 13.72→13.98s、ratio 0.7035→0.8678（因 smp 变差）、requested roll 79.3%、冻结帧 43.8%；未过预注册门槛，**不触发 move-only 重训**。证据 `artifacts/ppo_retrain/roll_ablation/s3_eval_no_roll_acceptance.json`。
 
-**前置**：游戏已在 canonical 固定房（F4）、8765 空闲（无其它训练/eval 客户端）、PID 3900 或重开后的新进程处于可运行状态。阶段 0 离线证据 `artifacts/roll_ablation_smoke.json` 11/11。
+**前置（复现用）**：游戏已在 canonical 固定房（F4）、8765 空闲（无其它训练/eval 客户端）、PID 3900 或重开后的新进程处于可运行状态。阶段 0 离线证据 `artifacts/roll_ablation_smoke.json` 13/13。
 
 ```bash
 # 20 局 = 10 det + 10 smp；输出到独立新根，绝不覆盖原 100352 证据

@@ -1228,7 +1228,7 @@
 ## ADR-053 Reward v2 实验：先禁用翻滚做 A/B（草案，待用户批准）
 
 - **日期**：2026-12-17
-- **状态**：✅ **已采纳（用户 2026-12-17 批准草案）；阶段 0 离线验收 PASS（11/11）；阶段 A 实机 A/B 待游戏确认**　**前置**：ADR-051 阶段 3（100k 训练 ✅ / 20 局 eval ❌ 真实能力不足）
+- **状态**：✅ **已采纳（用户 2026-12-17 批准草案）；阶段 0 离线 PASS（13/13）；阶段 A 实机 A/B 已跑完 ❌ 未过决策门（禁翻滚整体更差，不触发 move-only 重训）**　**前置**：ADR-051 阶段 3（100k 训练 ✅ / 20 局 eval ❌ 真实能力不足）
 - **背景（先看数据）**：
   - 100k 正式 20 局：smp=19.50s / det=13.72s / ratio=0.7035 / `det_move_entropy=0` / death_rate=1.0 / `s3c_pass=false`（`artifacts/ppo_retrain/s3_eval_20ep_acceptance.json`）；环境判据全过，故不是卡门假阳性。
   - 训练回放公开的 379 局 / 105,744 步（`artifacts/ppo_retrain/sessions/20261217_122417_550894/`）：整体翻滚率 60.5%；最后 40 局翻滚率 67.6%，翻滚后冻结帧 21.3% vs 非翻滚 7.2%，而受伤代理值几乎相同（0.0079 vs 0.0080）；高翻滚四分位平均存活 20.62s vs 低翻滚 23.07s。
@@ -1252,8 +1252,13 @@
 
 **阶段 0 实施记录（2026-12-17）**：
 - 代码：`DemoAActionWrapper(env, roll_enabled=True)` 默认行为不变；关闭时策略 roll 分量被忽略且**不注入 ADR-039 roll-only fallback 的移动方向**（否则会把禁翻滚变成偷偷移动），additive info `requested_roll`/`effective_roll`/`roll_disabled` 由 wrapper 的 `step()` 写入，Telemetry/JSONL/Rollout 都能读到。`eval_ppo.py` 加 `--no-roll` / `--record-root`，默认输出 `artifacts/ppo_retrain/roll_ablation/s3_eval_no_roll_<ckpt>_<stamp>.json`，回放写同目录 `sessions/`。
-- 离线验收：新增 `scripts/roll_ablation_smoke.py` → `artifacts/roll_ablation_smoke.json` **11/11 pass=true**（动作空间 `[9,2]` 不变、roll on 逐项不变、off 强制 6D roll=0、info additive、旧 ckpt 可 load、无 TCP 连接、CLI 开关、聚合计数、输出命名空间、旧证据 SHA256 前后不变）；`tests/test_action_wrapper.py` **14/14**（新增 4 条 ADR-053 用例）；`p2/p3/p4_smoke` 均 pass；`py_compile` 通过。
-- **注意**：首版 smoke 曾用真实 `EtgGymEnv.step()` 测 additive info，意外向当时运行的游戏（PID 3900）发过一次普通 `move=5, roll=0` 控制；已改为无 TCP stub 并重跑通过。未做 reset，未改 ckpt/判据。
+- 离线验收：新增 `scripts/roll_ablation_smoke.py` → `artifacts/roll_ablation_smoke.json` **13/13 pass=true**（动作空间 `[9,2]` 不变、roll on 逐项不变、off 强制 6D roll=0、info additive + Telemetry/JSONL additive 且不污染旧 payload、旧 ckpt 可 load、无 TCP 连接、CLI 开关、聚合计数、输出命名空间、旧证据 SHA256 前后不变）；`tests/test_action_wrapper.py` **14/14**（新增 4 条 ADR-053 用例）；`p2/p3/p4_smoke` 均 pass；`py_compile` 通过。
+- **注意**：首版 smoke 曾用真实 `EtgGymEnv.step()` 测 additive info，意外向当时运行的游戏（PID 3900）发过一次普通 `move=5, roll=0` 控制；已改为无 TCP stub 并重跑通过。未做 reset，未改 ckpt/判据。阶段 A 后还发现 `telemetry.pack_step` 的 info 白名单会丢掉新增 roll 字段（eval JSON 计数不受影响），已补 additive 复制并回归到 13/13。
+
+**阶段 A 实施记录（2026-12-17 13:56，❌ 未过决策门）**：
+- 在 PID 3900 游戏（canonical 固定房、8765 无其它客户端）用 `ckpt_100352` 跑 20 局 `--no-roll --record`，2m47s 完成，0 重连/0 NaN/escape=0 additive；输出 `artifacts/ppo_retrain/roll_ablation/s3_eval_no_roll_ckpt_100352_20261217_135626.json` + acceptance JSON。
+- 对比基线：smp **19.50→16.11s（-17.4%）**、det 13.72→13.98s（+1.9%）、ratio 0.7035→0.8678、mean 16.61→15.04s、death_rate 1.0、damage 2.5。策略仍 `requested_roll_count=3283/4139`（79.3%）但 `effective_roll_count=0`；回放冻结帧 43.8%（训练后期 roll-on 参考 21.3%）。
+- **判定**：阶段 B 的预注册门槛（smp 相对 +20% 且 ratio>=0.75）**未通过**——ratio 改善来自 smp 变差，不是 det 变好。**不触发 move-only 重训**；翻滚看起来在提供有效位移/无敌帧，早先“高翻滚相关低存活”的解读被本次 A/B 反证为混淆。reward 怎么改仍待用户决策（软惩罚 roll / 改罚冻结无效移动 / 续训），本步不改 reward、不训练。
 
 - **否决的替代**：
   - 直接在 reward 里给翻滚加惩罚再训练（两变量同时变，无法归因；留作阶段 B 备选）；

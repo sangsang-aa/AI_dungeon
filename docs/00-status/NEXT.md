@@ -5,7 +5,7 @@
 > 当前入口：`START_HERE.md`。
 
 - **更新时间**：2026-12-17
-- **当前阶段**：**P3 ✅ → P4 ✅ → 固定战斗房间 ✅（ADR-050 实机验收通过）→ S3 重训（ADR-051：阶段 0/1/2 ✅ 全完成，阶段 3 训练 ✅ + 20 局 eval ❌ 未达标，续训待决策）+ 启动快捷键（ADR-052 ✅）→ ADR-053 翻滚禁用 A/B（阶段 0 离线 ✅，阶段 A 实机待跑）**；S3-C 暂定失败，环境修复已完成
+- **当前阶段**：**P3 ✅ → P4 ✅ → 固定战斗房间 ✅（ADR-050 实机验收通过）→ S3 重训（ADR-051：阶段 0/1/2 ✅ 全完成，阶段 3 训练 ✅ + 20 局 eval ❌ 未达标，续训待决策）+ 启动快捷键（ADR-052 ✅）→ ADR-053 翻滚禁用 A/B（阶段 0 ✅、阶段 A ❌ 未过门槛，reward 方案待拍板）**；S3-C 暂定失败，环境修复已完成
 - **总目标**：插件任务全部完成；固定空房已实机验收；先补 escape/camping 评估链（ADR-051 阶段 1 ✅），再部署新 DLL（阶段 2），最后从零 100k 分块重训 + 20 局（阶段 3）。
 
 ---
@@ -21,7 +21,7 @@
 - 固定房间已验收通过，**S3 重训解锁**；
 - **S3 重训（ADR-051）阶段 0/1/2 ✅ 全完成**：发现 escape/camping 从未进 Python 评估链，已补 C# additive `fixed`/`escape_count` + Python info/eval 硬判据；`artifacts/s3_retrain_smoke.json` 8/8、回归全绿、Debug/Release 0 错 0 警。阶段 2 实机 PASS（12:19，PID 7288）：只读 TCP 抓真实 raw obs 含 `fixed=True escape_count=0 base=(263,6) dims=(20,20)`，383 obs/0 重连/0 NaN/0 fallback/3 敌交战；证据 `artifacts/fixed_arena_live/20261217_1219_phase2_verify/acceptance_summary.json`。**阶段 3 训练 ✅ / 20 局 eval ❌ 未达标（续训待决策）**：从零 100k 完成（task `i9dp11` exit 0、end_step=100352、曲线健康、全程 escape=0/fallback=0/NaN=0；`artifacts/ppo_retrain/train_100k_evidence.json`）。20 局正式 eval（task `IJGpt4`，EVAL_EXIT=1 为正常未达标信号）：环境/数据判据全过（escape=0+additive、frozen_split、door_camping N/A、0 重连 0 NaN），性能判据全败（smp=19.5s<45、det=13.7s<30、ratio=0.70<0.75、s3c_pass=false、death_rate=1.0）——干净的能力失败，非卡门假阳性；证据 `artifacts/ppo_retrain/s3_eval_20ep_100352.json` + `s3_eval_20ep_acceptance.json`。首次 eval 因用户误关游戏中断已归档 `eval_20ep_interrupted_20261217_1336/`（非 bug），重跑完整。**100k 后是否续训到 500k 另行决策**（ADR-051 不自动批准）。开工前把 ADR-052 训练启动器 `--out` 从旧 `ppo` 修为 `ppo_retrain`（`b46325d`）。见 `docs/20-tasks/S3-retrain.md` + RUNBOOK §21。
 - **启动快捷键（ADR-052）✅**：`scripts/launch_console.bat`（Ctrl+Alt+C）/ `launch_train.bat`（Ctrl+Alt+T，固化从零 100k）/ `create_shortcuts.ps1`；`artifacts/launcher_smoke.json` 7/7。桌面 `.lnk` 需用户本地跑 `powershell -File .\scripts\create_shortcuts.ps1` 生成（沙箱禁 COM）。见 RUNBOOK §20。
-- **ADR-053 翻滚禁用 A/B（用户“调整 reward，先禁掉翻滚看看”）**：草案已批准；阶段 0 离线 PASS（11/11，unittest 14/14，P2/P3/P4 不回归）——`--no-roll` 只屏蔽送达 C# 的 roll，动作空间/旧 ckpt/reward 全不变；证据写 `artifacts/ppo_retrain/roll_ablation/`，不碰旧 eval。**阶段 A 待跑**：请确认游戏 PID 3900 处于 canonical 固定房且 8765 空闲后，跑旧 ckpt 的 20 局 roll-off 诊断；阶段 B 按数据再决定 move-only 重训或 reward 软惩罚（见 `DECISIONS.md` ADR-053）。
+- **ADR-053 翻滚禁用 A/B（用户“调整 reward，先禁掉翻滚看看”）**：草案已批准；阶段 0 离线 PASS（13/13，unittest 14/14，P2/P3/P4 不回归）；阶段 A 实机跑完但 ❌ **未过预注册门槛**：roll 关掉后 smp 19.50→16.11s（-17.4%）、det 13.72→13.98s、ratio 0.8678（因 smp 变差），策略 79.3% 步仍请求 roll、冻结帧升到 43.8%；说明 roll 在提供有效位移/无敌帧，**不触发 move-only 重训**。证据 `artifacts/ppo_retrain/roll_ablation/s3_eval_no_roll_acceptance.json`。**下一步待用户拍板 reward 方案**：软惩罚 roll / 改为惩罚冻结无效移动（更贴合本次数据）/ 续训。见 `DECISIONS.md` ADR-053。
 
 ---
 
