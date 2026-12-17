@@ -1330,3 +1330,20 @@
   4. ** curriculum**：提高敌人 aggro / 强制进角落追击（同 2，动 C#）。
 - **不做**：诊断阶段不改 reward/obs/C#/DLL；不覆盖 ADR-055 已写 checkpoint 与 eval_history；不在未拍板前重开训练；不把 772 局中断结果写成通过。
 - **中断产物**：`artifacts/ppo_no_roll_1000ep/` 下 7 个 checkpoint（18264…131462）、`eval_history.json`、`s3_eval_100k.json`、`train_1000ep.log`；无最终 summary/eval；旧证据哈希未变。
+
+## ADR-057 反蹲坑 reward：dt 按位移折算，消除"静止刷分"最优解
+
+- **日期**：2026-12-17
+- **状态**：⚠️ **草案，待用户批准**；前置 ADR-056 用户已选修复方向 1（reward 加反蹲坑项）
+- **背景**：ADR-055 的 772 局回放证明 `reward = dt - damage - 10*death` 下"钻左下角零位移不动"拿全额 dt（角落 0.0564/step，是全房 0.0075 的 7.5 倍），PPO 收敛到 reward hacking。禁翻滚（动作空间 `[9,1]`）本身正确，保留。
+- **数据依据**（`artifacts/ppo_no_roll_1000ep/corner_camping_diagnosis.json` + 本次位移统计）：正常走位每决策位移中位数 **0.312**、p25=0.187、p10=0.062、零位移 10%；角落位移中位数 **0.062**、48% 步完全不动。用 0.20（≈正常走位 p25）作满额阈值，可把正常走位与蹲坑分开。
+- **决定（单变量：只改 reward 公式，不碰 obs / 动作空间 / C# / DLL / 判据）**：
+  1. **公式**：`effective_dt = dt * min(1.0, (displacement / MOVE_REF) ** 2)`，`reward = effective_dt - damage - 10*death + bonus`，clip 仍 `[-12, 2]`。新增常量 `MOVE_REF = 0.20`（世界单位/决策）、`ANTI_CAMP_POWER = 2`。平方使低位移惩罚更陡：角落位移 0.062 → factor≈0.096（reward 0.0564→~0.005），正常走位 0.312 → factor=1（满额不变）；零位移 → factor=0（dt 完全移除）。`min(1.0, ·)` 封顶，超速移动也不超额。
+  2. **位移来源**：`EtgGymEnv.step()` 从连续两帧 raw obs 的 `player.x/y` 算欧氏距离；`reset()` 初始化 `_prev_pos=None`，首步无位移信息时 `displacement=None` → factor=1（不误伤）。死亡重生（位置跳变）位移大，不影响。
+  3. **向后兼容**：`compute_dt_reward(..., displacement=None)` 默认 None＝旧公式（factor=1），`scripts/s3_acceptance.py` 6 处旧签名调用与 ADR-034 常量测试**零改动通过**；新行为仅在 env 显式传位移时启用。
+  4. **可观测证据**：`info` 增 additive 字段 `displacement`、`move_factor`、`reward_effective_dt`（不改 obs 空间、不改 schema version）；telemetry 白名单同步，便于回放直接验证"角落 reward 已塌缩"。
+  5. **重训**：用户方向 1 拍板后，从零重训 **1000 局 move-only**（动作空间 `[9,1]` 不变），reward 用新公式；输出新根 `artifacts/ppo_no_roll_1000ep_anticamp/`，**不覆盖** ADR-055 的 772 局中断产物、100k baseline、roll-ablation。
+  6. **验收门**：离线——`s3_acceptance` 旧测试全过、`move_only_smoke` 11/11、新增反蹲坑单测（零位移 factor=0 / 0.062→~0.096 / 0.312→1 / 旧调用不变）；实机——角落 reward 均值相对其它位置比 <1.5（原 7.5）、`effective_roll_count=0`、0 重连/0 NaN、角落冻结帧占比显著下降；最终 20 局正式 eval 如实报 s3c_pass。
+  7. **中断协议**：同 ADR-055——断连/关游戏则 `ckpt_interrupt.zip` 保留、归档日志、不覆盖旧 JSON，重开确认固定房后从中断 ckpt 续跑（动作空间 `[9,1]` 可 resume）。
+- **不做**：不改敌人生成/行为（方向 2/4 需动 C#，本轮不采用）；不改 obs schema / 固定房 / 判据；不把旧 772 局数字改写为通过；不删 `.workbuddy/`。
+- **否决的替代**：方向 2/4（动 C#，成本高、单变量被破坏）；方向 3（威胁绑定语义变化大，无法和本轮 reward 单变量对比）；只降 dt 不全折算（角落仍留正 reward，可能不足以去动机）。
