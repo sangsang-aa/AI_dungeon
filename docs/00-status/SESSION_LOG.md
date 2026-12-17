@@ -1121,3 +1121,9 @@
 - **阶段 0 代码**：env.py 加 `window_movement_factor` + `_pos_history` 环形缓冲 + additive `net_disp_8/window_factor`；`compute_dt_reward` 末尾可选 `net_disp`（优先、旧签名不变）；telemetry 白名单同步。obs/C#/动作空间/判据未动。
 - **验收**：`artifacts/antipace_smoke.json` 20/20（纯函数/旧签名/环形缓冲首窗口+塌缩/telemetry/无 TCP/旧证据哈希）；unittest 18/18；p2/p3/p4/s3_retrain/roll_ablation/move_only/anti_camp 7 项不回归；py_compile OK。提交见 DECISIONS ADR-058。
 - **下一步**：确认游戏固定房 + 8765 空闲后从零重训 1000 局 move-only（新 reward），新根 `artifacts/ppo_no_roll_1000ep_antipace/`；末尾跑 20 局正式 eval 如实报 s3c_pass。
+
+## 2026-12-17 ADR-058 阶段 1 开训 1000 局（19:5x，运行中）
+
+- **前置核对**：游戏 PID 3900 存活、canonical 固定房（日志 `room tag=setup ... fixed=True escape=0 fallback=none`、base=(263,6) dims=20×20、local=(11.25,11.13)）、无残留 python 客户端（8765 仅游戏服务端）。
+- **启动**：后台 task `SySixd`，`--episodes 1000 --episodes-per-chunk 100 --move-only --chunk-size 50000 --seed 20261108 --timescale 2 --record --out artifacts/ppo_no_roll_1000ep_antipace --device cuda`，pipefail + tee。日志首行 `start_step=0 target=2000000 episode_mode=True target_episodes=1000 move_only=True`，进入 `learn(200000) episodes 0->100`。reward 已启用 ADR-058 窗口净位移折算（新根隔离，不覆盖 ADR-057 产物）。
+- **下一步**：每 100 局 checkpoint + 5det+5smp 快评；抽查 `window_factor`/`net_disp_8` 确认踱步塌缩、路径效率上升、真规避不饿死；1000 局完成后核对 summary（0 重连/0 NaN/move_only=true），跑 20 局 `--move-only` 正式 eval（显式 `--out`）如实报 s3c_pass。训练期间保持游戏运行、不开第二客户端；断连按 §25 中断协议归档。
