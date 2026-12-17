@@ -1440,3 +1440,10 @@
 - 数值：coherence=0.19→factor=0.25、0.435→0.5256、0.738→1.0；锯齿（net=1.0, coh=0.2）reward 0.0667→0.016675，直线仍 0.0667；推墙（net=0, coh=1）仍只有 ADR-058 floor 0.010。
 - 离线验收：`scripts/coherence_smoke.py` → `artifacts/coherence_smoke.json` **25/25 pass=true**；既有 `anti_camp_smoke` 19/19、`antipace_smoke` 20/20、`move_only_smoke` 11/11、`roll_ablation_smoke` 13/13、`s3_retrain_smoke` 8/8、`p2_smoke`/`p3_smoke`/`p4_smoke` 全绿；unittest **18/18**；py_compile 通过；旧证据哈希未变。
 - 阶段 1 启动记录：游戏 PID 3900 canonical 固定房（`fixed=True escape=0 fallback=none base=(263,6) dims=20×20`），8765 仅服务端监听；后台任务 `EsWdca` 已启动，命令 `--episodes 1000 --episodes-per-chunk 100 --move-only --chunk-size 50000 --seed 20261108 --timescale 2 --record --out artifacts/ppo_no_roll_1000ep_coherence --device cuda`，日志首行确认 `episode_mode=True target_episodes=1000 move_only=True`。末尾 20 局正式 eval 如实报 `s3c_pass`；不覆盖 ADR-055/057/058 证据。
+
+**阶段 1 结果（2026-12-17，实机完成）**：
+- 训练：`EsWdca` exit=0，1000/1000 局，end_step=214760，10 个 checkpoint；0 重连 / 0 NaN / 0 telemetry 失败 / 0 中断 / 0 翻滚 / 0 逃脱、全部固定房；`s3b_train_summary.json pass=true` 只表示训练流程完成，**不代表性能达标**。
+- 快评趋势：10 次 checkpoint 快评（5det+5smp）里早期 det 约 11–12s，后期 det 升到 33–39s，但 smp 始终 14–18s；最终快评 det=35.16s / smp=17.99s，不能替代冻结 20 局正式 eval。
+- 正式 eval：`artifacts/ppo_no_roll_1000ep_coherence/s3_eval_final_20ep.json`，`ckpt_214760.zip`，frozen_split=20（10det+10smp）；`mean=21.4555s`、`det=21.805s`、`smp=21.106s`、`det/smp=1.0331`、`death_rate=0.95`、0 重连 / 0 NaN / 0 roll / 0 escape / all_fixed。`pass=false`、`s3c_pass=false`（smp<45 且 det<30）为真实结果。
+- 行为诊断：`artifacts/adr059_direction_diagnosis.json`。一致性因子已生效（训练期低/中一致性桶 `coherence_factor` 均值约 0.26/0.45，高一致性桶接近满额），但策略没有向更长直线 run 收敛：ADR-058→ADR-059 后期一致性 0.405→0.382、位移反转率 0.197→0.348、≤3 步 run 占比 0.851→0.896。正式 eval 中确定性模式动作 run 中位 12 步但 56.5% 步几乎无位移、平均路径仅 53.6，采样模式 run 中位 1 步但 16.1% 步几乎无位移、平均路径 110.7；「长方向 run」不等于有效直线移动。
+- 结论：ADR-059 堵住了 reward 漏网口，但**性能门槛仍失败**；继续单纯压低锯齿 reward 没有证据支持。按协议不再擅自改 reward；需先确定新的诊断/方案并写 ADR 获批。完整证据见 `artifacts/ppo_no_roll_1000ep_coherence/adr059_acceptance.json`。

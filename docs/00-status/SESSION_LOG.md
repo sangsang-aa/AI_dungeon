@@ -1137,3 +1137,11 @@
 - **代码**：新增 `COH_REF=0.6 / COH_FLOOR=0.25 / coherence_factor()`；`compute_dt_reward(..., coherence=None)` 把一致性因子乘到 ADR-058 base factor 上并保留 `PACE_FLOOR`；`EtgGymEnv` 用 `_pos_history` 算 8 步单位位移一致性，`_info` 加 additive `coherence_8/coherence_factor`，`reward_effective_dt` 报最终因子；telemetry 白名单同步。obs/动作空间 `[9,1]`/C#/DLL/60s/判据未动。
 - **验收**：新增 `scripts/coherence_smoke.py` → `artifacts/coherence_smoke.json` **25/25 pass=true**；anti_camp 19/19、antipace 20/20、move_only 11/11、roll_ablation 13/13、s3_retrain 8/8、p2/p3/p4 全绿；unittest 18/18；py_compile OK；旧证据哈希未变。
 - **阶段 1 启动**：游戏 PID 3900 canonical 固定房（日志 `fixed=True escape=0 fallback=none base=(263,6) dims=20×20`）、8765 原仅服务端监听；后台任务 `EsWdca` 已启动，`--episodes 1000 --episodes-per-chunk 100 --move-only --chunk-size 50000 --seed 20261108 --timescale 2 --record --out artifacts/ppo_no_roll_1000ep_coherence --device cuda`，日志首行 `episode_mode=True target_episodes=1000 move_only=True`，TCP established（客户端 PID 19112）。末尾 20 局正式 eval 如实报 s3c_pass。
+
+## 2026-12-17 ADR-059 阶段 1 完成 + 正式 eval 未达标（23:2x）
+
+- **训练**：后台任务 `EsWdca` 完成（exit=0，2h50m11s），`artifacts/ppo_no_roll_1000ep_coherence/s3b_train_summary.json` 记 `episodes_done=1000/1000`、`end_step=214760`、10 个 checkpoint、`reconnects=0`、`nonfinite_obs_fields=0`、`telemetry_failed=0`、`interrupted=false`、`move_only=true`；`pass=true` 仅表示训练流程完成。快评 10 次：早期 det 11–12s，后期 33–39s，smp 始终 14–18s。
+- **正式 eval**：`eval_ppo.py --ckpt ckpt_214760.zip --move-only --episodes 20 --out s3_eval_final_20ep.json` exit=1（未达标正常信号），frozen_split=20（10det+10smp）；`mean=21.4555s`、`det=21.805s`、`smp=21.106s`、`det/smp=1.0331`、`death_rate=0.95`、0 重连/0 NaN/0 roll/0 escape/all_fixed；`pass=false`、`s3c_pass=false`（smp<45 且 det<30）。
+- **只读行为诊断**：扩展 `scripts/direction_change_diagnosis.py` 支持 `--episode-range`，对比 ADR-058 全量早期 run、ADR-059 早/晚各 200 局与 20 局正式 eval 回放，证据 `artifacts/adr059_direction_diagnosis.json`。一致性因子确实生效：低/中一致性桶 `coherence_factor` 均值 ≈0.26/0.45，高一致性桶接近满额；但策略未收敛到更长直线 run：训练后期一致性 0.405→0.382、反转率 0.197→0.348、≤3 步 run 占比 0.851→0.896。
+- **关键新事实**：正式 eval 的确定性 10 局动作 run 中位 12 步，但 56.5% 步几乎无位移、平均路径仅 53.6；采样 10 局 run 中位 1 步，但仅 16.1% 步几乎无位移、平均路径 110.7。「长动作 run」不等于有效直线移动；单纯再压锯齿 reward 没有证据支持。
+- **归档**：`artifacts/ppo_no_roll_1000ep_coherence/adr059_acceptance.json` 与 DECISIONS/STATE/NEXT/RUNBOOK 同步。按协议不再擅自改 reward；下一步需先确定诊断/方案并写新 ADR 获批。

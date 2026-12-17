@@ -700,7 +700,7 @@ echo "EVAL_EXIT=$?"
 
 **实测记录**：task `SySixd` 跑到 `episodes_done=100/1000` 后，因用户新观察「换向几步就挨打」经用户批准停止；checkpoint/eval/log/sessions 全保留，不判通过。诊断与后续见 §26。
 
-## 26. ADR-059 方向一致性因子 + 从零重训 1000 局（阶段 0 ✅ / 阶段 1 实机）
+## 26. ADR-059 方向一致性因子 + 从零重训 1000 局（阶段 0 ✅ / 阶段 1 训练 ✅ + 性能 ❌）
 
 > **单变量增量**：在 ADR-058 `window_factor` 上乘 8 步方向一致性因子 `coh_factor=clamp((coherence_8/0.6)²,0.25,1.0)`，最终 `factor=max(0.15, window_factor*coh_factor)`。只堵「一直换向但仍有净位移」的漏网口；`coherence_8=|Σunit(disp)|/8`，零位移步按零方向计入，推墙仍低因子。obs/动作空间 `[9,1]`/C#/DLL/60s/判据全不变。
 
@@ -737,11 +737,14 @@ set -o pipefail
 ./.venv/Scripts/python.exe ./scripts/eval_ppo.py \
   --ckpt ./artifacts/ppo_no_roll_1000ep_coherence/ckpt_<final>.zip \
   --episodes 20 --move-only --record --device cuda \
-  --out ./artifacts/ppo_no_roll_1000ep_coherence/s3_eval_move_only_final.json \
-  2>&1 | tee artifacts/ppo_no_roll_1000ep_coherence/eval_20ep.log
+  --out ./artifacts/ppo_no_roll_1000ep_coherence/s3_eval_final_20ep.json \
+  --record-root ./artifacts/ppo_no_roll_1000ep_coherence/sessions/eval_final_20ep \
+  2>&1 | tee artifacts/ppo_no_roll_1000ep_coherence/eval_final_20ep.log
 echo "EVAL_EXIT=$?"
 ```
 
 **判据**：同 §24/§25，如实报 `s3c_pass`（smp≥45/det≥30/ratio≥0.75 + escape=0+additive + 0 重连/NaN + roll 0）。不达标保留证据、不改写历史。
 
 **中断协议**：同 §25——`ckpt_interrupt.zip` 保留、归档日志，重开确认固定房后从中断 ckpt 续跑（`[9,1]` 可 resume），不覆盖旧证据。
+
+**实测结果（2026-12-17）**：`EsWdca` exit=0、1000/1000 局、end_step=214760、0 重连/0 NaN/0 roll/0 escape；正式 eval `s3_eval_final_20ep.json` exit=1（正常未达标信号），`det=21.805s`、`smp=21.106s`、`death_rate=0.95`、`s3c_pass=false`。一致性因子生效（低/中桶 `coherence_factor≈0.26/0.45`）但训练后期行为未收敛（一致性 0.405→0.382、反转率 0.197→0.348）。正式 eval 中确定性模式 run 中位 12 步却 56.5% 近零位移，采样模式 run 中位 1 步却 16.1% 近零位移——长 run 不等于有效直线移动。完整证据 `artifacts/ppo_no_roll_1000ep_coherence/adr059_acceptance.json` + `artifacts/adr059_direction_diagnosis.json`。按协议不再擅自改 reward，下一步需新 ADR 获批。

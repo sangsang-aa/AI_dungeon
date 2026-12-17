@@ -109,14 +109,33 @@ def median_or_none(values: Iterable[float]) -> float | None:
     return round(statistics.median(values), 6)
 
 
-def analyze_session(root: Path, label: str) -> dict[str, Any]:
+def analyze_session(
+    root: Path,
+    label: str,
+    episode_min: int | None = None,
+    episode_max: int | None = None,
+) -> dict[str, Any]:
     files = sorted(root.glob("episode_*.jsonl"))
+    if episode_min is not None or episode_max is not None:
+        selected = []
+        for path in files:
+            try:
+                number = int(path.stem.split("_")[-1])
+            except (ValueError, IndexError):
+                continue
+            if episode_min is not None and number < episode_min:
+                continue
+            if episode_max is not None and number > episode_max:
+                continue
+            selected.append(path)
+        files = selected
     all_events: list[dict[str, int]] = []
     step_run_len: list[int] = []
     step_window: list[float] = []
     step_reward: list[float] = []
     step_damage: list[float] = []
     step_coherence: list[float | None] = []
+    step_coherence_factor: list[float] = []
     hit_change_distances: list[int] = []
     damage_run_lengths: list[int] = []
     reversals = 0
@@ -194,11 +213,16 @@ def analyze_session(root: Path, label: str) -> dict[str, Any]:
             except (TypeError, ValueError):
                 window = 1.0
             try:
+                coh_factor = float(info.get("coherence_factor", 1.0))
+            except (TypeError, ValueError):
+                coh_factor = 1.0
+            try:
                 reward = float(row.get("reward", 0.0))
             except (TypeError, ValueError):
                 reward = 0.0
             step_run_len.append(local_run_len[i])
             step_window.append(window)
+            step_coherence_factor.append(coh_factor)
             step_reward.append(reward)
             step_damage.append(damage[i])
             if damage[i] > 0:
@@ -241,6 +265,7 @@ def analyze_session(root: Path, label: str) -> dict[str, Any]:
             "share": round(len(usable) / steps, 6) if steps else None,
             "coherence": mean_or_none(step_coherence[i] for i in usable),
             "window_factor": mean_or_none(step_window[i] for i in usable),
+            "coherence_factor": mean_or_none(step_coherence_factor[i] for i in usable),
             "reward": mean_or_none(step_reward[i] for i in usable),
             "hit_rate": round(sum(step_damage[i] > 0 for i in usable) / len(usable), 6) if usable else None,
         }
@@ -290,6 +315,13 @@ def analyze_session(root: Path, label: str) -> dict[str, Any]:
             "long_runs": hit_within(long, 3),
         },
         "direction_coherence_8": coherence_section,
+        "reward_factor": {
+            "window_mean": mean_or_none(step_window),
+            "coherence_mean": mean_or_none(step_coherence_factor),
+            "fraction_coherence_below_1": round(
+                sum(1 for value in step_coherence_factor if value < 1.0) / len(step_coherence_factor), 6
+            ) if step_coherence_factor else None,
+        },
     }
 
 
@@ -302,6 +334,13 @@ def main() -> None:
         metavar=("LABEL", "PATH"),
         help="Repeatable label + replay directory pair",
     )
+    parser.add_argument(
+        "--episode-range",
+        nargs=2,
+        type=int,
+        metavar=("MIN", "MAX"),
+        help="Optional inclusive episode-file number range, applied to every root",
+    )
     parser.add_argument("--out", required=True)
     args = parser.parse_args()
 
@@ -309,7 +348,11 @@ def main() -> None:
         ["adr057_anticamp", "artifacts/ppo_no_roll_1000ep_anticamp/sessions/20261217_161955_866981"],
         ["adr058_antipace_current", "artifacts/ppo_no_roll_1000ep_antipace/sessions/20261217_200034_213981"],
     ]
-    sessions = [analyze_session(Path(label_path[1]), label_path[0]) for label_path in roots]
+    ep_min, ep_max = args.episode_range if args.episode_range else (None, None)
+    sessions = [
+        analyze_session(Path(label_path[1]), label_path[0], ep_min, ep_max)
+        for label_path in roots
+    ]
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(
