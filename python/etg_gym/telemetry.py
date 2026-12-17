@@ -120,8 +120,8 @@ def pack_step(
                 "escape_count", "fixed"):
         if info is not None and key in info:
             payload["info"][key] = info[key]
-    # ADR-058: additive anti-pacing evidence, same opt-in pattern.
-    for key in ("net_disp_8", "window_factor"):
+    # ADR-058/059: additive anti-pacing evidence, same opt-in pattern.
+    for key in ("net_disp_8", "window_factor", "coherence_8", "coherence_factor"):
         if info is not None and key in info:
             payload["info"][key] = info[key]
     # ADR-045: additive only. Existing consumers (and receiver.validate) keep

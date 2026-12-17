@@ -43,6 +43,22 @@ PACE_WINDOW = 8
 PACE_REF = 1.0
 PACE_FLOOR = 0.15
 
+# ADR-059 direction coherence: ADR-058 still paid almost full dt for zigzag
+# steps whose 8-step net displacement was nonzero. Coherence normalizes the
+# net by distance walked, so "moved 2.4m to end 1m away" is much cheaper than
+# "walked 1m straight". COH_REF=0.6 separates the replay's middle bucket
+# (mean 0.435) from the straight bucket (mean 0.738).
+COH_REF = 0.6
+COH_FLOOR = 0.25
+
+
+def coherence_factor(coherence: float | None) -> float:
+    """ADR-059: fraction of dt earned for keeping a consistent heading."""
+    if coherence is None:
+        return 1.0
+    value = max(0.0, min(1.0, float(coherence)))
+    return float(min(1.0, max(COH_FLOOR, (value / COH_REF) ** 2)))
+
 
 def window_movement_factor(net_disp: float | None) -> float:
     """ADR-058: fraction of dt earned for net displacement over a window.
@@ -78,8 +94,9 @@ def compute_dt_reward(
     near_miss: int = 0,
     displacement: float | None = None,
     net_disp: float | None = None,
+    coherence: float | None = None,
 ) -> tuple[float, float, bool, float]:
-    """Pure reward function (ADR-034 / ADR-057 / ADR-058).
+    """Pure reward function (ADR-034 / ADR-057 / ADR-058 / ADR-059).
 
     Returns ``(reward, dt, dt_clipped, damage)``. ``dt`` is measured in scaled
     game seconds and capped at 200ms; ``dt_clipped`` reports whether the cap
@@ -87,7 +104,9 @@ def compute_dt_reward(
     ``movement_factor(displacement)`` so camping a safe corner earns no free
     survival credit. ADR-058: when ``net_disp`` is supplied it takes priority
     and uses ``window_movement_factor(net_disp)`` to defeat back-and-forth
-    pacing. Both ``None`` keeps the frozen S3-A formula unchanged.
+    pacing. ADR-059: when ``coherence`` is supplied, that base factor is
+    multiplied by ``coherence_factor(coherence)`` with the ADR-058 floor kept.
+    All optional arguments ``None`` keeps the frozen S3-A formula unchanged.
     """
     raw_dt = max(0.0, float(game_time) - float(prev_game_time))
     dt_clipped = raw_dt > DT_CAP + 1e-9
@@ -98,10 +117,15 @@ def compute_dt_reward(
         if NEAR_MISS_WEIGHT > 0.0
         else 0.0
     )
-    factor = (
+    base_factor = (
         window_movement_factor(net_disp)
         if net_disp is not None
         else movement_factor(displacement)
+    )
+    factor = (
+        max(PACE_FLOOR, base_factor * coherence_factor(coherence))
+        if coherence is not None
+        else base_factor
     )
     effective_dt = dt * factor
     reward = effective_dt - damage - DEATH_PENALTY * int(death_delta) + bonus
@@ -302,9 +326,24 @@ class EtgGymEnv(gym.Env):
         if cur_pos is not None:
             self._pos_history.append(cur_pos)
         net_disp: float | None = None
+        coherence: float | None = None
         if cur_pos is not None and len(self._pos_history) >= PACE_WINDOW + 1:
             oldest = self._pos_history[0]
             net_disp = math.hypot(cur_pos[0] - oldest[0], cur_pos[1] - oldest[1])
+            # ADR-059: path efficiency over the same 8 decisions. Zero-length
+            # steps count as zero heading so pushing into a wall cannot earn
+            # coherence credit just because the action run is long.
+            history = list(self._pos_history)
+            sum_x = 0.0
+            sum_y = 0.0
+            for start, end in zip(history[:-1], history[1:]):
+                dx = end[0] - start[0]
+                dy = end[1] - start[1]
+                mag = math.hypot(dx, dy)
+                if mag > 1e-9:
+                    sum_x += dx / mag
+                    sum_y += dy / mag
+            coherence = math.hypot(sum_x, sum_y) / PACE_WINDOW
         reward, dt, dt_clipped, damage = compute_dt_reward(
             game_time=game_time,
             prev_game_time=self._prev_game_time,
@@ -314,11 +353,18 @@ class EtgGymEnv(gym.Env):
             near_miss=0,
             displacement=displacement,
             net_disp=net_disp,
+            coherence=coherence,
         )
         move_factor = movement_factor(displacement)
         window_factor = window_movement_factor(net_disp)
-        # The factor actually applied to dt (window takes priority when valid).
-        effective_factor = window_factor if net_disp is not None else move_factor
+        coh_factor = coherence_factor(coherence)
+        # ADR-059: apply the same factor used by compute_dt_reward. Before the
+        # window fills, coherence is None and this is ADR-058 behavior.
+        effective_factor = (
+            max(PACE_FLOOR, window_factor * coh_factor)
+            if coherence is not None
+            else (window_factor if net_disp is not None else move_factor)
+        )
         if dt_clipped:
             self.dt_clipped_steps += 1
         self._prev_hp = hp
@@ -346,6 +392,8 @@ class EtgGymEnv(gym.Env):
             move_factor=move_factor,
             net_disp_8=net_disp,
             window_factor=window_factor,
+            coherence_8=coherence,
+            coherence_factor=coh_factor,
             reward_effective_dt=dt * effective_factor,
         )
 
@@ -404,6 +452,8 @@ class EtgGymEnv(gym.Env):
         reward_effective_dt: float = 0.0,
         net_disp_8: float | None = None,
         window_factor: float = 1.0,
+        coherence_8: float | None = None,
+        coherence_factor: float = 1.0,
     ) -> dict[str, Any]:
         # ADR-051: additive arena-membership evidence. `fixed`/`escape_count`
         # are optional C# fields (schema stays version=2). When absent we mark
@@ -446,4 +496,7 @@ class EtgGymEnv(gym.Env):
             # ADR-058 anti-pacing evidence (additive, not part of obs space):
             "net_disp_8": (-1.0 if net_disp_8 is None else float(net_disp_8)),
             "window_factor": float(window_factor),
+            # ADR-059 direction coherence evidence (additive only):
+            "coherence_8": (-1.0 if coherence_8 is None else float(coherence_8)),
+            "coherence_factor": float(coherence_factor),
         }

@@ -661,7 +661,7 @@ echo "EVAL_EXIT=$?"
 
 **ADR-057 实测记录（2026-12-17）**：1000 局训练 `pass=true`（VGbJ7i，2h53m，最终 `ckpt_204801.zip`）；反蹲坑生效——角落停留 14.8%→~1%、角落冻结帧 72%→2.5%、全局 move_factor 中位 1.0（刷 dt 的 reward hacking 消除）。20 局正式 eval 环境判据全过、性能未过（smp=19.66<45 / det=17.87<30 / death_rate=1.0 / s3c_pass=false），真实能力缺口，证据 `artifacts/ppo_no_roll_1000ep_anticamp/adr057_acceptance.json`。**注意**：`--move-only` 未传 `--out` 时默认输出已改为从 ckpt 父目录推导（曾硬编码旧根 `ppo_no_roll_1000ep` 导致首版 eval 写错目录，已修 `994f6a0`）；建议显式传 `--out` 到目标根更稳妥。
 
-## 25. ADR-058 窗口净位移反踱步 + 从零重训 1000 局（阶段 0 ✅ / 阶段 1 实机）
+## 25. ADR-058 窗口净位移反踱步 + 从零重训 1000 局（阶段 0 ✅ / 阶段 1 100 局后停训，见 §26）
 
 > **单变量**：reward 折算从「单步位移」改为「8 步窗口净位移」`move_factor=clamp((net8/1.0)²,0.15,1.0)`；动作空间 `[9,1]`（真禁翻滚）、obs/C#/DLL/判据全不变。ADR-057 消除了静止蹲坑，但策略升级为「安全区内往复蹭位移」（路径效率 0.004、75% 步满额 dt），本轮堵该漏洞。
 
@@ -697,3 +697,51 @@ echo "EVAL_EXIT=$?"
 **显式传 `--out`**（ADR-057 曾因默认路径硬编码写错目录，虽已修为跟随 ckpt 父目录，显式传更稳）。判据同 §24：`frozen_split=20`、`escape=0+additive`、0 重连/0 NaN、`effective_roll_count=0`；如实报 s3c_pass（smp≥45/det≥30/ratio≥0.75）。EVAL_EXIT=1 为未达标正常信号。
 
 **中断协议**：同 §24——`ckpt_interrupt.zip` 保留、归档日志，重开确认固定房后从中断 ckpt 续跑（`[9,1]` 可 resume），不覆盖旧证据。
+
+**实测记录**：task `SySixd` 跑到 `episodes_done=100/1000` 后，因用户新观察「换向几步就挨打」经用户批准停止；checkpoint/eval/log/sessions 全保留，不判通过。诊断与后续见 §26。
+
+## 26. ADR-059 方向一致性因子 + 从零重训 1000 局（阶段 0 ✅ / 阶段 1 实机）
+
+> **单变量增量**：在 ADR-058 `window_factor` 上乘 8 步方向一致性因子 `coh_factor=clamp((coherence_8/0.6)²,0.25,1.0)`，最终 `factor=max(0.15, window_factor*coh_factor)`。只堵「一直换向但仍有净位移」的漏网口；`coherence_8=|Σunit(disp)|/8`，零位移步按零方向计入，推墙仍低因子。obs/动作空间 `[9,1]`/C#/DLL/60s/判据全不变。
+
+**前置**：游戏 canonical 固定房（F4、`fixed=True escape_count=0 fallback=none`、3 敌）、8765 空闲；离线证据 `artifacts/coherence_smoke.json` 25/25 + unittest 18/18 + 8 smoke 全绿。训练期间保持游戏运行、不开第二客户端、禁止强杀游戏。
+
+**离线验收命令**：
+
+```bash
+./.venv/Scripts/python.exe ./scripts/coherence_smoke.py
+./.venv/Scripts/python.exe -m unittest discover -s tests -v
+```
+
+**训练命令（新根，不覆盖 ADR-057/058）**：
+
+```bash
+set -o pipefail
+mkdir -p artifacts/ppo_no_roll_1000ep_coherence
+./.venv/Scripts/python.exe ./scripts/train_ppo.py \
+  --episodes 1000 --episodes-per-chunk 100 --move-only \
+  --chunk-size 50000 --seed 20261108 --timescale 2 --record \
+  --out ./artifacts/ppo_no_roll_1000ep_coherence --device cuda \
+  2>&1 | tee artifacts/ppo_no_roll_1000ep_coherence/train_1000ep.log
+echo "TRAIN_EXIT=$?"
+```
+
+**启动核对**：日志首行 `episode_mode=True target_episodes=1000 move_only=True`；回放 info 首 7 步 `coherence_8=-1 / coherence_factor=1`，第 8 步起 additive 有值。
+
+**训练中抽查**：`scripts/direction_change_diagnosis.py --root adr059 artifacts/ppo_no_roll_1000ep_coherence/sessions/<new>`；看低一致性桶（<0.3）和中桶（0.3–0.6）的 `window_factor*coh_factor` 明显低于 ADR-058，而高桶（≥0.6）仍有满额/接近满额因子；动作 run 长度中位数应从 1 步上升，换向风险下降。
+
+**收尾——20 局正式 eval**：
+
+```bash
+set -o pipefail
+./.venv/Scripts/python.exe ./scripts/eval_ppo.py \
+  --ckpt ./artifacts/ppo_no_roll_1000ep_coherence/ckpt_<final>.zip \
+  --episodes 20 --move-only --record --device cuda \
+  --out ./artifacts/ppo_no_roll_1000ep_coherence/s3_eval_move_only_final.json \
+  2>&1 | tee artifacts/ppo_no_roll_1000ep_coherence/eval_20ep.log
+echo "EVAL_EXIT=$?"
+```
+
+**判据**：同 §24/§25，如实报 `s3c_pass`（smp≥45/det≥30/ratio≥0.75 + escape=0+additive + 0 重连/NaN + roll 0）。不达标保留证据、不改写历史。
+
+**中断协议**：同 §25——`ckpt_interrupt.zip` 保留、归档日志，重开确认固定房后从中断 ckpt 续跑（`[9,1]` 可 resume），不覆盖旧证据。

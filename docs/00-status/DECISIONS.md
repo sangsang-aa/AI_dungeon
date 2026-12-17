@@ -1392,3 +1392,51 @@
 - 代码：`python/etg_gym/env.py` 新增 `PACE_WINDOW=8/PACE_REF=1.0/PACE_FLOOR=0.15` + `window_movement_factor(net)=clamp((net/1.0)²,0.15,1.0)`；`compute_dt_reward` 末尾可选 `net_disp=None`（优先于 displacement，旧签名零改动）；`EtgGymEnv` 加 `_pos_history` 环形缓冲（reset seed spawn、首 7 步 factor=1、第 8 步起算窗口净位移）；`_info` additive 加 `net_disp_8/window_factor`，`reward_effective_dt` 改报实际生效因子（窗口优先）保证 evidence 自洽；`telemetry.py` 白名单同步。obs schema/动作空间 `[9,1]`/C#/DLL/60s 截断/s3c_pass 判据**未动**。
 - 数值：踱步 net=0.3→factor=0.15（reward 0.0667→0.010）、真移动 net=1.2→factor=1.0 满额、零位移→0.15（保险丝）；旧签名 reward==dt 完全不变。
 - 离线验收：`scripts/antipace_smoke.py` → `artifacts/antipace_smoke.json` **20/20 pass=true**（常量/因子形状/旧签名/net 优先/净收益比/环形缓冲首窗口+踱步塌缩/additive+telemetry/s3_acceptance 纯函数/无 TCP/旧证据哈希）；既有 7 项 smoke + unittest 回归见 SESSION_LOG。
+
+## ADR-059 方向一致性因子：补住 ADR-058“换向但仍有净位移”的漏网口
+
+- **日期**：2026-12-17
+- **状态**：✅ **用户 2026-12-17 选择「批准并停训重跑」**；ADR-058 后台任务 `SySixd` 已停（运行时 24m34s，`episodes_done=100`，checkpoint/eval/log 保留不覆盖）；阶段 0 离线验收 PASS（`coherence_smoke.json` 25/25 + unittest 18/18 + 8 项既有 smoke 全绿）。obs / 动作空间 `[9,1]` / C# / DLL / 60s 截断 / 通过判据未动。
+- **触发**：用户看训练后反馈「有想要躲避的动作，但朝一个方向没走几步就换方向，然后肯定就挨打」。
+- **只读诊断证据**：`artifacts/direction_change_diagnosis.json`（脚本 `scripts/direction_change_diagnosis.py`，只读 JSONL 回放，不连 TCP、不控制游戏）。对比 ADR-057 完整 run（1100 局 / 225690 步）与 ADR-058 当前早期 run（167 局 / 34879 步）：
+
+  | 指标 | ADR-057 | ADR-058 当前 |
+  |---|---:|---:|
+  | 动作连续同向 run 长度中位数 | 1 步 | 1 步 |
+  | run 长度 ≤3 的比例 | 99.39% | 99.85% |
+  | 实际位移反转率（>120°） | 24.45% | 20.15% |
+  | 挨打事件中，前 3 步内发生过换向的比例 | 99.34% | 100% |
+  | 短 run 换向结束后 3 步内挨打率 | 7.45% | 7.35% |
+  | 长 run（≥8 步）换向结束后 3 步内挨打率 | 1.11%（90 事件） | 0%（5 事件） |
+  | 8 步方向一致性 <0.3 的步占比 / 挨打率 | 35.9% / 3.50% | 34.1% / 3.16% |
+  | 8 步方向一致性 0.3–0.6 的步占比 / 挨打率 | 43.0% / 2.11% | 46.3% / 2.22% |
+  | 8 步方向一致性 ≥0.6 的步占比 / 挨打率 | 17.4% / 0.97% | 17.5% / 1.17% |
+
+- **结论（先看数据）**：
+  1. 用户观察在行为层面成立：策略几乎每步都换向；挨打几乎都发生在换向附近；低一致性步的挨打率约为高一致性步的 2.7–3.6 倍。
+  2. 但不能说「一换向就肯定挨打」——短换向 3 步内挨打率只有约 7.4%。准确表述是：**换向风险显著高，且策略 99%+ 的时间都处在换向状态**。
+  3. ADR-058 的净位移因子只压住了低一致性桶（window_factor 0.882→0.422），**0.3–0.6 中间桶仍拿 0.892 满额因子**，占当前 46.3% 的步；这就是“一直换向但仍能刷 dt”的漏网口。
+
+- **建议决定（待批准）**：
+  1. 保留 ADR-058 净位移因子，新增 **8 步方向一致性因子**：
+     `coherence_8 = |Σ unit(displacement_i)| / n`（n=8，位移过小的步按 0 向量计入；首 7 步沿用旧行为）。
+     `coh_factor = clamp((coherence_8 / COH_REF)^2, COH_FLOOR, 1.0)`，建议 `COH_REF=0.6`、`COH_FLOOR=0.25`。
+     最终生效因子 `factor = max(PACE_FLOOR=0.15, window_factor * coh_factor)`；`reward = dt * factor - damage - 10*death`，clip 不变。
+  2. **additive 可观测**：`info` / telemetry 增 `coherence_8` / `coherence_factor`；`reward_effective_dt` 报最终 factor。obs 空间、C# payload、schema version、动作空间 `[9,1]`、判据全不动。旧签名 `compute_dt_reward(..., net_disp=...)` 行为不变，新增可选 `coherence=None` 默认不改结果。
+  3. **隔离重训**：若批准，先决定 ADR-058 当前 run 是停还是跑完；新 run 从零 1000 局 move-only，输出新根 `artifacts/ppo_no_roll_1000ep_coherence/`，不覆盖 ADR-057/058 证据；末尾跑 20 局正式 eval 如实报 `s3c_pass`。
+  4. **验收**：离线单测覆盖锯齿（coherence≈0.2→factor≈0.15）、直线（≈1.0→满额）、墙边推墙（长 run 但 net 低仍低因子）、旧签名兼容、telemetry 透传、无 TCP；实机看一致性分布右移、低/中一致性桶 factor 明显下降、高一致性桶不被饿死、20 局 eval 如实判 pass/fail。
+
+- **不采用/备选**：
+  - 单纯「换向就扣分」：真实躲弹幕必须换向，且 92.6% 短换向并不立即挨打，误伤风险高；
+  - 强制动作保持 3–4 步：改动动作语义与反应速度，未先证明收益；
+  - 加历史动作到 obs：改 obs 空间、旧 ckpt 不兼容，成本更高；
+  - 只把 ADR-058 跑完：本诊断显示中间一致性桶仍拿满额 dt，跑完也堵不住这个结构性漏网口（可作为对照，但不解决本问题）。
+
+- **草案阶段边界（用户批准后解除）**：批准前不改生产 reward、不停后台任务、不标「已采纳」；用户 2026-12-17 选择「批准并停训重跑」后，本 ADR 进入实施，约束转为阶段 0/1 验收与新目录隔离。
+
+**阶段 0 实施记录（2026-12-17，已批准）**：
+- 停训：`TaskStop("SySixd")` 成功；`artifacts/ppo_no_roll_1000ep_antipace/` 保留 `ckpt_20436.zip` / `eval_history.json` / `train_1000ep.log` 与 sessions，未删除、未改写。停时 `episodes_done=100/1000`，无训练进程残留，TCP 8765 仅游戏服务端监听。
+- 代码：`python/etg_gym/env.py` 新增 `COH_REF=0.6 / COH_FLOOR=0.25 / coherence_factor()`；`compute_dt_reward(..., coherence=None)` 在 ADR-058 base factor 上乘一致性因子并保留 ADR-058 下限；`EtgGymEnv` 用已有 `_pos_history` 计算 8 步单位位移方向一致性，`_info` additive 增 `coherence_8 / coherence_factor`，`reward_effective_dt` 报最终生效因子；`telemetry.py` 白名单同步。旧签名（不传 `coherence`）逐项保持 ADR-034/057/058 原值。
+- 数值：coherence=0.19→factor=0.25、0.435→0.5256、0.738→1.0；锯齿（net=1.0, coh=0.2）reward 0.0667→0.016675，直线仍 0.0667；推墙（net=0, coh=1）仍只有 ADR-058 floor 0.010。
+- 离线验收：`scripts/coherence_smoke.py` → `artifacts/coherence_smoke.json` **25/25 pass=true**；既有 `anti_camp_smoke` 19/19、`antipace_smoke` 20/20、`move_only_smoke` 11/11、`roll_ablation_smoke` 13/13、`s3_retrain_smoke` 8/8、`p2_smoke`/`p3_smoke`/`p4_smoke` 全绿；unittest **18/18**；py_compile 通过；旧证据哈希未变。
+- 阶段 1 启动记录：游戏 PID 3900 canonical 固定房（`fixed=True escape=0 fallback=none base=(263,6) dims=20×20`），8765 仅服务端监听；后台任务 `EsWdca` 已启动，命令 `--episodes 1000 --episodes-per-chunk 100 --move-only --chunk-size 50000 --seed 20261108 --timescale 2 --record --out artifacts/ppo_no_roll_1000ep_coherence --device cuda`，日志首行确认 `episode_mode=True target_episodes=1000 move_only=True`。末尾 20 局正式 eval 如实报 `s3c_pass`；不覆盖 ADR-055/057/058 证据。

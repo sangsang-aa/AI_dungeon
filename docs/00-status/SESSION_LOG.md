@@ -1127,3 +1127,13 @@
 - **前置核对**：游戏 PID 3900 存活、canonical 固定房（日志 `room tag=setup ... fixed=True escape=0 fallback=none`、base=(263,6) dims=20×20、local=(11.25,11.13)）、无残留 python 客户端（8765 仅游戏服务端）。
 - **启动**：后台 task `SySixd`，`--episodes 1000 --episodes-per-chunk 100 --move-only --chunk-size 50000 --seed 20261108 --timescale 2 --record --out artifacts/ppo_no_roll_1000ep_antipace --device cuda`，pipefail + tee。日志首行 `start_step=0 target=2000000 episode_mode=True target_episodes=1000 move_only=True`，进入 `learn(200000) episodes 0->100`。reward 已启用 ADR-058 窗口净位移折算（新根隔离，不覆盖 ADR-057 产物）。
 - **下一步**：每 100 局 checkpoint + 5det+5smp 快评；抽查 `window_factor`/`net_disp_8` 确认踱步塌缩、路径效率上升、真规避不饿死；1000 局完成后核对 summary（0 重连/0 NaN/move_only=true），跑 20 局 `--move-only` 正式 eval（显式 `--out`）如实报 s3c_pass。训练期间保持游戏运行、不开第二客户端；断连按 §25 中断协议归档。
+
+## 2026-12-17 ADR-059 方向一致性诊断 + 批准停训重跑（20:2x）
+
+- **用户观察**：「有想要躲避的动作，但朝一个方向没走几步就换方向，然后肯定就挨打」。按先看数据原则，新增只读脚本 `scripts/direction_change_diagnosis.py`，扫 ADR-057 完整 1100 局 + ADR-058 早期 167 局回放，证据 `artifacts/direction_change_diagnosis.json`。
+- **数据结论**：动作 run 长度中位数 1 步、≤3 步 run 占 99.4%/99.85%；挨打事件中 99.34%/100% 在前 3 步内发生过换向；短 run 换向 3 步内挨打率 7.45%/7.35%，长 run 仅 1.11%/0%（样本少）；方向一致性 <0.3 / 0.3–0.6 / ≥0.6 三桶挨打率 3.50%/2.11%/0.97%（ADR-057）与 3.16%/2.22%/1.17%（ADR-058）。结论是「换向显著更危险且策略几乎一直在换向」，不是「每次换向必挨打」。
+- **关键漏洞**：ADR-058 净位移因子把低一致性桶 window_factor 0.882→0.422，但 0.3–0.6 中间桶仍拿 0.892 满额 dt（当前占 46.3% 步）——锯齿但仍有净位移即可绕过。
+- **用户拍板**：在「批准并停训重跑 / 批准但先跑完 / 先不改」中选 **批准并停训重跑**。ADR-058 后台任务 `SySixd` 已 TaskStop（24m34s，`episodes_done=100/1000`），checkpoint/eval/log/sessions 全保留；8765 无残留客户端。
+- **代码**：新增 `COH_REF=0.6 / COH_FLOOR=0.25 / coherence_factor()`；`compute_dt_reward(..., coherence=None)` 把一致性因子乘到 ADR-058 base factor 上并保留 `PACE_FLOOR`；`EtgGymEnv` 用 `_pos_history` 算 8 步单位位移一致性，`_info` 加 additive `coherence_8/coherence_factor`，`reward_effective_dt` 报最终因子；telemetry 白名单同步。obs/动作空间 `[9,1]`/C#/DLL/60s/判据未动。
+- **验收**：新增 `scripts/coherence_smoke.py` → `artifacts/coherence_smoke.json` **25/25 pass=true**；anti_camp 19/19、antipace 20/20、move_only 11/11、roll_ablation 13/13、s3_retrain 8/8、p2/p3/p4 全绿；unittest 18/18；py_compile OK；旧证据哈希未变。
+- **阶段 1 启动**：游戏 PID 3900 canonical 固定房（日志 `fixed=True escape=0 fallback=none base=(263,6) dims=20×20`）、8765 原仅服务端监听；后台任务 `EsWdca` 已启动，`--episodes 1000 --episodes-per-chunk 100 --move-only --chunk-size 50000 --seed 20261108 --timescale 2 --record --out artifacts/ppo_no_roll_1000ep_coherence --device cuda`，日志首行 `episode_mode=True target_episodes=1000 move_only=True`，TCP established（客户端 PID 19112）。末尾 20 局正式 eval 如实报 s3c_pass。
