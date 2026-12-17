@@ -1159,3 +1159,9 @@
 - **用户硬约束**：不再直接调 reward 权重或 ent_coef 重跑 1000 局；先写 ADR-060，目标为墙边脱离 / 动作语义 / obs 表达；候选覆盖 obs 显式墙特征、action mask、墙边停留终止/强惩罚（防新 hack）、BC/规则 bot 脱离样本、deterministic 单独选 ckpt；不能用 quick eval 35.16s 或单局 60s 判断 DET 恢复。
 - **只写文档**：`DECISIONS.md` 追加 ADR-060 草案，含数据背景、5 个候选评估、4 阶段推荐路径、预注册决策门、验收/回滚/隔离；未改代码、未连 TCP、未启动训练、未覆盖旧证据。
 - **关键口径**：ADR-059 最终冻结 20 局 `det=21.805s / det_median=17.455s / det_max=60s / death_rate=0.95`；确定性 10 局 9 死、采样 10 局 10 死。后续 ckpt 选择必须走 20 局确定性冻结 eval + 多 checkpoint 对比，末次 quick eval 只作诊断。
+
+## 2026-12-18 ADR-060 用户复核：批准 Stage 0+1，补 5 点细节
+
+- **批准范围**：只批 Stage 0（离线墙特征 + 默认关闭 wrapper）与 Stage 1（当前 ckpt 上 20 局 A/B）；Stage 2 结构 obs 从零重训、Stage 3 多 checkpoint 选择待 Stage 1 结果再批。
+- **写入 ADR 的 5 点**：① Stage 1 仅动作语义诊断，不能用 on 结果推断 Stage 2 off；② 包装顺序 `DemoA → WallEscape → Telemetry`，`pushing_wall` 基于实际执行动作，`wall_escape_applied` 记录原/新动作，训练时 off；③ `positive_pinned = local x>18.0` 与 `near_wall = wall_dist<=阈值` 分开报告召回/误报与边界不一致，不调宽换召回；④ Stage 1 必须记录 `det_move_entropy/det_single_action_ratio/det_action_change_count/det_pinned_fraction/det_wall_hits`；⑤ Stage 3 选择集与验证集 holdout 分离，候选列表用实际 `ckpt_<step>.zip` 对齐 `eval_history.json`。
+- **其他确认**：wall obs 固定 `wall=Box(0,1,shape=(3,))` + extractor 同步；B1 安全方向第一版只读墙/房间几何、不读子弹；Stage 2 不在 Stage 1 前启动；结论仅限 `move_only=true / roll disabled`。

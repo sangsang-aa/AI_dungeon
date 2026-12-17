@@ -764,12 +764,12 @@ echo "EVAL_EXIT=$?"
 
 ## 28. ADR-060 墙边脱离 / 动作语义 / obs 表达（草案，待用户拍板）
 
-**当前状态：仅 ADR 草案，未实现、不开训。** 详见 `DECISIONS.md` ADR-060。用户硬约束：不再直接调 reward 权重或 `ent_coef` 重跑 1000 局；不能用 quick eval `det=35.16s` 或单局 60s 判断 DET 恢复。
+**当前状态：Stage 0 + Stage 1 已批准（2026-12-18），Stage 2 / Stage 3 待 Stage 1 结果再批。** 详见 `DECISIONS.md` ADR-060。用户硬约束：不再直接调 reward 权重或 `ent_coef` 重跑 1000 局；不能用 quick eval `det=35.16s` 或单局 60s 判断 DET 恢复；Stage 1 只是动作语义诊断，不外推到 obs 方案。
 
-推荐顺序（每阶段需用户确认）：
-1. **阶段 0 离线**：从 ADR-059 正式 eval 回放推导 `near_wall / pushing_wall / wall_dist`（pinned 召回≥95%、误报≤5%），实现默认关闭的墙边脱离 wrapper；不连 TCP、不训练。
-2. **阶段 1 A/B**：在当前 `ckpt_214760.zip` 上跑 20 局冻结 eval，wrapper on vs 基线；预注册门槛：`det_median` 相对 17.455s 提升≥30%、右墙带步占比降到 <20%、贴墙命中减半、smp 退化≤10%。不过则不进入重训。
-3. **阶段 2 结构重训（需另行批准）**：新增显式 `wall` obs 分支（Python 从 raw `room.walls` + `player` 推导，C# / DLL 不动），旧 ckpt 不兼容，新根 `artifacts/ppo_no_roll_1000ep_wallobs/` 从零 1000 局 move-only；reward / ent_coef 冻结为 ADR-059 现值。
-4. **阶段 3 checkpoint 选择**：固定候选列表每个跑 20 局确定性冻结 eval + 10 局采样护栏，按 `det_median` 排序、`det_mean` 次之；最终验收仍走 20 局 10det+10smp，如实报 `s3c_pass`。
+推荐顺序（Stage 0+1 已批；Stage 2/3 待 Stage 1 结果再批）：
+1. **阶段 0 离线**：`positive_pinned = local x>18.0` 与 `near_wall = wall_dist<=标定阈值` 分开报告召回/误报及边界不一致样本（pinned 召回≥95%、误报≤5%，不调宽换召回）；实现默认关闭的 `WallEscapeActionWrapper`，顺序 `DemoA → WallEscape → Telemetry`，`pushing_wall` 基于实际执行动作，B1 安全方向只读墙/房间几何、不读子弹；不连 TCP、不训练。
+2. **阶段 1 A/B（仅动作语义诊断）**：在当前 `ckpt_214760.zip` 上跑 20 局冻结 eval，wrapper on vs 基线；预注册门槛：`det_median` 相对 17.455s 提升≥30%、右墙带步占比降到 <20%、贴墙命中减半、smp 退化≤10%；同时记录 `det_move_entropy/det_single_action_ratio/det_action_change_count/det_pinned_fraction/det_wall_hits`。**不能用 on 结果推断 Stage 2 的 off 结果**；不过则不进入重训。
+3. **阶段 2 结构重训（需另行批准）**：新增固定 `wall=Box(0,1,shape=(3,))` obs 分支（Python 从 raw `room.walls` + `player` 推导，C# / DLL 不动，`EtgFeaturesExtractor` 同步），旧 ckpt 不兼容，新根 `artifacts/ppo_no_roll_1000ep_wallobs/` 从零 1000 局 move-only；reward / ent_coef 冻结为 ADR-059 现值。
+4. **阶段 3 checkpoint 选择**：候选列表用实际 `ckpt_<step>.zip` 对齐 `eval_history.json`；每个候选跑 20 局确定性冻结 eval + 10 局采样护栏，按 `det_median` 排序、`det_mean` 次之；选择集与验证集 holdout 分离（或声明复用偏差）；最终验收仍走 20 局 10det+10smp，如实报 `s3c_pass`。
 
 **禁止**：墙边停留终止/强惩罚进 reward 或 termination（只做 additive 诊断）、覆盖旧证据、用末次 ckpt 或单次 quick eval 宣称 DET 恢复。
