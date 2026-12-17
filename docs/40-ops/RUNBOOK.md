@@ -564,3 +564,22 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\create_shortcu
 ```
 
 **判定**：字段齐全且正确才把阶段 2 标 ✅；缺失/NaN/走 fallback 即停，回退到 `8898197B…`（备份在 `artifacts\deploy_backup\20261217_120818\`）并排查。**已于 12:19 全项通过并标 ✅，进入阶段 3 前无需重做。**
+
+## 22. ADR-053 翻滚禁用 A/B（阶段 0 ✅ / 阶段 A 待跑）
+
+> **单变量诊断**：只屏蔽送达 C# 的 roll，reward / obs / DLL / 动作空间 `[9,2]` / 旧 ckpt 全不变。跑的是**旧策略在禁翻滚条件下的表现**，不是新模型，禁止把它写成 Demo A 通过。
+
+**前置**：游戏已在 canonical 固定房（F4）、8765 空闲（无其它训练/eval 客户端）、PID 3900 或重开后的新进程处于可运行状态。阶段 0 离线证据 `artifacts/roll_ablation_smoke.json` 11/11。
+
+```bash
+# 20 局 = 10 det + 10 smp；输出到独立新根，绝不覆盖原 100352 证据
+set -o pipefail
+mkdir -p artifacts/ppo_retrain/roll_ablation
+./.venv/Scripts/python.exe ./scripts/eval_ppo.py \
+  --ckpt ./artifacts/ppo_retrain/ckpt_100352.zip \
+  --episodes 20 --no-roll --record --device cuda \
+  2>&1 | tee artifacts/ppo_retrain/roll_ablation/eval_20ep_no_roll.log
+echo "EVAL_EXIT=$?"
+```
+
+**产物**：`artifacts/ppo_retrain/roll_ablation/s3_eval_no_roll_ckpt_100352_<stamp>.json` + `sessions/`。检查字段：`roll_disabled=true`、`effective_roll_count=0`、`requested_roll_count>0`（说明策略确实想翻滚但被屏蔽）、`escape_source=additive`、`room_escape_count=0`、0 重连/0 NaN。与基线 `artifacts/ppo_retrain/s3_eval_20ep_100352.json` 对比 smp/det 存活、det/smp 比、回放冻结帧；按 ADR-053 阶段 B 决策门决定是否 move-only 重训或改 reward，**不在本步改 reward**。

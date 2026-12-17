@@ -269,6 +269,10 @@ def evaluate_same_env(
         steps = 0
         reason = "running"
         move_counts: dict[int, int] = {}
+        # ADR-053: requested vs delivered roll counts for the no-roll A/B.
+        requested_rolls = 0
+        effective_rolls = 0
+        roll_disabled = False
         # ADR-051: session-level arena escape evidence. C# reports a monotonic
         # counter; we capture the last observed value in this episode.
         escape_count = -1
@@ -289,6 +293,9 @@ def evaluate_same_env(
             total_dt += float(info.get("dt", 0.0))
             damage += float(info.get("damage_taken", 0.0))
             deaths += int(info.get("death_delta", 0))
+            requested_rolls += int(info.get("requested_roll", 0))
+            effective_rolls += int(info.get("effective_roll", 0))
+            roll_disabled = roll_disabled or bool(info.get("roll_disabled", False))
             steps += 1
             # ADR-051: keep the freshest escape evidence for this episode.
             if "escape_count" in info:
@@ -318,6 +325,10 @@ def evaluate_same_env(
                 "deaths": deaths,
                 "reason": reason,
                 "move_entropy": round(move_entropy, 4),
+                # ADR-053: additive roll A/B evidence (diagnostic only).
+                "requested_rolls": requested_rolls,
+                "effective_rolls": effective_rolls,
+                "roll_disabled": bool(roll_disabled),
                 # ADR-051: per-episode arena membership evidence.
                 "room_escape_count": escape_count,
                 "escape_source": escape_source,
@@ -374,6 +385,10 @@ def evaluate_same_env(
         "smp_max_survival": smp["max"],
         "smp_move_entropy": smp["entropy"],
         "det_smp_ratio": round(det["mean"] / smp["mean"], 4) if smp["mean"] > 0 else 0.0,
+        # ADR-053: additive roll A/B evidence. Not part of any pass gate.
+        "requested_roll_count": sum(int(r["requested_rolls"]) for r in records),
+        "effective_roll_count": sum(int(r["effective_rolls"]) for r in records),
+        "roll_disabled": bool(records and all(r["roll_disabled"] for r in records)),
         # ADR-051: arena-membership gate inputs. Escape evidence is valid only
         # when every episode reported it via the additive C# field.
         "room_escape_count": max(

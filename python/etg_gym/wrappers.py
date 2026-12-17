@@ -162,14 +162,22 @@ class DemoAActionWrapper(gym.ActionWrapper):
 
     ROLL_FALLBACK_MOVE = 3  # Dir8 "right", last-resort default only
 
-    def __init__(self, env: gym.Env) -> None:
+    def __init__(self, env: gym.Env, roll_enabled: bool = True) -> None:
         super().__init__(env)
         self.action_space = spaces.MultiDiscrete([9, 2])
+        # ADR-053: diagnostic roll-off switch. The policy action space stays
+        # [9,2] so an existing checkpoint can be A/B tested unchanged; the
+        # effective 6D control sent to C# always has roll=0 when disabled.
+        self.roll_enabled = bool(roll_enabled)
         self._last_nonzero_move = 0
+        self._last_requested_roll = 0
+        self._last_effective_roll = 0
 
     def reset(self, **kwargs: Any):
         result = self.env.reset(**kwargs)
         self._last_nonzero_move = 0
+        self._last_requested_roll = 0
+        self._last_effective_roll = 0
         return result
 
     def action(self, act: Any) -> np.ndarray:
@@ -177,11 +185,28 @@ class DemoAActionWrapper(gym.ActionWrapper):
         if a.shape != (2,) or not self.action_space.contains(a):
             raise ValueError(f"expected 2D action in MultiDiscrete([9,2]), got {a.tolist()}")
         move, roll = int(a[0]), int(a[1])
+        self._last_requested_roll = roll
+        self._last_effective_roll = roll if self.roll_enabled else 0
         if move != 0:
             self._last_nonzero_move = move
-        if roll != 0 and move == 0:
+        # ADR-039 fallback applies only to a roll that is actually delivered;
+        # a suppressed roll must not inject an artificial movement direction.
+        if self._last_effective_roll != 0 and move == 0:
             move = _safe_roll_dir8(self.last_raw_obs, self._last_nonzero_move)
-        return np.array([move, 0, 0, roll, 0, 0], dtype=np.int64)
+        return np.array([move, 0, 0, self._last_effective_roll, 0, 0], dtype=np.int64)
+
+    def step(self, action):
+        result = super().step(action)
+        obs, reward, terminated, truncated, info = result
+        if isinstance(info, dict):
+            # ADR-053 additive evidence: keep requested vs delivered roll
+            # explicit so an A/B run can be audited from JSONL/telemetry.
+            info = dict(info)
+            info["requested_roll"] = int(self._last_requested_roll)
+            info["effective_roll"] = int(self._last_effective_roll)
+            info["roll_disabled"] = not self.roll_enabled
+            result = (obs, reward, terminated, truncated, info)
+        return result
 
     @property
     def last_raw_obs(self) -> dict[str, Any] | None:

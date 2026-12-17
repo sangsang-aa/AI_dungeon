@@ -55,6 +55,10 @@ class StubEnv(gym.Env):
         self.reset_calls += 1
         return None, {}
 
+    def step(self, action):
+        self.last_action = list(action)
+        return None, 0.0, False, False, {}
+
 
 class SafeRollFallbackTests(unittest.TestCase):
     def test_01_right_wall_roll_only_not_right(self) -> None:
@@ -112,8 +116,9 @@ class SafeRollFallbackTests(unittest.TestCase):
         scripts = ROOT / "scripts"
         train = (scripts / "train_ppo.py").read_text(encoding="utf-8")
         eval_ = (scripts / "eval_ppo.py").read_text(encoding="utf-8")
-        # Normalise whitespace: the two scripts format build_env differently.
-        pattern = re.compile(r"TelemetryWrapper\s*\(\s*DemoAActionWrapper\s*\(\s*base\s*\)")
+        # ADR-053: eval_ppo may pass roll_enabled=...; the base env must still
+        # be wrapped before telemetry so additive info fields are recorded.
+        pattern = re.compile(r"TelemetryWrapper\s*\(\s*DemoAActionWrapper\s*\(\s*base\b")
         self.assertIsNotNone(pattern.search(train), "train_ppo.py wrapper chain changed")
         self.assertIsNotNone(pattern.search(eval_), "eval_ppo.py wrapper chain changed")
 
@@ -141,6 +146,32 @@ class SafeRollFallbackTests(unittest.TestCase):
         # 源码里不能残留固定证据默认值
         src = (ROOT / "scripts" / "eval_ppo.py").read_text(encoding="utf-8")
         self.assertNotIn('default=ROOT / "artifacts" / "ppo" / "s3_eval_500k.json"', src)
+
+    def test_11_roll_off_suppresses_delivered_roll(self) -> None:
+        """ADR-053: policy roll is ignored while the action space stays [9,2]."""
+        stub = StubEnv(make_raw(10.0, 10.0))
+        wrapper = DemoAActionWrapper(stub, roll_enabled=False)  # type: ignore[arg-type]
+        self.assertEqual(wrapper.action_space.nvec.tolist(), [9, 2])
+        self.assertEqual(wrapper.action([5, 1]).tolist(), [5, 0, 0, 0, 0, 0])
+
+    def test_12_roll_off_does_not_inject_move_fallback(self) -> None:
+        stub = StubEnv(make_raw(19.0, 10.0, walls=[[20, y] for y in range(-2, 23)]))
+        wrapper = DemoAActionWrapper(stub, roll_enabled=False)  # type: ignore[arg-type]
+        self.assertEqual(wrapper.action([0, 1]).tolist(), [0, 0, 0, 0, 0, 0])
+
+    def test_13_roll_on_default_unchanged(self) -> None:
+        stub = StubEnv(make_raw(19.0, 10.0, walls=[[20, y] for y in range(-2, 23)]))
+        wrapper = DemoAActionWrapper(stub)  # type: ignore[arg-type]
+        self.assertEqual(wrapper.action([0, 1]).tolist(), [7, 0, 0, 1, 0, 0])
+
+    def test_14_step_exposes_requested_vs_effective_roll(self) -> None:
+        stub = StubEnv(make_raw(10.0, 10.0))
+        wrapper = DemoAActionWrapper(stub, roll_enabled=False)  # type: ignore[arg-type]
+        _, _, _, _, info = wrapper.step([5, 1])
+        self.assertEqual(info["requested_roll"], 1)
+        self.assertEqual(info["effective_roll"], 0)
+        self.assertTrue(info["roll_disabled"])
+        self.assertEqual(stub.last_action, [5, 0, 0, 0, 0, 0])
 
 
 if __name__ == "__main__":

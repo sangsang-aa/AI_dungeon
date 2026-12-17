@@ -1224,3 +1224,38 @@
   - 控制台窗口内按键触发训练（要先开控制台，用户要的是桌面级快捷键）；
   - 训练快捷键带 `--resume` 旧 ckpt（ADR-051 明确禁止）；
   - 把 Unity/固定房状态检查塞进 `.bat`（.bat 无法可靠判断 Unity 运行时，易误判）。
+
+## ADR-053 Reward v2 实验：先禁用翻滚做 A/B（草案，待用户批准）
+
+- **日期**：2026-12-17
+- **状态**：✅ **已采纳（用户 2026-12-17 批准草案）；阶段 0 离线验收 PASS（11/11）；阶段 A 实机 A/B 待游戏确认**　**前置**：ADR-051 阶段 3（100k 训练 ✅ / 20 局 eval ❌ 真实能力不足）
+- **背景（先看数据）**：
+  - 100k 正式 20 局：smp=19.50s / det=13.72s / ratio=0.7035 / `det_move_entropy=0` / death_rate=1.0 / `s3c_pass=false`（`artifacts/ppo_retrain/s3_eval_20ep_acceptance.json`）；环境判据全过，故不是卡门假阳性。
+  - 训练回放公开的 379 局 / 105,744 步（`artifacts/ppo_retrain/sessions/20261217_122417_550894/`）：整体翻滚率 60.5%；最后 40 局翻滚率 67.6%，翻滚后冻结帧 21.3% vs 非翻滚 7.2%，而受伤代理值几乎相同（0.0079 vs 0.0080）；高翻滚四分位平均存活 20.62s vs 低翻滚 23.07s。
+  - ADR-039 已记录“翻滚撞墙 → 确定性评估冻结帧多”；当前 v2 中心寻向 fallback 仍未消除这一模式。策略像是在把翻滚当默认位移，但没换来更少受伤。
+- **假设**：先关掉翻滚做单变量 A/B，比直接调 reward 权重更能分辨“翻滚本身有害”还是“reward 塑形不足”；因此本 ADR 的第一阶段**只禁翻滚、不改 reward**。
+- **决定（拟）**：
+  1. **阶段 0（离线）**：`DemoAActionWrapper` 增 `roll_enabled: bool = True` 参数；关闭时忽略策略给出的 roll 分量，向 C# 发出的 6D 控制里 `roll=0`，**动作空间仍为 `MultiDiscrete([9,2])`** 以便直接加载旧 ckpt。info/telemetry 增 additive `requested_roll` / `effective_roll` / `roll_disabled`，obs schema、reward、C#、DLL 均不变。`eval_ppo.py` 增 `--no-roll` 开关；输出固定到新根 `artifacts/ppo_retrain/roll_ablation/`，不覆盖 `s3_eval_20ep_100352.json`。
+  2. **阶段 A（实机 A/B 诊断）**：在已有 100352 ckpt 上跑 20 局冻结 split（10 det + 10 smp，roll off），与现有 20 局基线逐项对比：smp/det 存活、det/smp 比、冻结帧、受伤、`escape_source=additive`、escape=0、重连/NaN。**不宣称 S3-C 通过**——该策略未针对无翻滚动作训练，A/B 只用于定位因果。
+  3. **阶段 B（数据决策门，需再次确认才开工）**：
+     - 若 A/B 明显改善（建议门槛：smp 相对基线 +20% 且 `det/smp` 比 >= 0.75，且环境判据全过）→ 从零训练真正的 move-only 策略（动作空间 `[9,1]`，新 ckpt 根 `artifacts/ppo_retrain_moveonly/`；reward v2 暂仍为 `dt - damage - 10*death`），完成后跑新的 20 局正式 eval。
+     - 若 A/B 无改善或变差 → 保留翻滚动作，另案设定 reward 中翻滚软惩罚 `- w_roll * roll` 的权重（不在本 ADR 内拍数），不擅自训练。
+- **明确不做**：
+  - ❌ 阶段 0/A 不改 reward 公式、不动 C#/DLL/obs schema/60s 截断/通过判据；
+  - ❌ 不覆盖旧 ckpt、旧 eval JSON、旧证据；不把 A/B 诊断写成 Demo A 通过；
+  - ❌ 不在用户批准前启动训练或连接 8765；不删除 `.workbuddy/`。
+- **验收（阶段 0，纯离线）**：
+  1. `roll_enabled=True` 时现有 `tests/test_action_wrapper.py` 全绿，6D 输出逐项不变；
+  2. `roll_enabled=False` 时策略给出 roll=1 也被强制为 0，move 保持不变，info additive 字段如实记录 requested/effective；
+  3. 旧 ckpt `artifacts/ppo_retrain/ckpt_100352.zip` 可在新 wrapper 下 load，动作空间仍 `[9,2]`；
+  4. 新证据输出路径与旧证据文件哈希不冲突；离线 smoke 不连 8765、不启动游戏/训练。
+
+**阶段 0 实施记录（2026-12-17）**：
+- 代码：`DemoAActionWrapper(env, roll_enabled=True)` 默认行为不变；关闭时策略 roll 分量被忽略且**不注入 ADR-039 roll-only fallback 的移动方向**（否则会把禁翻滚变成偷偷移动），additive info `requested_roll`/`effective_roll`/`roll_disabled` 由 wrapper 的 `step()` 写入，Telemetry/JSONL/Rollout 都能读到。`eval_ppo.py` 加 `--no-roll` / `--record-root`，默认输出 `artifacts/ppo_retrain/roll_ablation/s3_eval_no_roll_<ckpt>_<stamp>.json`，回放写同目录 `sessions/`。
+- 离线验收：新增 `scripts/roll_ablation_smoke.py` → `artifacts/roll_ablation_smoke.json` **11/11 pass=true**（动作空间 `[9,2]` 不变、roll on 逐项不变、off 强制 6D roll=0、info additive、旧 ckpt 可 load、无 TCP 连接、CLI 开关、聚合计数、输出命名空间、旧证据 SHA256 前后不变）；`tests/test_action_wrapper.py` **14/14**（新增 4 条 ADR-053 用例）；`p2/p3/p4_smoke` 均 pass；`py_compile` 通过。
+- **注意**：首版 smoke 曾用真实 `EtgGymEnv.step()` 测 additive info，意外向当时运行的游戏（PID 3900）发过一次普通 `move=5, roll=0` 控制；已改为无 TCP stub 并重跑通过。未做 reset，未改 ckpt/判据。
+
+- **否决的替代**：
+  - 直接在 reward 里给翻滚加惩罚再训练（两变量同时变，无法归因；留作阶段 B 备选）；
+  - 改 C# 侧屏蔽翻滚输入（要重编译/部署 DLL，风险与收益不匹配）；
+  - 覆盖原 20 局 eval JSON 记录“新结果”（毁证据链，禁止）。

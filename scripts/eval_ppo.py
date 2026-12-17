@@ -62,12 +62,23 @@ def build_env(args: argparse.Namespace) -> tuple[ReconnectWrapper, PolicyProbe]:
                           run_kind="eval")
     # ADR-040: --record writes the same P1 JSONL sessions as training, so the
     # deterministic/sampled failure modes can be replayed frame by frame.
+    # ADR-053: roll-ablation replays go under the ablation root, never the
+    # historical artifacts/ppo/sessions tree.
+    record_root = (
+        Path(args.record_root).expanduser()
+        if getattr(args, "record_root", None) is not None
+        else ROOT / "artifacts" / "ppo" / "sessions"
+    )
     recorder = SessionRecorder(
         enabled=bool(args.record),
         run_kind="eval",
-        root=ROOT / "artifacts" / "ppo" / "sessions",
+        root=record_root,
         flush_every=100,
-        meta={"stage": "S3-C-eval", "wrapper_semantics": "v2"},
+        meta={
+            "stage": "S3-C-eval",
+            "wrapper_semantics": "v2",
+            "roll_disabled": bool(getattr(args, "no_roll", False)),
+        },
     )
     # ADR-045: same additive P3 probe as training. Inert unless telemetry is
     # on, a model is attached, and the console heartbeat is seen on 8768.
@@ -77,7 +88,8 @@ def build_env(args: argparse.Namespace) -> tuple[ReconnectWrapper, PolicyProbe]:
         enabled=not args.no_udp and int(args.probe_every) > 0,
     )
     env = TelemetryWrapper(
-        DemoAActionWrapper(base), telemetry=telemetry, recorder=recorder,
+        DemoAActionWrapper(base, roll_enabled=not args.no_roll),
+        telemetry=telemetry, recorder=recorder,
         policy_probe=probe,
     )
     return ReconnectWrapper(Monitor(env), max_attempts=3), probe
@@ -107,6 +119,12 @@ def make_parser() -> argparse.ArgumentParser:
                     help="disable P2 telemetry sends during evaluation")
     ap.add_argument("--record", action="store_true",
                     help="ADR-040: write per-episode JSONL under artifacts/ppo/sessions")
+    ap.add_argument("--no-roll", action="store_true",
+                    help="ADR-053: diagnostic A/B; force delivered roll=0 while "
+                         "keeping the [9,2] policy action space loadable")
+    ap.add_argument("--record-root", type=Path, default=None,
+                    help="ADR-053: override replay root (roll ablation uses "
+                         "artifacts/ppo_retrain/roll_ablation/sessions)")
     ap.add_argument("--device", default="cuda",
                     help="torch device (default cuda; explicit cpu also accepted)")
     return ap
@@ -121,6 +139,16 @@ def main() -> int:
         raise SystemExit(f"[eval_ppo] checkpoint not found: {ckpt}")
     if not probe_game(args):
         return 2
+
+    # ADR-053: no-roll A/B is a diagnostic, always written to a new tree.
+    # It must never overwrite the frozen 100352 baseline evidence.
+    if args.no_roll and args.out is None:
+        args.out = (
+            ROOT / "artifacts" / "ppo_retrain" / "roll_ablation"
+            / f"s3_eval_no_roll_{ckpt.stem}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
+        )
+    if args.no_roll and args.record_root is None:
+        args.record_root = (Path(args.out).expanduser().resolve().parent / "sessions")
 
     device = resolve_device(args.device)
     env, probe = build_env(args)
@@ -162,6 +190,11 @@ def main() -> int:
         "smp_max_survival": result["smp_max_survival"],
         "smp_move_entropy": result["smp_move_entropy"],
         "det_smp_ratio": result["det_smp_ratio"],
+        # ADR-053: additive roll A/B evidence. Diagnostic only; never a gate.
+        "roll_disabled": result["roll_disabled"],
+        "requested_roll_count": result["requested_roll_count"],
+        "effective_roll_count": result["effective_roll_count"],
+        "diagnostic_only": bool(args.no_roll),
         # ADR-051: arena-membership evidence + door-camping N/A basis.
         "room_escape_count": result["room_escape_count"],
         "escape_source": result["escape_source"],

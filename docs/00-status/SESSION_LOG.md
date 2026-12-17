@@ -1046,3 +1046,11 @@
 - **eval 重跑 ❌ 未达标**：用户重开游戏（PID 3900，canonical F4 就绪），task `IJGpt4` 20 局完整跑完（EVAL_EXIT=1 为脚本正常未达标信号，非崩溃）。环境/数据判据全过：frozen_split(20=10+10)、escape=0+additive、all_fixed、door_camping N/A、0 重连、0 NaN——证明 ADR-051 阶段 1 评估链修复确实生效；性能判据全败：smp=19.5s(<45)、det=13.7s(<30)、ratio=0.70(<0.75)、s3c_pass=false、death_rate=1.0、mean=16.61s；det 动作塌缩（entropy=0，10 局 det 全 11–16s）。这是干净的能力失败，非旧卡门假阳性。证据 `artifacts/ppo_retrain/s3_eval_20ep_100352.json` + `s3_eval_20ep_acceptance.json`。
 - **判定**：阶段 3 训练完成但 20 局未达标，Demo A 不成立。**100k 后是否续训到 500k 另行决策，ADR-051 不自动批准**。同步 STATE/NEXT/S3-retrain/START_HERE/README。
 - **下一步**：请用户决策——从 `ckpt_100352` 续训到 500k，或调整 reward/curriculum；决定前不自动开训、不跑 eval。
+
+## 2026-12-17 ADR-053 草案批准 + 阶段 0 离线验收通过（13:50）
+
+- **看数据**：解析 100k 训练回放 379 局 / 105,744 步——整体翻滚率 60.5%，最后 40 局 67.6%；翻滚后冻结帧 21.3% vs 不翻滚 7.2%，受伤代理值几乎相同（0.0079 vs 0.0080）；高翻滚四分位存活 20.62s vs 低翻滚 23.07s。结合 20 局 eval 的 `det_move_entropy=0`，假设翻滚被当成默认位移但没换来减伤。
+- **ADR-053**：草案写进 `DECISIONS.md` 后用户批准；阶段 A 先在旧 ckpt 上做禁翻滚 20 局 A/B（reward 不变、不训练），阶段 B 才按数据决定 move-only 重训还是软惩罚。
+- **阶段 0 实现**：`DemoAActionWrapper(roll_enabled=...)` + additive info `requested_roll`/`effective_roll`/`roll_disabled`；`eval_ppo.py --no-roll` / `--record-root`，默认写 `artifacts/ppo_retrain/roll_ablation/`；旧 ckpt 仍可加载、动作空间 `[9,2]` 不变；reward / obs / C# / DLL 均未动。
+- **证据**：`artifacts/roll_ablation_smoke.json` **11/11 pass=true**；`tests/test_action_wrapper.py` **14/14**（新增 4 条）；`p2/p3/p4_smoke` 全绿；`py_compile` 通过；旧 ckpt/eval JSON SHA256 前后一致。首版 smoke 曾误触一次真实 TCP move（游戏 PID 3900，未 reset），已改成无 TCP stub 并重跑。
+- **判定**：阶段 0 ✅；阶段 A 待用户在 PID 3900 游戏上确认 canonical 固定房 + 8765 空闲后开跑。**本轮未训练、未跑 20 局 eval、未改 reward。**
