@@ -1026,4 +1026,15 @@
 - **证据**：`artifacts/launcher_smoke.json pass=true` 7/7（静态检查 + PS `-Preview`，不启动训练、不连 8765）；两个启动器从任意 cwd 经 cmd.exe 跑 `--help` 正常。
 - **限制**：当前沙箱禁 COM 实例化，**无法代生成桌面 `.lnk`**；用户需本地跑 `powershell -File .\scripts\create_shortcuts.ps1`（幂等，不写注册表/不自启）。生成 Ctrl+Alt+C 控制台 / Ctrl+Alt+T 训练两个快捷方式。
 - **判定**：ADR-052 实现完成 ✅（离线验收过，桌面图标待用户本地生成）；S3 阶段 2 🟡（DLL 已部署，待实机验证）；阶段 3 未训。**本轮未训练、未跑 20 局 eval、未碰 obs/reward/存档。**
-- **下一步**：用户本地生成桌面图标 + 重开游戏 F4 确认 additive 字段 → 阶段 3 从零 100k（可用 Ctrl+Alt+T）+ 20 局正式 eval。
+- **下一步（12:19 已完成）**：用户本地生成桌面图标 + 重开游戏 F4 确认 additive 字段 → 阶段 3 从零 100k（可用 Ctrl+Alt+T）+ 20 局正式 eval。
+
+---
+
+## 2026-12-17 ADR-051 阶段 2 实机验收通过 ✅（12:19）
+
+- **做了什么**：用户重开游戏 PID 7288（新进程）。核对部署 DLL 仍 `4f61a9e0…04efbf`；日志 canonical=1 / created=1（base=(263,6) dims=(20,20) connectedDoors=0）/ fallback=0 / arena_escape=0 / ensure_failed=0；room tag `fixed=True escape=0 fallback=none`。
+- **关键确证**：日志的 `room tag=... fixed=True escape=0` 是固定房阶段旧日志行，**不能证明 additive 字段进 obs**。连只读 TCP 客户端（`echo_test.py --duration 15 --no-shoot`）抓**真实 raw obs JSON**：首帧 `'version':2`、`room: {... 'fixed': True, 'escape_count': 0, base_x:263, base_y:6, dims_x:20, dims_y:20 ...}`。这是阶段 2 的确证——字段真进了 Python eval 链。
+- **smoke**：383 obs / 0 重连 / 4 次死亡拦截（3 敌交战真实）/ 0 arena_escape 日志 / 0 NaN。未训练、未评估。
+- **证据**：`artifacts/fixed_arena_live/20261217_1219_phase2_verify/acceptance_summary.json`（verdict=PASS）+ `LogOutput.before/after.log` + `echo_test.out`。
+- **判定**：ADR-051 阶段 0/1/2 全完成 ✅，阶段 3（从零 100k + 20 局）解锁但未启动。同步 STATE/NEXT/S3-retrain/RUNBOOK §21/START_HERE。
+- **下一步**：用户确认后开阶段 3——从零 100k 分块（seed 20261108，不 `--resume`）+ 20 局正式 eval（含 `room_escape_count=0` / `escape_source=additive` / door_camping N/A 硬判据）。可用 Ctrl+Alt+T 启动（须先确认 8765 空闲）。

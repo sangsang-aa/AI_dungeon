@@ -3,7 +3,7 @@
 > 唯一方案：`docs/00-status/DECISIONS.md` ADR-051。本文件记录阶段划分、验收判据与实施证据。
 > 前置：固定房 ADR-050 ✅ 实机验收通过；旧 S3-C 卡门/逃逸判失败（`docs/30-reports/S3-failure.md`）。
 
-- **状态**：🟡 **阶段 1 完成（代码 + 离线验收）；阶段 2 DLL 已部署、待用户实机确认 additive 字段；阶段 3 训练未开始**（另 ADR-052 启动快捷键 ✅ 已实现，见 RUNBOOK §20）
+- **状态**：✅ **阶段 0/1/2 全部完成**（阶段 2 additive 字段实机验收 PASS，2026-12-17 12:19）；**阶段 3 从零 100k 训练 + 20 局 eval 待启动**（另 ADR-052 启动快捷键 ✅ 已实现，见 RUNBOOK §20）
 - **更新**：2026-12-17
 
 ---
@@ -46,16 +46,18 @@
 - 回归：`p2_smoke`、`p3_smoke`、`p4_smoke` 均 `pass=true`；`unittest` 10/10；Python `py_compile` 通过。
 - 编译 Debug/Release 均 **0 错 0 警**；Release DLL `4f61a9e0…04efbf`（阶段 2 已部署）。
 
-### 阶段 2：编译产物部署 + 实机确认（🟡 DLL 已部署，待实机验证）
+### 阶段 2：编译产物部署 + 实机确认（✅ 通过，2026-12-17 12:19）
 
-**执行情况（2026-12-17 12:08）**
+**执行情况**
 1. ✅ 游戏已关闭（无 EtG 进程，不强杀）；
 2. ✅ 旧 DLL `8898197B…D4B5303` 备份到 `artifacts/deploy_backup/20261217_120818/EtgGym.dll`（+ `.pdb`）；
 3. ✅ Release `4f61a9e0…04efbf` 已部署到 `<游戏>\BepInEx\plugins\EtgGym\EtgGym.dll`，SHA256 校验一致；
-4. ⬜ **待用户**重启游戏 → Pilot → Foyer → F4 canonical；
-5. ⬜ **待用户/AI** 核对日志：新 obs 含 `fixed=true escape_count=0`、无 NaN、无 fallback/base_not_seeded/EnsureFailed；房间仍 20×20（步骤见 RUNBOOK §21）。
+4. ✅ 用户重启游戏（PID 7288）→ Pilot → Foyer → F4 canonical；
+5. ✅ 连只读 TCP 客户端抓**真实 raw obs JSON**（不是静态日志行），确认 `'version':2`、`room.fixed=True`、`room.escape_count=0`、`base=(263,6)`、`dims=(20,20)`；383 obs / 0 重连 / 0 `arena_escape` / 0 NaN / 0 fallback / 3 敌交战（4 次死亡拦截）。
 
-**验收**：部署哈希一致 ✅；仍缺实机日志确认 additive 字段生效且为 0。未通过则回滚 `artifacts/deploy_backup/20261217_120818/`。
+**验收**：全部满足，`verdict=PASS`。证据 `artifacts/fixed_arena_live/20261217_1219_phase2_verify/acceptance_summary.json`（+ `LogOutput.before/after.log`、`echo_test.out`）。步骤见 RUNBOOK §21。
+
+**关键区分**：固定房阶段就有的日志行 `room tag=... fixed=True escape=0` **不能**证明 additive 字段进 obs；本次用 TCP 客户端读到原始 obs JSON 的 `fixed`/`escape_count` 才是阶段 2 的确证。
 
 ### 阶段 3：从零 100k 训练 + 20 局正式 eval（未开始）
 

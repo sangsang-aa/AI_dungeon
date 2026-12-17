@@ -502,7 +502,7 @@ cd D:\AI_dungen
 
 > 边界：本任务不训练、不跑 20 局 eval、不碰 obs schema/reward/存档/QuickRestart/运行时换角色；F4 在随机 1-1 里按不会生效（设计如此，防不可复现）。
 
-> ⚠️ **DLL 状态更新（ADR-051 阶段 2，2026-12-17 12:08）**：上面 §19 的 `8898197B…` 是固定房验收时的 DLL。S3 重训阶段 1 给 obs 加了 additive `fixed`/`escape_count` 字段，**当前已部署 Release `4f61a9E0…`**（实际 SHA256 `4f61a9e0ddf1bb90f3ee4b2d967fd1ed5c170b1968faee36d27c013def04efbf`），旧版 `8898197B…` 备份在 `artifacts\deploy_backup\20261217_120818\`。当前 DLL **待实机确认 `fixed=true escape_count=0`**（见 §21）。当前部署一律以 `STATE.md` 顶部为准。
+> ⚠️ **DLL 状态更新（ADR-051 阶段 2 ✅，2026-12-17 12:19）**：上面 §19 的 `8898197B…` 是固定房验收时的 DLL。S3 重训阶段 1 给 obs 加了 additive `fixed`/`escape_count` 字段，**当前已部署 Release `4f61a9e0…04efbf`**，旧版 `8898197B…` 备份在 `artifacts\deploy_backup\20261217_120818\`。阶段 2 已实机验收通过（真实 raw obs `fixed=True escape_count=0`，见 §21）。当前部署一律以 `STATE.md` 顶部为准。
 
 ---
 
@@ -547,9 +547,10 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\create_shortcu
 
 ---
 
-## 21. S3 重训阶段 2：additive 字段实机确认（ADR-051）
+## 21. S3 重训阶段 2：additive 字段实机确认（ADR-051）✅ 通过（2026-12-17 12:19）
 
-> 前置：§20 的 DLL 已是 `4f61a9e0…`（含 additive `fixed`/`escape_count`）；阶段 1 离线 smoke 8/8 通过。**本步只确认新字段在真实 obs 里出现且正确，不训练。**
+> **已验收通过**：用户重开游戏（PID 7288）canonical F4，只读 TCP 客户端抓真实 raw obs JSON 确认 `'version':2 / room.fixed=True / room.escape_count=0 / base=(263,6) / dims=(20,20)`，383 obs / 0 重连 / 0 NaN / 0 fallback / 3 敌交战（4 次死亡拦截）。证据 `artifacts/fixed_arena_live/20261217_1219_phase2_verify/acceptance_summary.json`（verdict=PASS）。下面步骤保留作复现记录。
+> 前置：DLL 已是 `4f61a9e0…`（含 additive `fixed`/`escape_count`）；阶段 1 离线 smoke 8/8 通过。本步只确认新字段在真实 obs 里出现且正确，不训练。
 
 ```text
 1. 启动游戏 → Pilot → Foyer → 按 F4（canonical 固定房）
@@ -562,4 +563,4 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\create_shortcu
 4. 通过后才允许进入阶段 3：从零 100k（可用 Ctrl+Alt+T 或 §11 命令）+ 20 局正式 eval
 ```
 
-**判定**：字段齐全且正确才把阶段 2 标 ✅；缺失/NaN/走 fallback 即停，回退到 `8898197B…`（备份在 `artifacts\deploy_backup\20261217_120818\`）并排查。
+**判定**：字段齐全且正确才把阶段 2 标 ✅；缺失/NaN/走 fallback 即停，回退到 `8898197B…`（备份在 `artifacts\deploy_backup\20261217_120818\`）并排查。**已于 12:19 全项通过并标 ✅，进入阶段 3 前无需重做。**

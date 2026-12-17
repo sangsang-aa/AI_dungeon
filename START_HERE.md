@@ -11,7 +11,7 @@
 P3 ✅ 完成（ADR-045~048）
   -> P4 ✅ 完成（ADR-049，最后一个插件任务）
   -> 固定 runtime 战斗房间（✅ 实机验收通过，ADR-050）
-  -> S3 重训（ADR-051：阶段 1 ✅ / 阶段 2 🟡 DLL 已部署待实机验证 / 阶段 3 未训）
+  -> S3 重训（ADR-051：阶段 0/1/2 ✅ 全完成 / 阶段 3 从零 100k 待启动）
   -> 启动快捷键（ADR-052：✅ 已实现，桌面图标待用户本地生成）
   -> 从零 100k 分块训练 + 20 局（阶段 3）
 ```
@@ -23,7 +23,7 @@ P3 ✅ 完成（ADR-045~048）
 - P4 离线验收：`artifacts/p4_smoke.json` → `pass=true`，24/24；P2 10/10、P3 31/31 不回归。
 - S3-C 当前判定：❌ 失败（卡门 + 门未关；旧 53.5/59.9 作废）。
 - 固定房（ADR-050）：✅ **实机验收通过**（2026-12-17 11:45）——3 次独立启动（PID 13460/9232/11128）base/dims/玩家/3 敌 local 全一致，截图 + TCP 45s smoke（1155 obs/0 重连/0 `arena_escape`）通过，无 fallback；DLL SHA256 `8898197B…D4B5303`。证据 `artifacts/fixed_arena_live/20261217_1145_final/acceptance_summary.json`。C# Debug/Release 0 错 0 警。
-- S3 重训（ADR-051）：🟡 **阶段 1 ✅ / 阶段 2 DLL 已部署待实机验证 / 阶段 3 未训**。发现 escape/camping 从未进 Python 评估链，已补 C# additive `fixed`/`escape_count` + Python eval 硬判据；`artifacts/s3_retrain_smoke.json pass=true` 8/8、P2/P3/P4 回归、Debug/Release 0 错 0 警；阶段 2 旧 DLL `8898197B…` 备份 `artifacts/deploy_backup/20261217_120818/`、Release `4f61a9e0…04efbf` 已部署校验一致，待用户重开 F4 确认 `fixed=true escape_count=0`。方案见 `docs/20-tasks/S3-retrain.md` + RUNBOOK §21。
+- S3 重训（ADR-051）：✅ **阶段 0/1/2 全完成，阶段 3 从零 100k + 20 局待启动**。发现 escape/camping 从未进 Python 评估链，已补 C# additive `fixed`/`escape_count` + Python eval 硬判据；`artifacts/s3_retrain_smoke.json` 8/8、回归全绿、Debug/Release 0 错 0 警。阶段 2 实机 PASS（12:19，PID 7288）：只读 TCP 抓真实 raw obs 含 `fixed=True escape_count=0 base=(263,6) dims=(20,20)`，383 obs/0 重连/0 NaN/0 fallback；证据 `artifacts/fixed_arena_live/20261217_1219_phase2_verify/acceptance_summary.json`。方案见 `docs/20-tasks/S3-retrain.md` + RUNBOOK §21。
 - 启动快捷键（ADR-052）：✅ 已实现，`scripts/launch_console.bat`（Ctrl+Alt+C）/ `launch_train.bat`（Ctrl+Alt+T，固化从零 100k）/ `create_shortcuts.ps1`，`artifacts/launcher_smoke.json` 7/7。桌面 `.lnk` 需用户本地跑 `powershell -File .\scripts\create_shortcuts.ps1` 生成（沙箱禁 COM）。见 RUNBOOK §20。
 - 固定房间跑通前：不训练、不跑 20 局正式 eval。
 
@@ -53,7 +53,7 @@ P3 ✅ 完成（ADR-045~048）
 | 我想知道 | 看哪里 |
 |---|---|
 | 现在做到哪了 | `docs/00-status/STATE.md` |
-| 下一个任务是什么 | `docs/00-status/NEXT.md`（当前：S3 重训阶段 2 DLL 已部署待实机验证） |
+| 下一个任务是什么 | `docs/00-status/NEXT.md`（当前：S3 重训阶段 3 从零 100k + 20 局待启动） |
 | S3 重训做了什么、四阶段与验收 | `docs/20-tasks/S3-retrain.md`；ADR-051；`artifacts/s3_retrain_smoke.json` |
 | 怎么一键开控制台/训练、快捷键 | RUNBOOK §20；ADR-052；`scripts/launch_console.bat` / `launch_train.bat` / `create_shortcuts.ps1`；`artifacts/launcher_smoke.json` |
 | 固定房做了什么、怎么实机验收 | `docs/20-tasks/S3-fixed-arena.md`；ADR-044/050；`docs/40-ops/RUNBOOK.md` §19 |
@@ -78,7 +78,7 @@ P3 ✅ 完成（ADR-045~048）
 | P4 离线验收 | `artifacts/p4_smoke.json` |
 | 固定房部署备份（回滚用） | `artifacts/deploy_backup/20261217_113010/`（修复前 `45C0300E…`）、`20261217_084534/`（固定房首版 `10F550EA…`）、`20261217_084104/`（固定房之前旧 DLL `72867B96…`） |
 | S3 重训阶段 1 离线验收 | `artifacts/s3_retrain_smoke.json`（8/8 `pass=true`）；回归 `_regr_p2_smoke.json` / `_regr_p3_smoke.json` / `_regr_p4_smoke.json` |
-| S3 重训阶段 2 部署备份 | `artifacts/deploy_backup/20261217_120818/`（旧 `8898197B…`）；当前部署 Release `4f61a9e0…04efbf`，待实机确认 additive 字段 |
+| S3 重训阶段 2 实机验收 | `artifacts/fixed_arena_live/20261217_1219_phase2_verify/acceptance_summary.json`（verdict=PASS，真实 raw obs `fixed=True escape_count=0`）；部署备份 `artifacts/deploy_backup/20261217_120818/`（旧 `8898197B…`），当前 Release `4f61a9e0…04efbf` |
 | 启动快捷键离线验收 | `artifacts/launcher_smoke.json`（7/7 `pass=true`）；桌面图标待用户本地生成 |
 | 固定房实机验收日志/截图 | 最终验收汇总 `artifacts/fixed_arena_live/20261217_1145_final/acceptance_summary.json`；3 次独立启动日志分别归档 `artifacts/fixed_arena_live/20261217_113350/`、`20261217_1140_tcp_smoke/`、`20261217_1145_final/`；步骤见 RUNBOOK §19 |
 | P2 控制台回归 | `artifacts/p2_console_smoke.json` |
@@ -111,7 +111,7 @@ P3 ✅ 完成（ADR-045~048）
 - ❌ 不要把"DLL 已部署/编译通过"当成固定房验收通过——必须实机确认 20×20 房间 + `arena_escape=0`。
 - ❌ 不要把旧 S3 的 53.5/59.9 当通过。
 - ❌ 不要用 1-1 `Entrance` 房继续训练；先做固定 runtime 房间。
-- ❌ S3 重训阶段 2 不强杀游戏、不在游戏运行时覆盖 DLL（DLL 已于 12:08 部署完成，仅待实机验证）。
+- ❌ S3 重训阶段 2 已实机验收通过（12:19），不再动 DLL；阶段 3 训练前先确认 8765 空闲。
 - ❌ 按 Ctrl+Alt+T 训练快捷键前须确认 8765 空闲 + 阶段 2 实机验证通过；该快捷键不带 `--stop-file`，不受控制台 Stop 控制。
 - ❌ 阶段 3 不续用旧 `ckpt_1501789`（学了卡门）、不覆盖旧 eval JSON；新输出走 `artifacts/ppo_retrain/`。
 - ❌ 不要运行时换角色、`QuickRestart` 重置、写存档。
