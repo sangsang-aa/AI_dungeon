@@ -3,7 +3,7 @@
 > 唯一方案：`docs/00-status/DECISIONS.md` ADR-051。本文件记录阶段划分、验收判据与实施证据。
 > 前置：固定房 ADR-050 ✅ 实机验收通过；旧 S3-C 卡门/逃逸判失败（`docs/30-reports/S3-failure.md`）。
 
-- **状态**：✅ **阶段 0/1/2 全部完成**（阶段 2 additive 字段实机验收 PASS，2026-12-17 12:19）；**阶段 3 从零 100k 训练 + 20 局 eval 待启动**（另 ADR-052 启动快捷键 ✅ 已实现，见 RUNBOOK §20）
+- **状态**：✅ **阶段 0/1/2 全部完成**（阶段 2 additive 字段实机验收 PASS，2026-12-17 12:19）；**阶段 3 从零 100k 训练 ✅ / 20 局 eval ❌ 未达标（环境判据全过、性能判据全败，真实能力不足；续训到 500k 待用户决策）**（另 ADR-052 启动快捷键 ✅ 已实现，见 RUNBOOK §20）
 - **更新**：2026-12-17
 
 ---
@@ -59,20 +59,28 @@
 
 **关键区分**：固定房阶段就有的日志行 `room tag=... fixed=True escape=0` **不能**证明 additive 字段进 obs；本次用 TCP 客户端读到原始 obs JSON 的 `fixed`/`escape_count` 才是阶段 2 的确证。
 
-### 阶段 3：从零 100k 训练 + 20 局正式 eval（🟡 训练中，2026-12-17 12:24 起）
+### 阶段 3：从零 100k 训练 + 20 局正式 eval（训练 ✅ / eval ❌ 未达标，续训待决策）
 
-后台 task `i9dp11`：`--timesteps 100000 --out artifacts/ppo_retrain --seed 20261108 --timescale 2 --record`（不 `--resume`），日志 `artifacts/ppo_retrain/train_100k.log`。已确认 cuda、`learn(50000)` 开跑、游戏 `TrainingMode=ON`、8765 established。完成后跑 20 局正式 eval。
+**训练 ✅（2026-12-17 12:24–13:33）**：task `i9dp11` 从零 100k 分块（`--timesteps 100000 --out artifacts/ppo_retrain --seed 20261108 --timescale 2 --record`，不 `--resume`），exit 0、end_step=100352、无 stderr/interrupted。曲线 ep_len 288→323、ep_rew 8.4→11.2、entropy −2.89→−2.66、expl_var→0.94。全程 arena_escape=0/fallback=0/base_not_seeded=0/EnsureFailed=0/NaN=0。ckpt `50176`(`cc863f53…`)、`100352`(`e81896ce…`)。证据 `artifacts/ppo_retrain/train_100k_evidence.json`。
 
-- `train_ppo.py --timesteps 100000 --chunk-size 50000 --seed 20261108`，**不用 `--resume`**；每块后 5 det+5 smp quick eval；100k 后跑 20 局。
-- 输出目录用新根（如 `artifacts/ppo_retrain/`），不覆盖旧 `artifacts/ppo/` 证据。
-- 20 局通过判据（ADR-051 §验收，缺一不可）：
-  1. 20 局 = 10 det + 10 smp；
-  2. `smp>=45s`、`det>=30s`、`det/smp>=0.75`；
-  3. `room_escape_count==0` 且 `escape_source=="additive"`；
-  4. `door_camping_ratio=null` + `door_camping_basis="not_applicable_fixed_arena_no_doors"`；
-  5. `reconnects==0`、`nonfinite_obs_fields==0`；
-  6. 房间 canonical：`room_base=(263,6)`、`dims=(20,20)`，无 fallback/base_not_seeded/EnsureFailed。
-- 100k 后是否续训到 500k 另行决策，本阶段不自动批准。
+**20 局正式 eval ❌ 未达标（2026-12-17 13:38）**：task `IJGpt4`，`--ckpt ckpt_100352.zip --episodes 20 --out artifacts/ppo_retrain/s3_eval_20ep_100352.json`，pipefail（`EVAL_EXIT=1` 为脚本正常"未达标"信号，非崩溃）。首次 eval 曾因用户误关游戏中断（TCP 10054、无 JSON，已归档 `eval_20ep_interrupted_20261217_1336/`，非 bug），重跑后完整。
+
+判据逐项（ADR-051 §验收）：
+| 判据 | 结果 | 实测 |
+|---|---|---|
+| 1. 20 局 = 10 det + 10 smp | ✅ | ep=20 det=10 smp=10 |
+| 2a. `smp>=45s` | ❌ | 19.5026s |
+| 2b. `det>=30s` | ❌ | 13.7206s |
+| 2c. `det/smp>=0.75` | ❌ | 0.7035 |
+| 3. `escape==0` + additive | ✅ | esc=0 src=additive all_fixed=true |
+| 4. door_camping N/A | ✅ | basis=not_applicable_fixed_arena_no_doors |
+| 5. 0 重连 + 0 NaN | ✅ | reconnects=0 nonfinite=0 |
+| 6. 房间 canonical | ✅ | base=(263,6) dims=(20,20) 无 fallback |
+
+- `s3c_pass=false`、death_rate=1.0、mean_survival=16.61s；det 动作塌缩（move_entropy=0，10 局 det 全 11–16s），smp 稍好但仍远低于 45s。
+- **解释**：环境/数据判据全过证明 ADR-051 阶段 1 评估链修复确实生效——这是干净的能力失败，非旧卡门假阳性。
+- 证据 `artifacts/ppo_retrain/s3_eval_20ep_100352.json` + `s3_eval_20ep_acceptance.json`。
+- **100k 后是否续训到 500k 另行决策，本阶段不自动批准**（见 NEXT.md）。
 
 ---
 

@@ -1038,3 +1038,11 @@
 - **证据**：`artifacts/fixed_arena_live/20261217_1219_phase2_verify/acceptance_summary.json`（verdict=PASS）+ `LogOutput.before/after.log` + `echo_test.out`。
 - **判定**：ADR-051 阶段 0/1/2 全完成 ✅，阶段 3（从零 100k + 20 局）解锁但未启动。同步 STATE/NEXT/S3-retrain/RUNBOOK §21/START_HERE。
 - **下一步**：用户确认后开阶段 3——从零 100k 分块（seed 20261108，不 `--resume`）+ 20 局正式 eval（含 `room_escape_count=0` / `escape_source=additive` / door_camping N/A 硬判据）。可用 Ctrl+Alt+T 启动（须先确认 8765 空闲）。
+
+## 2026-12-17 ADR-051 阶段 3 训练 ✅ + 20 局 eval ❌ 未达标（13:41）
+
+- **训练 ✅**：用户确认后从零 100k 分块（task `i9dp11`，`--out artifacts/ppo_retrain --seed 20261108 --timescale 2 --record`，不 `--resume`），1h8m52s、exit 0、end_step=100352、无 stderr/interrupted。曲线 ep_len 288→323、ep_rew 8.4→11.2、entropy −2.89→−2.66、expl_var→0.94。全程 arena_escape=0/fallback=0/base_not_seeded=0/EnsureFailed=0/NaN=0；ckpt `50176`(`cc863f53…`)、`100352`(`e81896ce…`)。证据 `artifacts/ppo_retrain/train_100k_evidence.json`。
+- **首个 eval 中断（非 bug）**：task `nwSLP6` 跑到中途用户误关游戏，TCP 10054 断连、无 JSON。归档 `artifacts/ppo_retrain/eval_20ep_interrupted_20261217_1336/`（outcome=INTERRUPTED）。教训：`| tee` 管道会把 Python 退出码吞成 0，重跑加了 `set -o pipefail`。
+- **eval 重跑 ❌ 未达标**：用户重开游戏（PID 3900，canonical F4 就绪），task `IJGpt4` 20 局完整跑完（EVAL_EXIT=1 为脚本正常未达标信号，非崩溃）。环境/数据判据全过：frozen_split(20=10+10)、escape=0+additive、all_fixed、door_camping N/A、0 重连、0 NaN——证明 ADR-051 阶段 1 评估链修复确实生效；性能判据全败：smp=19.5s(<45)、det=13.7s(<30)、ratio=0.70(<0.75)、s3c_pass=false、death_rate=1.0、mean=16.61s；det 动作塌缩（entropy=0，10 局 det 全 11–16s）。这是干净的能力失败，非旧卡门假阳性。证据 `artifacts/ppo_retrain/s3_eval_20ep_100352.json` + `s3_eval_20ep_acceptance.json`。
+- **判定**：阶段 3 训练完成但 20 局未达标，Demo A 不成立。**100k 后是否续训到 500k 另行决策，ADR-051 不自动批准**。同步 STATE/NEXT/S3-retrain/START_HERE/README。
+- **下一步**：请用户决策——从 `ckpt_100352` 续训到 500k，或调整 reward/curriculum；决定前不自动开训、不跑 eval。
