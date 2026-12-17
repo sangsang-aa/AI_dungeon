@@ -1334,7 +1334,7 @@
 ## ADR-057 反蹲坑 reward：dt 按位移折算，消除"静止刷分"最优解
 
 - **日期**：2026-12-17
-- **状态**：✅ **用户已批准执行（2026-12-17，“批准并执行”）；阶段 0 离线验收 PASS（19/19 + 单测 18/18 + 6 项既有 smoke 不回归），阶段 1 从零重训 1000 局待游戏确认**
+- **状态**：✅ **阶段 0 离线 PASS（19/19 + 18/18 + 6 smoke）+ 阶段 1 从零重训 1000 局 ✅ + 20 局正式 eval 完成（反蹲坑生效、性能门槛未过，真实能力缺口）**。结论证据 `artifacts/ppo_no_roll_1000ep_anticamp/adr057_acceptance.json`。
 - **背景**：ADR-055 的 772 局回放证明 `reward = dt - damage - 10*death` 下"钻左下角零位移不动"拿全额 dt（角落 0.0564/step，是全房 0.0075 的 7.5 倍），PPO 收敛到 reward hacking。禁翻滚（动作空间 `[9,1]`）本身正确，保留。
 - **数据依据**（`artifacts/ppo_no_roll_1000ep/corner_camping_diagnosis.json` + 本次位移统计）：正常走位每决策位移中位数 **0.312**、p25=0.187、p10=0.062、零位移 10%；角落位移中位数 **0.062**、48% 步完全不动。用 0.20（≈正常走位 p25）作满额阈值，可把正常走位与蹲坑分开。
 - **决定（单变量：只改 reward 公式，不碰 obs / 动作空间 / C# / DLL / 判据）**：
@@ -1352,3 +1352,10 @@
 - 代码：`python/etg_gym/env.py` 新增 `MOVE_REF=0.2 / ANTI_CAMP_POWER=2 / movement_factor()`；`compute_dt_reward` 加末尾可选参 `displacement=None`（默认＝ADR-034 旧公式，6 处旧调用零改动）；`reset/step` 维护 `_prev_pos` 并算欧氏位移；`_info` 增 additive `displacement/move_factor/reward_effective_dt`；`telemetry.py` 白名单同步透传。obs schema/动作空间 `[9,1]`/C#/DLL/判据**未动**。
 - 数值核对：角落 disp=0.062→factor=0.0961→reward 0.00641（原 0.0564，塌缩 8.8×）；正常 disp=0.312→factor=1→满额 0.0667；零位移→0；旧签名 `reward==dt` 完全不变。
 - 离线验收：`scripts/anti_camp_smoke.py` → `artifacts/anti_camp_smoke.json` **19/19 pass=true**（含 `s3_acceptance.check_rewards()` 纯函数断言、env 位移追踪 stub、telemetry 透传、无 TCP、旧证据存在）；unittest **18/18**；`p2/p3/p4/s3_retrain/roll_ablation/move_only` 全 pass；`py_compile` 通过。
+
+**阶段 1 实施与结论（2026-12-17）**：
+- 训练：task `VGbJ7i` exit 0、2h53m、`episodes_done=1000`、`pass=true`、`move_only=true`、0 重连/0 NaN、10 个 checkpoint，最终 `ckpt_204801.zip`；新根 `artifacts/ppo_no_roll_1000ep_anticamp/`，未覆盖 ADR-055 772 局产物。
+- **反蹲坑生效**（回放对比 ADR-055 基线）：角落停留 14.8%→0.3~1.0%；角落冻结帧占比 72%→1.4~2.5%；全局 move_factor 均值 0.865 / 中位 1.0 / 仅 8.6% 步 <0.2——策略持续移动，安全角刷 dt 的 reward hacking 已消除，未复现。角落 reward 比值晚期仍 2.58 是因仅 1% 步经过、样本虚高，非蹲坑。
+- **20 局正式 eval**（`ckpt_204801`，frozen_split=20）：环境/完整性判据全过（escape=0+additive、all_fixed、0 重连/0 NaN、roll 请求/送达均 0、door_camping N/A）；性能判据未过——smp=19.66s<45、det=17.87s<30、ratio=0.9088（唯一过线项）、death_rate=1.0，`s3c_pass=false`。89/89 训练末局与 20/20 eval 局均为 death 结束、平均存活 19s，是真实能力缺口，非卡死/超时/作弊。EVAL_EXIT=1 为正常未达标信号。
+- **发现并修复证据路径 bug**：`eval_ppo.py` 的 `--move-only` 默认输出路径在 ADR-055 时硬编码为 `ppo_no_roll_1000ep`，ADR-057 换根后未同步，导致本次 eval JSON 首写到旧根。已改为从 ckpt 父目录推导（`ckpt.expanduser().resolve().parent`），JSON 移入新根，旧根历史证据未覆盖；`move_only_smoke`（断言更新）+ unittest 18/18 + py_compile 全过。
+- **结论**：reward 单变量修复达成设计目标（消除蹲坑），但未把存活提升到门槛；reward/obs/动作空间 `[9,1]`/C#/DLL/判据全程未变。下一步方向待用户决策（续训 / 调 reward / 改敌人行为等），本 ADR 不自动开训。

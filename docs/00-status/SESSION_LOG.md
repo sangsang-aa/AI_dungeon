@@ -1104,3 +1104,11 @@
 - **前置核对**：游戏 PID 3900 存活、canonical 固定房（日志 `room tag=setup/1s-after-setup ... fixed=True escape=0 fallback=none`、3 敌、timescale=2.00、decision clock 15Hz）、无残留 python 客户端（8765 LISTENING 为游戏服务端本身）。
 - **启动**：后台 task `VGbJ7i`，`--episodes 1000 --episodes-per-chunk 100 --move-only --chunk-size 50000 --seed 20261108 --timescale 2 --record --out artifacts/ppo_no_roll_1000ep_anticamp --device cuda`，pipefail + tee。日志首行 `start_step=0 target=2000000 chunk=50000 episode_mode=True target_episodes=1000 move_only=True`，进入 `learn(200000) episodes 0->100`。reward 已启用 ADR-057 反蹲坑（新根隔离，不覆盖 ADR-055 772 局产物）。
 - **下一步**：每 100 局 checkpoint + 5det+5smp 快评；抽查角落 (1,2) 的 `reward_effective_dt/move_factor` 确认刷 dt 塌缩、冻结帧下降；1000 局完成后核对 summary（0 重连/0 NaN/move_only=true），跑 20 局 `--move-only` 正式 eval 如实报 s3c_pass。训练期间保持游戏运行、不开第二客户端；断连按 §24 中断协议归档。
+
+## 2026-12-17 ADR-057 重训完成 + 20 局 eval（19:1x）
+
+- **训练**：后台 task `VGbJ7i` exit 0、2h53m；summary `pass=true episodes_done=1000 move_only=true end_step=204801`、0 重连/0 NaN/无中断、10 个 checkpoint，最终 `ckpt_204801.zip`，输出新根 `ppo_no_roll_1000ep_anticamp/` 未覆盖旧证据。
+- **反蹲坑验收**：回放对比 ADR-055 基线，角落停留 14.8%→0.3~1.0%、角落冻结帧 72%→1.4~2.5%、全局 move_factor 中位 1.0（仅 8.6% 步 <0.2）——左下角安全点刷 dt 的 reward hacking 已消除、未复现。角落 reward 比值晚期 2.58 因样本仅 1% 虚高，非蹲坑。
+- **20 局正式 eval**（`ckpt_204801`，frozen 10det+10smp）：环境判据全过（escape=0+additive、all_fixed、0 重连/0 NaN、roll 请求/送达 0）；性能未过——smp=19.66s<45、det=17.87s<30、ratio=0.9088、death_rate=1.0、`s3c_pass=false`。20/20 全死亡、平均存活 18.76s，真实能力缺口。EVAL_EXIT=1 正常信号。
+- **修复 eval 路径 bug**：`--move-only` 默认输出路径 ADR-055 时硬编码 `ppo_no_roll_1000ep`，换根后未同步，本次 eval 首写旧根；已改为从 ckpt 父目录推导，JSON 移入新根、旧证据未覆盖；move_only_smoke 断言更新 + 18/18 + py_compile 全过。
+- **结论**：reward 单变量修复达成设计目标（消除蹲坑），但存活未提升到达标；下一步方向待用户决策，不自动开训。证据 `artifacts/ppo_no_roll_1000ep_anticamp/adr057_acceptance.json`。

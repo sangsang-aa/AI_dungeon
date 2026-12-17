@@ -157,11 +157,13 @@ def main() -> int:
         )
     if args.no_roll and args.record_root is None:
         args.record_root = (Path(args.out).expanduser().resolve().parent / "sessions")
-    # ADR-055: a move_only [9,1] checkpoint must write into its own isolated
-    # tree, never the historical [9,2] evidence paths.
+    # ADR-055/057: a move_only [9,1] checkpoint must write into its own
+    # isolated tree, never the historical [9,2] evidence paths. Derive the
+    # root from the checkpoint's own directory so a new training root (e.g.
+    # ppo_no_roll_1000ep_anticamp) is picked up without editing this file.
     if args.move_only and args.out is None:
         args.out = (
-            ROOT / "artifacts" / "ppo_no_roll_1000ep"
+            ckpt.expanduser().resolve().parent
             / f"s3_eval_move_only_{ckpt.stem}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
         )
     if args.move_only and args.record_root is None:

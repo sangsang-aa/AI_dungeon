@@ -160,9 +160,13 @@ def main() -> int:
           and "episode_mode and args.resume is not None" in train_src,
           "guards present")
     eval_src = (ROOT / "scripts" / "eval_ppo.py").read_text(encoding="utf-8")
+    # ADR-057: path derived from ckpt parent (no hardcoded root), so a new
+    # training root is automatically isolated without editing this file.
     check("eval_move_only_namespace",
-          "ppo_no_roll_1000ep" in eval_src and "args.move_only" in eval_src,
-          "eval writes to isolated tree")
+          "args.move_only and args.out is None" in eval_src
+          and "ckpt.expanduser().resolve().parent" in eval_src
+          and "s3_eval_move_only_" in eval_src,
+          "eval derives isolated tree from ckpt parent")
 
     # 5) no baseline evidence touched
     after = {str(p.relative_to(ROOT)): sha256(p) for p in BASELINE_FILES if p.is_file()}
