@@ -78,6 +78,7 @@ def build_env(args: argparse.Namespace) -> tuple[ReconnectWrapper, PolicyProbe]:
             "stage": "S3-C-eval",
             "wrapper_semantics": "v2",
             "roll_disabled": bool(getattr(args, "no_roll", False)),
+            "move_only": bool(getattr(args, "move_only", False)),  # ADR-055
         },
     )
     # ADR-045: same additive P3 probe as training. Inert unless telemetry is
@@ -88,7 +89,11 @@ def build_env(args: argparse.Namespace) -> tuple[ReconnectWrapper, PolicyProbe]:
         enabled=not args.no_udp and int(args.probe_every) > 0,
     )
     env = TelemetryWrapper(
-        DemoAActionWrapper(base, roll_enabled=not args.no_roll),
+        DemoAActionWrapper(
+            base,
+            roll_enabled=not args.no_roll,
+            move_only=bool(getattr(args, "move_only", False)),  # ADR-055
+        ),
         telemetry=telemetry, recorder=recorder,
         policy_probe=probe,
     )
@@ -122,6 +127,9 @@ def make_parser() -> argparse.ArgumentParser:
     ap.add_argument("--no-roll", action="store_true",
                     help="ADR-053: diagnostic A/B; force delivered roll=0 while "
                          "keeping the [9,2] policy action space loadable")
+    ap.add_argument("--move-only", action="store_true",
+                    help="ADR-055: load a structural [9,1] policy "
+                         "(no roll dimension at all)")
     ap.add_argument("--record-root", type=Path, default=None,
                     help="ADR-053: override replay root (roll ablation uses "
                          "artifacts/ppo_retrain/roll_ablation/sessions)")
@@ -148,6 +156,15 @@ def main() -> int:
             / f"s3_eval_no_roll_{ckpt.stem}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
         )
     if args.no_roll and args.record_root is None:
+        args.record_root = (Path(args.out).expanduser().resolve().parent / "sessions")
+    # ADR-055: a move_only [9,1] checkpoint must write into its own isolated
+    # tree, never the historical [9,2] evidence paths.
+    if args.move_only and args.out is None:
+        args.out = (
+            ROOT / "artifacts" / "ppo_no_roll_1000ep"
+            / f"s3_eval_move_only_{ckpt.stem}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
+        )
+    if args.move_only and args.record_root is None:
         args.record_root = (Path(args.out).expanduser().resolve().parent / "sessions")
 
     device = resolve_device(args.device)
@@ -194,6 +211,7 @@ def main() -> int:
         "roll_disabled": result["roll_disabled"],
         "requested_roll_count": result["requested_roll_count"],
         "effective_roll_count": result["effective_roll_count"],
+        "move_only": bool(getattr(args, "move_only", False)),  # ADR-055
         "diagnostic_only": bool(args.no_roll),
         # ADR-051: arena-membership evidence + door-camping N/A basis.
         "room_escape_count": result["room_escape_count"],

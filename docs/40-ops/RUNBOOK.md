@@ -584,3 +584,41 @@ echo "EVAL_EXIT=$?"
 ```
 
 **产物**：`artifacts/ppo_retrain/roll_ablation/s3_eval_no_roll_ckpt_100352_<stamp>.json` + `sessions/`。检查字段：`roll_disabled=true`、`effective_roll_count=0`、`requested_roll_count>0`（说明策略确实想翻滚但被屏蔽）、`escape_source=additive`、`room_escape_count=0`、0 重连/0 NaN。与基线 `artifacts/ppo_retrain/s3_eval_20ep_100352.json` 对比 smp/det 存活、det/smp 比、回放冻结帧；按 ADR-053 阶段 B 决策门决定是否 move-only 重训或改 reward，**不在本步改 reward**。
+
+## 23. ADR-055 真禁翻滚 `[9,1]` 从零训 1000 局（阶段 0 ✅ / 阶段 1 实机）
+
+> **单变量**：策略动作空间从 `[9,2]` 结构性地改为 `[9,1]`（roll 维度 nvec=1，策略无法表示翻滚），不是 ADR-053 的“可达但屏蔽”。reward / obs / C# / DLL / 固定房 / 判据全不变。ADR-054 带翻滚续训已被用户叫停作废，不得续跑。
+
+**前置**：游戏在 canonical 固定房（F4、`fixed=True escape_count=0`、无 fallback）、8765 空闲（无其它训练/eval 客户端）、PID 3900 或重开新进程可运行；阶段 0 离线证据 `artifacts/move_only_smoke.json` 11/11 + unittest 18/18。**训练期间保持游戏运行，不要开第二个客户端。禁止强杀游戏。**
+
+```bash
+# 1000 局，每 100 局 checkpoint + 5 det+5 smp 快评；从零、无 --resume
+# 新根 artifacts/ppo_no_roll_1000ep/，绝不覆盖 100k / roll-ablation 证据
+set -o pipefail
+mkdir -p artifacts/ppo_no_roll_1000ep
+./.venv/Scripts/python.exe ./scripts/train_ppo.py \
+  --episodes 1000 --episodes-per-chunk 100 --move-only \
+  --chunk-size 50000 --seed 20261108 --timescale 2 --record \
+  --out ./artifacts/ppo_no_roll_1000ep --device cuda \
+  2>&1 | tee artifacts/ppo_no_roll_1000ep/train_1000ep.log
+echo "TRAIN_EXIT=$?"
+```
+
+**启动核对**：日志首行须含 `episode_mode=True target_episodes=1000 move_only=True`；每块打印 `learn(...) episodes N->M reset_num_timesteps=False`。
+
+**产物**：`ckpt_<step>.zip`（每 100 局）、`eval_history.json`（含 `move_only=true / episode_mode=true / episodes_done=N`）、`s3b_train_summary.json`（含 `episodes_done=1000 / move_only=true / pass`）、`tb/`、`sessions/`。检查 `pass=true`、`episodes_done=1000`、0 重连/0 NaN、`effective_roll_count=0`、`escape=0`、日志 paused/ts/decision_clock 正常。
+
+**收尾——20 局正式 eval**（训练完成后，同一游戏环境）：
+
+```bash
+set -o pipefail
+./.venv/Scripts/python.exe ./scripts/eval_ppo.py \
+  --ckpt ./artifacts/ppo_no_roll_1000ep/ckpt_<final>.zip \
+  --episodes 20 --move-only --record --device cuda \
+  2>&1 | tee artifacts/ppo_no_roll_1000ep/eval_20ep.log
+echo "EVAL_EXIT=$?"
+```
+
+默认写 `artifacts/ppo_no_roll_1000ep/s3_eval_move_only_<ckpt>_<stamp>.json`（与 `[9,2]` 证据隔离）。判据：`frozen_split=20`、`escape_source=additive`、`room_escape_count=0`、`all_episodes_fixed=true`、0 重连/0 NaN、`effective_roll_count=0`；如实报 `s3c_pass`（smp>=45 / det>=30 / ratio>=0.75）。EVAL_EXIT=1 为“未达标”正常信号，不是崩溃。若未达标写失败结论、保留证据，不改写历史数字。
+
+**中断协议**：用户关游戏或 TCP 断连 → `ckpt_interrupt.zip` 保留、标 INTERRUPTED、归档日志到新根 `interrupted_<stamp>/`，不覆盖已写 JSON；重开确认固定房后从中断 ckpt 另起一轮（动作空间已是 `[9,1]`，可 `--resume`），不 overwrite 旧证据。

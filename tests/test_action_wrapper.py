@@ -173,6 +173,37 @@ class SafeRollFallbackTests(unittest.TestCase):
         self.assertTrue(info["roll_disabled"])
         self.assertEqual(stub.last_action, [5, 0, 0, 0, 0, 0])
 
+    # -- ADR-055: structural move-only [9,1] policy -----------------------
+    def test_15_move_only_action_space_is_9_by_1(self) -> None:
+        stub = StubEnv(make_raw(10.0, 10.0))
+        wrapper = DemoAActionWrapper(stub, move_only=True)  # type: ignore[arg-type]
+        self.assertEqual(wrapper.action_space.nvec.tolist(), [9, 1])
+        self.assertTrue(wrapper.move_only)
+        self.assertFalse(wrapper.roll_enabled)
+
+    def test_16_move_only_maps_to_6d_with_zero_roll(self) -> None:
+        stub = StubEnv(make_raw(10.0, 10.0))
+        wrapper = DemoAActionWrapper(stub, move_only=True)  # type: ignore[arg-type]
+        self.assertEqual(wrapper.action([5, 0]).tolist(), [5, 0, 0, 0, 0, 0])
+        self.assertEqual(wrapper.action([0, 0]).tolist(), [0, 0, 0, 0, 0, 0])
+
+    def test_17_move_only_rejects_roll_dimension_value(self) -> None:
+        stub = StubEnv(make_raw(10.0, 10.0))
+        wrapper = DemoAActionWrapper(stub, move_only=True)  # type: ignore[arg-type]
+        with self.assertRaises(ValueError):
+            wrapper.action([5, 1])  # nvec=1 cannot represent roll=1
+
+    def test_18_move_only_step_info_and_no_fallback(self) -> None:
+        stub = StubEnv(make_raw(19.0, 10.0, walls=[[20, y] for y in range(-2, 23)]))
+        wrapper = DemoAActionWrapper(stub, move_only=True)  # type: ignore[arg-type]
+        _, _, _, _, info = wrapper.step([0, 0])
+        self.assertTrue(info["move_only"])
+        self.assertTrue(info["roll_disabled"])
+        self.assertEqual(info["requested_roll"], 0)
+        self.assertEqual(info["effective_roll"], 0)
+        # no roll => no injected movement direction even next to a wall
+        self.assertEqual(stub.last_action, [0, 0, 0, 0, 0, 0])
+
 
 if __name__ == "__main__":
     unittest.main()

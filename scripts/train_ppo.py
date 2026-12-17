@@ -33,7 +33,7 @@ import gymnasium as gym
 import numpy as np
 import torch as th
 from stable_baselines3 import PPO
-from stable_baselines3.common.callbacks import BaseCallback
+from stable_baselines3.common.callbacks import BaseCallback, CallbackList
 from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.utils import set_random_seed
 
@@ -164,6 +164,8 @@ def build_env(args: argparse.Namespace, out: Path) -> tuple[ReconnectWrapper, Po
             "chunk_size": args.chunk_size,
             "resume": str(args.resume) if args.resume else None,
             "no_udp": bool(args.no_udp),
+            "move_only": bool(getattr(args, "move_only", False)),  # ADR-055
+            "episodes_target": int(getattr(args, "episodes", 0)),  # ADR-055
         },
     )
     probe = PolicyProbe(
@@ -172,7 +174,7 @@ def build_env(args: argparse.Namespace, out: Path) -> tuple[ReconnectWrapper, Po
         enabled=not args.no_udp and int(args.probe_every) > 0,
     )
     env = TelemetryWrapper(
-        DemoAActionWrapper(base),
+        DemoAActionWrapper(base, move_only=args.move_only),
         telemetry=telemetry,
         recorder=recorder,
         policy_probe=probe,
@@ -482,10 +484,44 @@ class StopFlagCallback(BaseCallback):
         return payload
 
 
+class EpisodeLimitCallback(BaseCallback):
+    """ADR-055: stop a chunk's ``learn()`` after ``limit`` completed episodes.
+
+    Counts Monitor's ``info["episode"]`` marker (emitted once on termination).
+    ``counter`` is shared across chunks so the outer loop can track cumulative
+    episodes without re-reading TensorBoard. Safe with the game's single env.
+    """
+
+    def __init__(self, limit: int, counter: dict[str, int]) -> None:
+        super().__init__(verbose=0)
+        self.limit = max(1, int(limit))
+        self.counter = counter
+        self.reached = False
+
+    def _on_step(self) -> bool:
+        for info in self.locals.get("infos", []):
+            if isinstance(info, dict) and "episode" in info:
+                self.counter["done"] += 1
+        if self.counter["done"] >= self.limit:
+            self.reached = True
+            return False
+        return True
+
+
 def make_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--timesteps", type=int, default=100_000,
                     help="additional decisions to train in this invocation")
+    ap.add_argument("--episodes", type=int, default=0,
+                    help="ADR-055: train until N completed episodes instead of "
+                         "--timesteps (0 disables; overrides --timesteps; "
+                         "incompatible with --resume)")
+    ap.add_argument("--episodes-per-chunk", type=int, default=100,
+                    help="ADR-055: checkpoint/eval cadence in episodes when "
+                         "--episodes is set (default 100)")
+    ap.add_argument("--move-only", action="store_true",
+                    help="ADR-055: remove the roll dimension from the policy "
+                         "action space ([9,1]); must train from scratch")
     ap.add_argument("--out", type=Path, default=ROOT / "artifacts" / "ppo",
                     help="checkpoint / eval / TensorBoard root")
     ap.add_argument("--seed", type=int, default=20261108)
@@ -527,8 +563,20 @@ def make_parser() -> argparse.ArgumentParser:
 
 def main() -> int:
     args = make_parser().parse_args()
-    if args.timesteps <= 0:
+    episode_mode = int(getattr(args, "episodes", 0)) > 0
+    if args.move_only and not episode_mode:
+        raise SystemExit("[train_ppo] ADR-055: --move-only requires --episodes>0 "
+                         "(structural [9,1] policy must train from scratch)")
+    if args.move_only and args.resume is not None:
+        raise SystemExit("[train_ppo] ADR-055: --move-only is incompatible with "
+                         "--resume (cannot load a [9,2] checkpoint into [9,1])")
+    if episode_mode and args.resume is not None:
+        raise SystemExit("[train_ppo] ADR-055: --episodes is from-scratch only "
+                         "(no --resume)")
+    if not episode_mode and args.timesteps <= 0:
         raise SystemExit("[train_ppo] --timesteps must be positive")
+    if int(getattr(args, "episodes_per_chunk", 100)) <= 0:
+        raise SystemExit("[train_ppo] --episodes-per-chunk must be positive")
     if args.chunk_size <= 0:
         raise SystemExit("[train_ppo] --chunk-size must be positive")
     if args.timescale <= 0:
@@ -551,13 +599,21 @@ def main() -> int:
     wrote_500k = False
     step_before = 0
     target_step = 0
+    episode_counter: dict[str, int] = {"done": 0}
+    target_episodes = int(args.episodes) if episode_mode else 0
     log_offset = args.log.stat().st_size if args.log.exists() else 0
 
     try:
         model = build_model(args, env, out, device)
         probe.attach(model)
         step_before = int(model.num_timesteps)
-        target_step = step_before + int(args.timesteps)
+        if episode_mode:
+            # ADR-055: budget is a generous step cap only; the real stopping
+            # condition is completed episodes. Each episode is ~300 decisions,
+            # MAX_EVAL_STEPS is the hard per-episode guard.
+            target_step = step_before + target_episodes * MAX_EVAL_STEPS
+        else:
+            target_step = step_before + int(args.timesteps)
         # ADR-040: resumed runs must NOT overwrite the frozen v1 evidence
         # files; v2 full evals go to s3_eval_v2_<step>.json instead.
         next_full_eval = (
@@ -566,17 +622,38 @@ def main() -> int:
         )
         print(
             f"[train_ppo] start_step={step_before} target={target_step} "
-            f"chunk={args.chunk_size} timescale={args.timescale:.2f} device={device}"
+            f"chunk={args.chunk_size} timescale={args.timescale:.2f} device={device} "
+            f"episode_mode={episode_mode} target_episodes={target_episodes} "
+            f"move_only={bool(args.move_only)}", flush=True
         )
 
         # ADR-049: callback exists but is inert unless a run-scoped flag is
         # explicitly supplied. External CLI runs therefore never stop.
         stop_cb = StopFlagCallback(args.stop_file, args.run_id)
-        while int(model.num_timesteps) < target_step:
-            chunk = min(args.chunk_size, target_step - int(model.num_timesteps))
-            print(f"[train_ppo] learn({chunk}) reset_num_timesteps=False")
-            model.learn(chunk, reset_num_timesteps=False, tb_log_name="PPO",
-                        callback=stop_cb)
+        while True:
+            if episode_mode:
+                if episode_counter["done"] >= target_episodes:
+                    break
+                chunk_limit = min(target_episodes,
+                                  episode_counter["done"] + int(args.episodes_per_chunk))
+                ep_cb = EpisodeLimitCallback(chunk_limit, episode_counter)
+                budget = max(
+                    args.chunk_size,
+                    (chunk_limit - episode_counter["done"]) * MAX_EVAL_STEPS,
+                )
+                callbacks = CallbackList([stop_cb, ep_cb])
+                print(f"[train_ppo] learn({budget}) episodes "
+                      f"{episode_counter['done']}->{chunk_limit} "
+                      f"reset_num_timesteps=False", flush=True)
+                model.learn(budget, reset_num_timesteps=False, tb_log_name="PPO",
+                            callback=callbacks)
+            else:
+                if int(model.num_timesteps) >= target_step:
+                    break
+                chunk = min(args.chunk_size, target_step - int(model.num_timesteps))
+                print(f"[train_ppo] learn({chunk}) reset_num_timesteps=False", flush=True)
+                model.learn(chunk, reset_num_timesteps=False, tb_log_name="PPO",
+                            callback=stop_cb)
 
             current_step = int(model.num_timesteps)
             ckpt = out / f"ckpt_{current_step}.zip"
@@ -608,6 +685,12 @@ def main() -> int:
                 "timescale": args.timescale,
                 "chunk_size": args.chunk_size,
                 "wrapper_semantics": "v2",  # ADR-040
+                # ADR-055: episode-mode training metadata; both fields are
+                # additive and 0/false for the legacy step-mode runs.
+                "move_only": bool(args.move_only),
+                "episode_mode": bool(episode_mode),
+                "target_episodes": target_episodes,
+                "episodes_done": int(episode_counter["done"]),
                 "entries": eval_history,
             })
 
@@ -778,9 +861,15 @@ def main() -> int:
             "fatal": fatal,
             "s3_eval_100k_written": wrote_100k,
             "s3_eval_500k_written": wrote_500k,
+            # ADR-055: episode-mode / move-only evidence in the train summary.
+            "move_only": bool(args.move_only),
+            "episode_mode": bool(episode_mode),
+            "target_episodes": target_episodes,
+            "episodes_done": int(episode_counter["done"]),
         }
         summary["pass"] = bool(
             not interrupted and fatal is None
+            and (not episode_mode or episode_counter["done"] >= target_episodes)
             and flow["reconnects"] == 0
             and flow.get("nonfinite_obs_fields", 0) == 0
             and logs["paused_ok"] and logs["ts_ok"]

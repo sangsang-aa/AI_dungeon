@@ -162,13 +162,26 @@ class DemoAActionWrapper(gym.ActionWrapper):
 
     ROLL_FALLBACK_MOVE = 3  # Dir8 "right", last-resort default only
 
-    def __init__(self, env: gym.Env, roll_enabled: bool = True) -> None:
+    def __init__(
+        self,
+        env: gym.Env,
+        roll_enabled: bool = True,
+        move_only: bool = False,
+    ) -> None:
         super().__init__(env)
-        self.action_space = spaces.MultiDiscrete([9, 2])
-        # ADR-053: diagnostic roll-off switch. The policy action space stays
-        # [9,2] so an existing checkpoint can be A/B tested unchanged; the
-        # effective 6D control sent to C# always has roll=0 when disabled.
-        self.roll_enabled = bool(roll_enabled)
+        # ADR-055: `move_only=True` truly removes the roll dimension from the
+        # POLICY action space ([9,1] instead of [9,2]). This is distinct from
+        # ADR-053 `roll_enabled=False`, which keeps [9,2] loadable for A/B and
+        # only suppresses the roll delivered to C#. A [9,1] policy cannot
+        # represent a roll at all and must be trained from scratch.
+        self.move_only = bool(move_only)
+        self.action_space = spaces.MultiDiscrete(
+            [9, 1] if self.move_only else [9, 2]
+        )
+        # ADR-053 diagnostic switch: keep [9,2] and force delivered roll=0.
+        # In move_only mode roll is structurally impossible, so it is always
+        # disabled regardless of the `roll_enabled` argument.
+        self.roll_enabled = False if self.move_only else bool(roll_enabled)
         self._last_nonzero_move = 0
         self._last_requested_roll = 0
         self._last_effective_roll = 0
@@ -182,9 +195,14 @@ class DemoAActionWrapper(gym.ActionWrapper):
 
     def action(self, act: Any) -> np.ndarray:
         a = np.asarray(act, dtype=np.int64).reshape(-1)
+        nvec = self.action_space.nvec.tolist()
         if a.shape != (2,) or not self.action_space.contains(a):
-            raise ValueError(f"expected 2D action in MultiDiscrete([9,2]), got {a.tolist()}")
+            raise ValueError(f"expected 2D action in MultiDiscrete({nvec}), got {a.tolist()}")
         move, roll = int(a[0]), int(a[1])
+        # ADR-055: in move_only mode the roll logit dimension has nvec=1, so
+        # `roll` can only ever be 0; make that invariant explicit.
+        if self.move_only:
+            roll = 0
         self._last_requested_roll = roll
         self._last_effective_roll = roll if self.roll_enabled else 0
         if move != 0:
@@ -205,6 +223,8 @@ class DemoAActionWrapper(gym.ActionWrapper):
             info["requested_roll"] = int(self._last_requested_roll)
             info["effective_roll"] = int(self._last_effective_roll)
             info["roll_disabled"] = not self.roll_enabled
+            # ADR-055: distinguish structural [9,1] from ADR-053's [9,2]+off.
+            info["move_only"] = bool(self.move_only)
             result = (obs, reward, terminated, truncated, info)
         return result
 

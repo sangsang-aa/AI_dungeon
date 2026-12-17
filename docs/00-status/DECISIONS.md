@@ -1268,7 +1268,7 @@
 ## ADR-054 不改 reward，从 ckpt_100352 续训到 500k（草案，待用户批准）
 
 - **日期**：2026-12-17
-- **状态**：✅ **已采纳（用户 2026-12-17 批准开训）；后台训练已启动（task `AJLBTc`，14:12，`start_step=100352 target=500352 device=cuda`），运行中、未出结论**（用户先在 ADR-053 阶段 A 后选择“不改 reward，续训”）
+- **状态**：⛔ **用户 2026-12-17 14:14 叫停并纠正需求**（“停，你怎么改我的需求，就把翻滚禁掉，训1000次”）。task `AJLBTc` 已 kill；训练进程已退出，**未落任何 checkpoint / eval / summary**（`artifacts/ppo_retrain_500k/` 仅留 `train_500k.log` + 空 `tb/`/`sessions/`），旧 100k 与 roll-ablation 证据哈希未变。**本 ADR 作废，不续跑、不写通过**；改由 ADR-055 执行。历史背景保留供审计。
 - **背景**：ADR-051 阶段 3 从零 100k 的 20 局 eval 性能判据全败（smp=19.50s、det=13.72s、ratio=0.7035、death_rate=1.0）。ADR-053 禁翻滚 A/B 反证硬禁翻滚更差（smp 降 17.4%、冻结帧升到 43.8%），因此**不改动作空间、不改 reward**，改为继续训练当前策略，检验是否是样本量不足。
 - **决定（拟）**：
   1. **续训起点/规模**：`--resume artifacts/ppo_retrain/ckpt_100352.zip`，`--timesteps 400000`（绝对 num_timesteps 到 **500352**，沿用 50k 分块）；`--chunk-size 50000 --seed 20261108 --timescale 2 --record`。不 `--no-roll`、不改 reward 公式、不碰 C#/DLL/obs/60s 截断/判据。
@@ -1286,3 +1286,32 @@
 - **不做**：不改 reward/动作空间/obs/C#/DLL；不覆盖旧证据；不在未批准前启动训练；不把续训结果预写成 Demo A 通过。
 
 **启动记录（2026-12-17 14:12）**：用户批准草案。开训前确认游戏 PID 3900 存活、canonical 固定房日志 `fixed=True escape=0`、3 敌无 fallback、配置 `com.etggym.demo.cfg Timescale=2`、无残留 python 客户端。后台命令（task `AJLBTc`，`set -o pipefail` + tee）已启动，`artifacts/ppo_retrain_500k/train_500k.log` 首行确认 `start_step=100352 target=500352 chunk=50000 timescale=2.00 device=cuda`。**训练仍在跑，未完成、未出 eval 结论**。
+
+## ADR-055 真禁翻滚（动作空间 [9,1]），从零训练 1000 局（用户直接指令）
+
+- **日期**：2026-12-17
+- **状态**：✅ **用户明确指令**（“就把翻滚禁掉，训1000次”；口径经确认＝1000 局 episode）；阶段 0 离线验收 PASS（11/11 + unittest 18/18 + P2/P3/P4 不回归），阶段 1 实机训练待跑
+- **背景**：ADR-053 阶段 A 的 `--no-roll` 只是 A/B 诊断——策略动作空间仍是 `[9,2]`，79.3% 的步还在“想翻滚”，只是送达 C# 的 roll 被强制为 0，结果更差。用户指出这偏离了本意：要的是**策略根本没有翻滚这个动作**，再从头训。ADR-054 续训因此被叫停。
+- **决定**：
+  1. **动作空间**：`DemoAActionWrapper(move_only=True)` 把策略 `MultiDiscrete` 从 `[9,2]` 改为 **`[9,1]`**——第二维 nvec=1，策略无法表示 roll=1；6D 控制仍为 `[move,0,0,0,0,0]`。**不是** ADR-053 的 `[9,2]+roll_enabled=False`（那是可达但被屏蔽）。
+  2. **训练规模**：**1000 局 completed episodes**，从零开始（无 `--resume`），每 100 局 checkpoint + 5 det+5 smp 快评（`--episodes 1000 --episodes-per-chunk 100 --move-only`）。按 episode 而非 timesteps 计数：新增 `EpisodeLimitCallback` 统计 Monitor 的 `info["episode"]`，在 chunk 边界停 `learn()`。
+  3. **reward / obs / C# / DLL / 判据全不变**：reward 仍是 `dt - damage - 10*death`，obs schema v2、固定房 DLL、60s 截断、s3c_pass 判据一律不动。单变量只为“翻滚维度”。
+  4. **输出隔离**：新根 `artifacts/ppo_no_roll_1000ep/`（checkpoint、`eval_history.json`、`s3b_train_summary.json`、TensorBoard、`sessions/`），eval 默认 `s3_eval_move_only_<ckpt>_<stamp>.json` 写同根。**不覆盖** `artifacts/ppo_retrain/`（100k baseline + roll ablation）与 `artifacts/ppo_retrain_500k/`（已作废的中断日志）。
+  5. **收尾**：训练完成后在最终 ckpt 上用 `eval_ppo.py --move-only` 跑正式 20 局（10 det+10 smp），写 acceptance JSON，如实报 s3c_pass；与 100k baseline 同口径对比 smp/det/ratio/death_rate。
+  6. **中断协议**：用户关游戏 / TCP 断连 → `ckpt_interrupt.zip` 保留，标 INTERRUPTED、归档日志，不覆盖已写 JSON；重开并确认 canonical 固定房后从中断 ckpt 另起一轮（若届时动作空间仍为 `[9,1]`，可 `--resume` 续跑，不受“从零”限制——该限制只针对首次开训）。禁止强杀游戏。
+  7. **前置**：游戏处于 canonical 固定房（F4、`fixed=True escape=0`）、8765 无其它客户端、DLL 仍 `4f61a9e0…`；训练期间保持游戏运行。
+- **验收**：
+  - [ ] 完成 1000 局，`s3b_train_summary.json pass=true`、`episodes_done=1000`、`move_only=true`、0 重连 / 0 NaN、日志 paused/ts/decision_clock 正常；
+  - [ ] 全程策略动作空间 `[9,1]`、`effective_roll_count=0`、无 fallback/base_not_seeded、escape=0；
+  - [ ] 旧 100k / roll-ablation / 500k 中断日志 SHA256 前后一致；
+  - [ ] 20 局正式 eval 完整（frozen_split=20、escape=0+additive、door_camping N/A、0 重连/0 NaN），如实报 s3c_pass；
+  - [ ] 若仍未达标，写失败结论并保留证据，不改写历史数字。
+- **不做**：不改 reward/obs/C#/DLL/判据；不覆盖旧证据；不在未确认游戏状态前开训；不把训练结果预写成 Demo A 通过；不删 `.workbuddy/`。
+- **否决的替代**：
+  - `--no-roll`（ADR-053）：策略仍可达翻滚，定向失败，不满足“真禁掉”；
+  - 改 reward 加翻滚软惩罚：两变量同时变，用户本轮明确只要禁动作；
+  - ADR-054 续训带翻滚：用户已叫停并纠正需求。
+
+**阶段 0 实施记录（2026-12-17）**：
+- 代码：`DemoAActionWrapper(move_only=...)` 新增结构维度；`train_ppo.py` 新增 `--episodes / --episodes-per-chunk / --move-only` 与 `EpisodeLimitCallback`，episode 模式为从零、禁 `--resume`；`eval_ppo.py` 新增 `--move-only` 与隔离输出路径。
+- 离线验收：`scripts/move_only_smoke.py` → `artifacts/move_only_smoke.json` **11/11 pass=true**（真 PPO 在 `[9,1]` 上可构建/predict、episode 回调正确停块、送达 6D roll 恒 0、CLI/隔离路径/from-scratch 守卫、旧证据哈希不变）；`tests/test_action_wrapper.py` **18/18**（新增 4 条 ADR-055 用例）；`p2/p3/p4/smoke_retrain/roll_ablation_smoke` 不回归；`py_compile` 通过。

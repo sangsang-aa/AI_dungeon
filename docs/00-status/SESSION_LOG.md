@@ -1069,3 +1069,11 @@
 - **开训前**：游戏 PID 3900 存活、canonical 固定房（`fixed=True escape=0`、3 敌无 fallback）、`com.etggym.demo.cfg Timescale=2`、无残留 python 客户端；不强杀、不覆盖 DLL。
 - **执行**：后台 task `AJLBTc`，`set -o pipefail` + tee；日志首行 `start_step=100352 target=500352 chunk=50000 timescale=2.00 device=cuda`，已进 `learn(50000)`。**训练仍在跑，未出 checkpoint/eval 结论**。
 - **下一步**：分块跟踪（每 50k 快评、每 100k 全评）；训练结束后核对 summary/旧证据哈希，跑最终 20 局正式 eval 并写 acceptance；若中途断连按 ADR-054 中断协议归档，不覆盖旧证据。
+
+## 2026-12-17 ADR-054 叫停 → ADR-055 真禁翻滚训 1000 局（14:14，阶段 0 ✅）
+
+- **用户纠正**：「停，你怎么改我的需求，就把翻滚禁掉，训1000次」。ADR-053 的 `--no-roll` 只是策略仍可达翻滚、送达时屏蔽的 A/B 诊断，偏离“真禁掉”本意；ADR-054 带翻滚续训因此被叫停。
+- **立即执行**：kill 后台 task `AJLBTc`（运行 2m55s），确认 python 训练进程已退出（仅游戏 PID 3900 存活），`artifacts/ppo_retrain_500k/` 仅留日志 + 空目录，**无 checkpoint / eval / summary 落盘**，旧证据哈希未变。ADR-054 在 DECISIONS 中标 ⛔ 作废。
+- **口径确认**：用户选“1000 局 episode”（非步数）。ADR-055 写盘：`MultiDiscrete([9,1])` 结构禁翻滚、`--episodes 1000 --episodes-per-chunk 100 --move-only` 从零训练、reward/obs/C#/DLL/判据不动、新根 `artifacts/ppo_no_roll_1000ep/`。
+- **阶段 0 实现 + 离线验收 PASS**：`python/etg_gym/wrappers.py` 加 `move_only`（`[9,1]`、6D roll 恒 0、info additive `move_only`）；`scripts/train_ppo.py` 加 `EpisodeLimitCallback` + `--episodes/--episodes-per-chunk/--move-only` + episode 驱动循环 + from-scratch 守卫 + summary 证据；`scripts/eval_ppo.py` 加 `--move-only` 与隔离输出；新增 `scripts/move_only_smoke.py` → `artifacts/move_only_smoke.json` **11/11**（含真 PPO 在 `[9,1]` 构建/predict、episode 回调停块、旧证据哈希不变）；unittest **18/18**；p2/p3/p4/s3_retrain/roll_ablation smoke 全过；py_compile 通过。
+- **待办**：确认游戏 PID 3900 仍为 canonical 固定房 + 8765 空闲后开训 1000 局；训练结束跑 20 局 `--move-only` 正式 eval 并如实报 s3c_pass。**本轮未训练、未改 reward、未动 C#**。
