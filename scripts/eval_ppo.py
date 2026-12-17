@@ -30,7 +30,11 @@ from etg_gym.ipc import EtgClient  # noqa: E402
 from etg_gym.policy_probe import HEARTBEAT_PORT, PolicyProbe  # noqa: E402
 from etg_gym.recorder import SessionRecorder  # noqa: E402
 from etg_gym.telemetry import Telemetry  # noqa: E402
-from etg_gym.wrappers import DemoAActionWrapper, TelemetryWrapper  # noqa: E402
+from etg_gym.wrappers import (  # noqa: E402
+    DemoAActionWrapper,
+    TelemetryWrapper,
+    WallEscapeActionWrapper,
+)
 from train_ppo import ReconnectWrapper, evaluate_same_env, resolve_device  # noqa: E402
 
 
@@ -79,6 +83,8 @@ def build_env(args: argparse.Namespace) -> tuple[ReconnectWrapper, PolicyProbe]:
             "wrapper_semantics": "v2",
             "roll_disabled": bool(getattr(args, "no_roll", False)),
             "move_only": bool(getattr(args, "move_only", False)),  # ADR-055
+            # ADR-060: stage 1 action-semantics A/B only.
+            "wall_escape": bool(getattr(args, "wall_escape", False)),
         },
     )
     # ADR-045: same additive P3 probe as training. Inert unless telemetry is
@@ -89,10 +95,13 @@ def build_env(args: argparse.Namespace) -> tuple[ReconnectWrapper, PolicyProbe]:
         enabled=not args.no_udp and int(args.probe_every) > 0,
     )
     env = TelemetryWrapper(
-        DemoAActionWrapper(
-            base,
-            roll_enabled=not args.no_roll,
-            move_only=bool(getattr(args, "move_only", False)),  # ADR-055
+        WallEscapeActionWrapper(
+            DemoAActionWrapper(
+                base,
+                roll_enabled=not args.no_roll,
+                move_only=bool(getattr(args, "move_only", False)),  # ADR-055
+            ),
+            wall_escape=bool(getattr(args, "wall_escape", False)),  # ADR-060
         ),
         telemetry=telemetry, recorder=recorder,
         policy_probe=probe,
@@ -127,6 +136,9 @@ def make_parser() -> argparse.ArgumentParser:
     ap.add_argument("--no-roll", action="store_true",
                     help="ADR-053: diagnostic A/B; force delivered roll=0 while "
                          "keeping the [9,2] policy action space loadable")
+    ap.add_argument("--wall-escape", action="store_true",
+                    help="ADR-060: stage 1 action-semantics A/B; geometry-only "
+                         "wall-push remap, default off, reward/action space unchanged")
     ap.add_argument("--move-only", action="store_true",
                     help="ADR-055: load a structural [9,1] policy "
                          "(no roll dimension at all)")
@@ -214,7 +226,10 @@ def main() -> int:
         "requested_roll_count": result["requested_roll_count"],
         "effective_roll_count": result["effective_roll_count"],
         "move_only": bool(getattr(args, "move_only", False)),  # ADR-055
-        "diagnostic_only": bool(args.no_roll),
+        "wall_escape": bool(getattr(args, "wall_escape", False)),  # ADR-060
+        "diagnostic_only": bool(
+            args.no_roll or getattr(args, "wall_escape", False)
+        ),
         # ADR-051: arena-membership evidence + door-camping N/A basis.
         "room_escape_count": result["room_escape_count"],
         "escape_source": result["escape_source"],

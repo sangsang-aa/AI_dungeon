@@ -46,7 +46,11 @@ from etg_gym.policies import EtgFeaturesExtractor  # noqa: E402
 from etg_gym.policy_probe import HEARTBEAT_PORT, PolicyProbe  # noqa: E402
 from etg_gym.recorder import SessionRecorder  # noqa: E402
 from etg_gym.telemetry import Telemetry  # noqa: E402
-from etg_gym.wrappers import DemoAActionWrapper, TelemetryWrapper  # noqa: E402
+from etg_gym.wrappers import (  # noqa: E402
+    DemoAActionWrapper,
+    TelemetryWrapper,
+    WallEscapeActionWrapper,
+)
 from p1_live_wrap import DEFAULT_LOG, tail_log  # noqa: E402
 from s3_acceptance import log_evidence  # noqa: E402
 
@@ -166,6 +170,8 @@ def build_env(args: argparse.Namespace, out: Path) -> tuple[ReconnectWrapper, Po
             "no_udp": bool(args.no_udp),
             "move_only": bool(getattr(args, "move_only", False)),  # ADR-055
             "episodes_target": int(getattr(args, "episodes", 0)),  # ADR-055
+            # ADR-060: stage 0/1 only; training keeps this off by default.
+            "wall_escape": bool(getattr(args, "wall_escape", False)),
         },
     )
     probe = PolicyProbe(
@@ -174,7 +180,10 @@ def build_env(args: argparse.Namespace, out: Path) -> tuple[ReconnectWrapper, Po
         enabled=not args.no_udp and int(args.probe_every) > 0,
     )
     env = TelemetryWrapper(
-        DemoAActionWrapper(base, move_only=args.move_only),
+        WallEscapeActionWrapper(
+            DemoAActionWrapper(base, move_only=args.move_only),
+            wall_escape=bool(getattr(args, "wall_escape", False)),  # ADR-060
+        ),
         telemetry=telemetry,
         recorder=recorder,
         policy_probe=probe,
@@ -522,6 +531,9 @@ def make_parser() -> argparse.ArgumentParser:
     ap.add_argument("--move-only", action="store_true",
                     help="ADR-055: remove the roll dimension from the policy "
                          "action space ([9,1]); must train from scratch")
+    ap.add_argument("--wall-escape", action="store_true",
+                    help="ADR-060: diagnostic wall-push remap; default off, "
+                         "action space and reward unchanged")
     ap.add_argument("--out", type=Path, default=ROOT / "artifacts" / "ppo",
                     help="checkpoint / eval / TensorBoard root")
     ap.add_argument("--seed", type=int, default=20261108)
@@ -624,7 +636,8 @@ def main() -> int:
             f"[train_ppo] start_step={step_before} target={target_step} "
             f"chunk={args.chunk_size} timescale={args.timescale:.2f} device={device} "
             f"episode_mode={episode_mode} target_episodes={target_episodes} "
-            f"move_only={bool(args.move_only)}", flush=True
+            f"move_only={bool(args.move_only)} "
+            f"wall_escape={bool(getattr(args, 'wall_escape', False))}", flush=True
         )
 
         # ADR-049: callback exists but is inert unless a run-scoped flag is

@@ -116,9 +116,14 @@ class SafeRollFallbackTests(unittest.TestCase):
         scripts = ROOT / "scripts"
         train = (scripts / "train_ppo.py").read_text(encoding="utf-8")
         eval_ = (scripts / "eval_ppo.py").read_text(encoding="utf-8")
-        # ADR-053: eval_ppo may pass roll_enabled=...; the base env must still
-        # be wrapped before telemetry so additive info fields are recorded.
-        pattern = re.compile(r"TelemetryWrapper\s*\(\s*DemoAActionWrapper\s*\(\s*base\b")
+        # ADR-053/060: eval_ppo may pass roll_enabled=...; the base env must
+        # still be wrapped before telemetry so additive info fields are
+        # recorded. ADR-060 inserts an optional WallEscapeActionWrapper
+        # between Telemetry and DemoA (default off), so both chains are legal.
+        pattern = re.compile(
+            r"TelemetryWrapper\s*\(\s*(?:WallEscapeActionWrapper\s*\(\s*)?"
+            r"DemoAActionWrapper\s*\(\s*base\b"
+        )
         self.assertIsNotNone(pattern.search(train), "train_ppo.py wrapper chain changed")
         self.assertIsNotNone(pattern.search(eval_), "eval_ppo.py wrapper chain changed")
 

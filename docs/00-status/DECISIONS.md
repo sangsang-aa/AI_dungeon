@@ -1546,3 +1546,9 @@
 - ❌ 在 Stage 1 结果出来前启动 Stage 2 结构重训；Stage 1 的 `wall_escape=on` 不外推为 Stage 2 的 `off` 结果。
 - ❌ 把本轮 `move_only=true / roll disabled` 结论混入翻滚场景。
 - ⏸ BC / 规则 bot 脱离样本：作为候选 ④ 保留，仅在 ①② 失败后另案启动。
+
+**阶段 0 实施记录（2026-12-18，已批准并完成）**：
+- 代码：`python/etg_gym/wrappers.py` 新增 `wall_distance()` / `_move_hits_wall()` / `_safe_wall_escape_dir8()` 与默认关闭的 `WallEscapeActionWrapper`；包装顺序为 `TelemetryWrapper(WallEscapeActionWrapper(DemoAActionWrapper(base)))`，`pushing_wall` 基于**实际执行动作**，additive 记录 `near_wall/wall_dist/pushing_wall/wall_escape_enabled/wall_escape_applied/wall_escape_original_move/wall_escape_effective_move`；`telemetry.py` 白名单透传；`train_ppo.py` / `eval_ppo.py` 加 `--wall-escape`（默认 off）。obs / reward / ent_coef / 动作空间 `[9,1]` / C# / DLL / 判据全未动。
+- 阈值标定：在 ADR-059 正式 eval 的 5537 步回放上，`positive_pinned = local x>18.0` 共 3443 步，`near_wall = wall_dist<=0.75m` 共 3512 步；pinned 召回 **100%**、非 pinned 误报 **3.3%**、near_wall 对 pinned 精确率 **98.04%**。边界不一致样本全部在 x=17.75–17.94（未用调宽阈值换召回）。证据 `artifacts/wall_escape_smoke.json`。
+- 离线验收：`scripts/wall_escape_smoke.py` **29/29 pass=true**（纯函数/几何安全方向不读子弹/默认关闭逐项等价/开启后原动作→安全动作与 info 语义/not-near 与 non-push 不干预/回放阈值/telemetry additive/旧证据哈希/无 TCP）；既有 anti_camp 19/19、antipace 20/20、coherence 25/25、move_only 11/11、roll_ablation 13/13、s3_retrain 8/8、P2/P3/P4 全绿，unittest **18/18**。未启动训练、未连 8765、未覆盖旧证据。
+- Stage 1 就绪：在 `ckpt_214760.zip` 上跑 `--move-only --wall-escape` 20 局冻结 eval，与已有 `s3_eval_final_20ep.json` 基线同口径对比；Stage 2/3 仍待 Stage 1 结果再批。

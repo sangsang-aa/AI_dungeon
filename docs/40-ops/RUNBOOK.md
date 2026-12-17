@@ -772,4 +772,17 @@ echo "EVAL_EXIT=$?"
 3. **阶段 2 结构重训（需另行批准）**：新增固定 `wall=Box(0,1,shape=(3,))` obs 分支（Python 从 raw `room.walls` + `player` 推导，C# / DLL 不动，`EtgFeaturesExtractor` 同步），旧 ckpt 不兼容，新根 `artifacts/ppo_no_roll_1000ep_wallobs/` 从零 1000 局 move-only；reward / ent_coef 冻结为 ADR-059 现值。
 4. **阶段 3 checkpoint 选择**：候选列表用实际 `ckpt_<step>.zip` 对齐 `eval_history.json`；每个候选跑 20 局确定性冻结 eval + 10 局采样护栏，按 `det_median` 排序、`det_mean` 次之；选择集与验证集 holdout 分离（或声明复用偏差）；最终验收仍走 20 局 10det+10smp，如实报 `s3c_pass`。
 
+**Stage 0 实测（2026-12-18）**：阈值 `near_wall = wall_dist<=0.75m`；ADR-059 正式 eval 回放 5537 步中 pinned 3443、near 3512，pinned 召回 100% / 非 pinned 误报 3.3% / near_wall 精确率 98.04%；边界不一致只在 x=17.75–17.94。`artifacts/wall_escape_smoke.json` 29/29，既有 smoke + unittest 全绿；无 TCP / 无训练 / 旧证据哈希不变。
+
+**Stage 1 命令（待执行）**：
+```bash
+./.venv/Scripts/python.exe ./scripts/eval_ppo.py \
+  --ckpt ./artifacts/ppo_no_roll_1000ep_coherence/ckpt_214760.zip \
+  --move-only --wall-escape --episodes 20 \
+  --out ./artifacts/adr060_wall_escape/s3_eval_wall_escape_20ep.json \
+  --record --record-root ./artifacts/adr060_wall_escape/sessions/eval_wall_escape_20ep \
+  --device cuda
+```
+与基线 `artifacts/ppo_no_roll_1000ep_coherence/s3_eval_final_20ep.json` 同口径对比；必须额外从回放计算 pinned 占比、贴墙命中与 DET 坍缩指标。
+
 **禁止**：墙边停留终止/强惩罚进 reward 或 termination（只做 additive 诊断）、覆盖旧证据、用末次 ckpt 或单次 quick eval 宣称 DET 恢复。

@@ -124,6 +124,18 @@ def pack_step(
     for key in ("net_disp_8", "window_factor", "coherence_8", "coherence_factor"):
         if info is not None and key in info:
             payload["info"][key] = info[key]
+    # ADR-060: additive wall-escape diagnostics (stage 0/1), never a gate.
+    for key in (
+        "near_wall",
+        "wall_dist",
+        "pushing_wall",
+        "wall_escape_enabled",
+        "wall_escape_applied",
+        "wall_escape_original_move",
+        "wall_escape_effective_move",
+    ):
+        if info is not None and key in info:
+            payload["info"][key] = info[key]
     # ADR-045: additive only. Existing consumers (and receiver.validate) keep
     # working when this field is absent, so no schema version bump is needed.
     if policy is not None:

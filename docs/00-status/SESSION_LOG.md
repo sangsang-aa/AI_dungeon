@@ -1165,3 +1165,9 @@
 - **批准范围**：只批 Stage 0（离线墙特征 + 默认关闭 wrapper）与 Stage 1（当前 ckpt 上 20 局 A/B）；Stage 2 结构 obs 从零重训、Stage 3 多 checkpoint 选择待 Stage 1 结果再批。
 - **写入 ADR 的 5 点**：① Stage 1 仅动作语义诊断，不能用 on 结果推断 Stage 2 off；② 包装顺序 `DemoA → WallEscape → Telemetry`，`pushing_wall` 基于实际执行动作，`wall_escape_applied` 记录原/新动作，训练时 off；③ `positive_pinned = local x>18.0` 与 `near_wall = wall_dist<=阈值` 分开报告召回/误报与边界不一致，不调宽换召回；④ Stage 1 必须记录 `det_move_entropy/det_single_action_ratio/det_action_change_count/det_pinned_fraction/det_wall_hits`；⑤ Stage 3 选择集与验证集 holdout 分离，候选列表用实际 `ckpt_<step>.zip` 对齐 `eval_history.json`。
 - **其他确认**：wall obs 固定 `wall=Box(0,1,shape=(3,))` + extractor 同步；B1 安全方向第一版只读墙/房间几何、不读子弹；Stage 2 不在 Stage 1 前启动；结论仅限 `move_only=true / roll disabled`。
+
+## 2026-12-18 ADR-060 Stage 0 完成（离线，未连游戏）
+
+- **代码**：`WallEscapeActionWrapper` 默认关闭，包装顺序 `Telemetry → WallEscape → DemoA → Env`；`pushing_wall` 基于实际执行动作；additive 7 个墙字段 + `--wall-escape` CLI（train/eval 默认 off）。reward/ent_coef/obs/动作空间/C#/DLL/判据未动。
+- **阈值**：ADR-059 正式 eval 5537 步回放，pinned(local x>18)=3443、near_wall(dist≤0.75m)=3512；pinned 召回 100%、非 pinned 误报 3.3%、near_wall 精确率 98.04%；边界不一致只在 x=17.75–17.94。证据 `artifacts/wall_escape_smoke.json`。
+- **验收**：wall_escape_smoke 29/29；既有 7 项 smoke + unittest 18/18 全绿；旧证据 SHA256 不变；无 TCP、无训练、无游戏控制。下一步 Stage 1：当前 ckpt 上 20 局 `--wall-escape` A/B。

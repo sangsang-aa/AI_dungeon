@@ -11,14 +11,17 @@ Design rules:
 - Action-transparent (P1.5): the wrapper records whatever action it receives
   and forwards the identical action to the inner env. Mapping 2D -> 6D is
   ``DemoAActionWrapper``'s job, stacked *inside* this wrapper (S3-A):
-      TelemetryWrapper(DemoAActionWrapper(EtgGymEnv))
-  so this layer sees the 2D action the policy actually produced.
+      TelemetryWrapper(WallEscapeActionWrapper(DemoAActionWrapper(EtgGymEnv)))
+  with ``wall_escape=False`` by default (ADR-060). The middle layer sees the
+  2D action the policy actually produced; the optional wall layer may remap a
+  push-into-wall move before DemoA converts it to the 6D C# control vector.
 - Episode numbering lives here: ``episode`` starts at 0 and increments on each
   ``reset()``; the first reset after construction is episode 1.
 """
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 import gymnasium as gym
@@ -64,6 +67,9 @@ DIR8_VECTORS: dict[int, tuple[float, float]] = {
 _DIR8_CANDIDATES: tuple[int, ...] = (3, 1, 7, 5, 2, 4, 6, 8)
 _CENTER_EPS = 0.2
 _WALL_MARGIN = 1.0  # metres; look one C# wall cell ahead when checking a roll
+# ADR-060 stage 0 diagnostics. Stage 2 will reuse wall_dist normalized to
+# [0,1] inside the new `wall` obs branch; here it stays in metres.
+NEAR_WALL_DIST = 0.75  # metres from the nearest wall-cell boundary
 
 
 def _dominant_dir8(dx: float, dy: float) -> int:
@@ -147,6 +153,97 @@ def _safe_roll_dir8(raw: dict[str, Any] | None, last_nonzero_move: int) -> int:
         if cell not in wall_cells:
             return direction
     return last_nonzero_move if last_nonzero_move in DIR8_VECTORS else 3
+
+
+# ---------------------------------------------------------------------------
+# ADR-060: wallgeometry / wall-escape helpers (pure, no TCP)
+# ---------------------------------------------------------------------------
+
+def _player_xy(raw: dict[str, Any] | None) -> tuple[float, float] | None:
+    player = (raw or {}).get("player") or {}
+    try:
+        return float(player["x"]), float(player["y"])
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def _room_center(raw: dict[str, Any] | None) -> tuple[float, float] | None:
+    room = (raw or {}).get("room") or {}
+    try:
+        return (
+            float(room.get("base_x", 0)) + float(room.get("dims_x", 0)) / 2.0,
+            float(room.get("base_y", 0)) + float(room.get("dims_y", 0)) / 2.0,
+        )
+    except (TypeError, ValueError):
+        return None
+
+
+def wall_distance(raw: dict[str, Any] | None) -> float | None:
+    """Shortest distance in metres from the player centre to a wall cell edge."""
+    if not raw:
+        return None
+    pos = _player_xy(raw)
+    cells = _wall_cells(raw)
+    if pos is None or not cells:
+        return None
+    px, py = pos
+    best = math.inf
+    for cx, cy in cells:
+        # Wall cells are 1m grid cells; subtract half a cell so a player
+        # touching the boundary reports ~0 rather than 0.5.
+        dx = max(0.0, abs(px - cx) - 0.5)
+        dy = max(0.0, abs(py - cy) - 0.5)
+        dist = math.hypot(dx, dy)
+        if dist < best:
+            best = dist
+    return None if math.isinf(best) else best
+
+
+def _move_hits_wall(raw: dict[str, Any] | None, move: int) -> bool:
+    """True when the Dir8 move's look-ahead cell is a wall cell."""
+    if not raw or move not in DIR8_VECTORS:
+        return False
+    pos = _player_xy(raw)
+    cells = _wall_cells(raw)
+    if pos is None or not cells:
+        return False
+    vx, vy = DIR8_VECTORS[move]
+    cell = (int(pos[0] + vx * _WALL_MARGIN), int(pos[1] + vy * _WALL_MARGIN))
+    return cell in cells
+
+
+def _safe_wall_escape_dir8(raw: dict[str, Any] | None, original_move: int) -> int:
+    """ADR-060 B1: geometry-only escape direction; no enemies or projectiles.
+
+    Candidates are Dir8 moves whose look-ahead cell is not a wall. They are
+    ranked by dot product with the vector towards the room centre, with the
+    frozen ADR-039 candidate order as a deterministic tie-break. Returns the
+    original move when no geometry is available or every direction is blocked.
+    """
+    if not raw or original_move not in DIR8_VECTORS:
+        return original_move
+    pos = _player_xy(raw)
+    center = _room_center(raw)
+    cells = _wall_cells(raw)
+    if pos is None or center is None or not cells:
+        return original_move
+    ix, iy = center[0] - pos[0], center[1] - pos[1]
+    norm = math.hypot(ix, iy)
+    if norm < _CENTER_EPS:
+        return original_move
+    scored: list[tuple[float, int, int]] = []
+    for direction, (vx, vy) in DIR8_VECTORS.items():
+        cell = (int(pos[0] + vx * _WALL_MARGIN), int(pos[1] + vy * _WALL_MARGIN))
+        if cell in cells:
+            continue
+        inward = (vx * ix + vy * iy) / norm
+        order = (_DIR8_CANDIDATES.index(direction)
+                 if direction in _DIR8_CANDIDATES else 99)
+        scored.append((inward, -order, direction))
+    if not scored:
+        return original_move
+    scored.sort(reverse=True)
+    return scored[0][2]
 
 
 class DemoAActionWrapper(gym.ActionWrapper):
@@ -238,6 +335,95 @@ class DemoAActionWrapper(gym.ActionWrapper):
     def nonfinite_obs_fields(self) -> int:
         """ADR-037: forward the base env's repaired non-finite count."""
         return int(_find_env_attr(self.env, "nonfinite_obs_fields", 0) or 0)
+
+
+class WallEscapeActionWrapper(gym.ActionWrapper):
+    """ADR-060 stage 0/1: optional, geometry-only wall-push remap.
+
+    Construction order is ``TelemetryWrapper(WallEscapeActionWrapper(
+    DemoAActionWrapper(base)))``. The policy action still has the DemoA shape
+    ``[move, roll]``; only ``move`` may be replaced when ``wall_escape=True``
+    and the original move points into a wall while the player is near one.
+
+    ``pushing_wall`` in info always describes the *effective* (executed) move,
+    so a successful remap reports ``pushing_wall=False`` and
+    ``wall_escape_applied=True`` with the original/effective moves recorded.
+    Training keeps ``wall_escape=False``; stage 1 uses it only as an A/B.
+    """
+
+    def __init__(self, env: gym.Env, wall_escape: bool = False) -> None:
+        super().__init__(env)
+        self.wall_escape = bool(wall_escape)
+        self._last_original_move = 0
+        self._last_effective_move = 0
+        self._last_near_wall = False
+        self._last_wall_dist: float | None = None
+        self._last_pushing_wall = False
+        self._last_applied = False
+
+    def reset(self, **kwargs: Any):
+        result = self.env.reset(**kwargs)
+        self._last_original_move = 0
+        self._last_effective_move = 0
+        self._last_near_wall = False
+        self._last_wall_dist = None
+        self._last_pushing_wall = False
+        self._last_applied = False
+        return result
+
+    def action(self, act: Any) -> np.ndarray:
+        a = np.asarray(act, dtype=np.int64).reshape(-1)
+        move = int(a[0]) if a.size else 0
+        raw = self.last_raw_obs
+        dist = wall_distance(raw)
+        near = dist is not None and dist <= NEAR_WALL_DIST
+        original_pushing = _move_hits_wall(raw, move) if move else False
+
+        effective = move
+        applied = False
+        if self.wall_escape and near and original_pushing:
+            candidate = _safe_wall_escape_dir8(raw, move)
+            if candidate != move:
+                effective = candidate
+                applied = True
+
+        self._last_original_move = move
+        self._last_effective_move = effective
+        self._last_near_wall = bool(near)
+        self._last_wall_dist = dist
+        # ADR-060: pushing_wall is about the action actually delivered to DemoA.
+        self._last_pushing_wall = (
+            _move_hits_wall(raw, effective) if effective else False
+        )
+        self._last_applied = bool(applied)
+
+        out = a.copy()
+        if out.size:
+            out[0] = effective
+        return out
+
+    def step(self, action):
+        result = super().step(action)
+        obs, reward, terminated, truncated, info = result
+        if isinstance(info, dict):
+            info = dict(info)
+            info["near_wall"] = bool(self._last_near_wall)
+            info["wall_dist"] = (
+                float(self._last_wall_dist)
+                if self._last_wall_dist is not None else -1.0
+            )
+            info["pushing_wall"] = bool(self._last_pushing_wall)
+            info["wall_escape_enabled"] = bool(self.wall_escape)
+            info["wall_escape_applied"] = bool(self._last_applied)
+            info["wall_escape_original_move"] = int(self._last_original_move)
+            info["wall_escape_effective_move"] = int(self._last_effective_move)
+            result = (obs, reward, terminated, truncated, info)
+        return result
+
+    @property
+    def last_raw_obs(self) -> dict[str, Any] | None:
+        inner = _find_env_attr(self.env, "last_raw_obs")
+        return inner if isinstance(inner, dict) else None
 
 
 class TelemetryWrapper(gym.Wrapper):
