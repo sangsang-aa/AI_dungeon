@@ -660,3 +660,40 @@ echo "EVAL_EXIT=$?"
 **中断协议**：同 §23——`ckpt_interrupt.zip` 保留、归档日志，重开确认固定房后从中断 ckpt 续跑（`[9,1]` 可 resume），不覆盖旧证据。
 
 **ADR-057 实测记录（2026-12-17）**：1000 局训练 `pass=true`（VGbJ7i，2h53m，最终 `ckpt_204801.zip`）；反蹲坑生效——角落停留 14.8%→~1%、角落冻结帧 72%→2.5%、全局 move_factor 中位 1.0（刷 dt 的 reward hacking 消除）。20 局正式 eval 环境判据全过、性能未过（smp=19.66<45 / det=17.87<30 / death_rate=1.0 / s3c_pass=false），真实能力缺口，证据 `artifacts/ppo_no_roll_1000ep_anticamp/adr057_acceptance.json`。**注意**：`--move-only` 未传 `--out` 时默认输出已改为从 ckpt 父目录推导（曾硬编码旧根 `ppo_no_roll_1000ep` 导致首版 eval 写错目录，已修 `994f6a0`）；建议显式传 `--out` 到目标根更稳妥。
+
+## 25. ADR-058 窗口净位移反踱步 + 从零重训 1000 局（阶段 0 ✅ / 阶段 1 实机）
+
+> **单变量**：reward 折算从「单步位移」改为「8 步窗口净位移」`move_factor=clamp((net8/1.0)²,0.15,1.0)`；动作空间 `[9,1]`（真禁翻滚）、obs/C#/DLL/判据全不变。ADR-057 消除了静止蹲坑，但策略升级为「安全区内往复蹭位移」（路径效率 0.004、75% 步满额 dt），本轮堵该漏洞。
+
+**前置**：游戏在 canonical 固定房（F4、日志 `fixed=True escape_count=0 fallback=none`、3 敌）、无其它训练/eval 客户端占 8765；阶段 0 证据 `artifacts/antipace_smoke.json` 20/20 + unittest 18/18。**训练期间保持游戏运行、不开第二客户端、禁止强杀游戏。**
+
+```bash
+set -o pipefail
+mkdir -p artifacts/ppo_no_roll_1000ep_antipace
+./.venv/Scripts/python.exe ./scripts/train_ppo.py \
+  --episodes 1000 --episodes-per-chunk 100 --move-only \
+  --chunk-size 50000 --seed 20261108 --timescale 2 --record \
+  --out ./artifacts/ppo_no_roll_1000ep_antipace --device cuda \
+  2>&1 | tee artifacts/ppo_no_roll_1000ep_antipace/train_1000ep.log
+echo "TRAIN_EXIT=$?"
+```
+
+**启动核对**：日志首行含 `episode_mode=True target_episodes=1000 move_only=True`。回放 info 带 `net_disp_8/window_factor`（首 7 步 net=-1 哨兵、factor=1；第 8 步起算窗口）。
+
+**反踱步验收（训练中抽查 + 收尾）**：从 sessions JSONL 统计——`window_factor` 满额占比应下降；用 `net_disp_8` 判踱步（<0.5）对比其 `window_factor`（应≈0.15）与真移动（≥1.0 应满额）；路径效率（净位移/总路程）应显著高于 ADR-057 基线 0.004、方向反转率下降、格重访率下降。
+
+**收尾——20 局正式 eval**：
+
+```bash
+set -o pipefail
+./.venv/Scripts/python.exe ./scripts/eval_ppo.py \
+  --ckpt ./artifacts/ppo_no_roll_1000ep_antipace/ckpt_<final>.zip \
+  --episodes 20 --move-only --record --device cuda \
+  --out ./artifacts/ppo_no_roll_1000ep_antipace/s3_eval_move_only_final.json \
+  2>&1 | tee artifacts/ppo_no_roll_1000ep_antipace/eval_20ep.log
+echo "EVAL_EXIT=$?"
+```
+
+**显式传 `--out`**（ADR-057 曾因默认路径硬编码写错目录，虽已修为跟随 ckpt 父目录，显式传更稳）。判据同 §24：`frozen_split=20`、`escape=0+additive`、0 重连/0 NaN、`effective_roll_count=0`；如实报 s3c_pass（smp≥45/det≥30/ratio≥0.75）。EVAL_EXIT=1 为未达标正常信号。
+
+**中断协议**：同 §24——`ckpt_interrupt.zip` 保留、归档日志，重开确认固定房后从中断 ckpt 续跑（`[9,1]` 可 resume），不覆盖旧证据。

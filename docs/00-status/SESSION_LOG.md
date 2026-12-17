@@ -1112,3 +1112,12 @@
 - **20 局正式 eval**（`ckpt_204801`，frozen 10det+10smp）：环境判据全过（escape=0+additive、all_fixed、0 重连/0 NaN、roll 请求/送达 0）；性能未过——smp=19.66s<45、det=17.87s<30、ratio=0.9088、death_rate=1.0、`s3c_pass=false`。20/20 全死亡、平均存活 18.76s，真实能力缺口。EVAL_EXIT=1 正常信号。
 - **修复 eval 路径 bug**：`--move-only` 默认输出路径 ADR-055 时硬编码 `ppo_no_roll_1000ep`，换根后未同步，本次 eval 首写旧根；已改为从 ckpt 父目录推导，JSON 移入新根、旧证据未覆盖；move_only_smoke 断言更新 + 18/18 + py_compile 全过。
 - **结论**：reward 单变量修复达成设计目标（消除蹲坑），但存活未提升到达标；下一步方向待用户决策，不自动开训。证据 `artifacts/ppo_no_roll_1000ep_anticamp/adr057_acceptance.json`。
+
+## 2026-12-17 ADR-058 往复踱步 hack 诊断 + 阶段 0 离线通过（19:5x）
+
+- **用户观察**：「角色来回踱步到它认为安全的地方，来回走肯定会挨打」。回放分析确认成立——ADR-057 消除静止蹲坑后，策略升级为「安全区内往复蹭位移」：路径效率 0.004（每局走 84.7 净位移 0.3）、方向反转率 24.4%、格重访 81%、75.4% 步满额 dt；轨迹实证 episode_1172 在 (5-7,2-4) 用 left/down-right/down 交替蹭。
+- **挨打多扣经数据证伪**：踱步 4809 步仅 3.1% 挨打（移动 1.5%），挨打已 1:1 扣 0.5 血/该步 reward≈−0.45，挨打后下一步反而更慢（0.303 vs 0.339）；真正漏洞在 97% 干净踱步照拿 effDT≈0.045 → 必须在收益端堵。证据 `pacing_diagnosis.json`。
+- **方案① 参数标定**（数据钉死）：K=8/REF=1.0/FLOOR=0.15，公式 `clamp((net8/1.0)²,0.15,1.0)`；踱步 factor 0.671→0.159（塌 4.2×）、真移动 0.926→1.000（零误伤）、漏网率 0%。
+- **阶段 0 代码**：env.py 加 `window_movement_factor` + `_pos_history` 环形缓冲 + additive `net_disp_8/window_factor`；`compute_dt_reward` 末尾可选 `net_disp`（优先、旧签名不变）；telemetry 白名单同步。obs/C#/动作空间/判据未动。
+- **验收**：`artifacts/antipace_smoke.json` 20/20（纯函数/旧签名/环形缓冲首窗口+塌缩/telemetry/无 TCP/旧证据哈希）；unittest 18/18；p2/p3/p4/s3_retrain/roll_ablation/move_only/anti_camp 7 项不回归；py_compile OK。提交见 DECISIONS ADR-058。
+- **下一步**：确认游戏固定房 + 8765 空闲后从零重训 1000 局 move-only（新 reward），新根 `artifacts/ppo_no_roll_1000ep_antipace/`；末尾跑 20 局正式 eval 如实报 s3c_pass。

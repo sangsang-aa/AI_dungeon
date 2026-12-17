@@ -1363,7 +1363,7 @@
 ## ADR-058 往复踱步 hack：dt 折算需按「净位移/方向」而非单步位移
 
 - **日期**：2026-12-17
-- **状态**：🟡 **用户已选方案①（窗口净位移）；实施方案待最终确认，尚未改代码/重训**；前置 ADR-057 阶段 1 已完成（反蹲坑消除静止蹲坑，但暴露往复踱步新 hack）
+- **状态**：✅ **用户确认执行；阶段 0 离线验收 PASS（20/20 + 既有 smoke/单测回归），阶段 1 从零重训 1000 局待游戏确认**；前置 ADR-057 阶段 1 已完成（反蹲坑消除静止蹲坑，但暴露往复踱步新 hack）
 - **触发**：用户观察「角色来回踱步到它认为安全的地方，来回走肯定会挨打」。回放数据确认成立，证据 `artifacts/ppo_no_roll_1000ep_anticamp/pacing_diagnosis.json`。
 - **诊断（数据，末 100 局 + 全局 1201 局回放）**：
   - 路径效率（净位移/总路程）mean **0.004**——每局走 84.7 路程、净位移仅 0.3，等于绕圈回原点；
@@ -1387,3 +1387,8 @@
 - **离线验收门**：窗口因子单测（往复≈0.15、直线=1、旧签名兼容、环形缓冲边界/首 K 步）、`anti_camp_smoke`/`move_only_smoke`/P2/P3/P4/s3_retrain 不回归、unittest 18+。
 - **实机验收门**：从零重训 1000 局 move-only（新根 `artifacts/ppo_no_roll_1000ep_antipace/`，不覆盖旧证据）→ 回放路径效率显著上升、反转率下降、踱步 factor 塌缩、真规避不饿死 → 20 局正式 eval 如实报 s3c_pass。中途断连按 ADR-055/057 中断协议归档。
 - **不采用**：方案②方向反转罚（误伤真闪避，数据已证伪挨打罚同理）；方案③威胁绑定（重写奖励、断对比链）。
+
+**阶段 0 实施记录（2026-12-17）**：
+- 代码：`python/etg_gym/env.py` 新增 `PACE_WINDOW=8/PACE_REF=1.0/PACE_FLOOR=0.15` + `window_movement_factor(net)=clamp((net/1.0)²,0.15,1.0)`；`compute_dt_reward` 末尾可选 `net_disp=None`（优先于 displacement，旧签名零改动）；`EtgGymEnv` 加 `_pos_history` 环形缓冲（reset seed spawn、首 7 步 factor=1、第 8 步起算窗口净位移）；`_info` additive 加 `net_disp_8/window_factor`，`reward_effective_dt` 改报实际生效因子（窗口优先）保证 evidence 自洽；`telemetry.py` 白名单同步。obs schema/动作空间 `[9,1]`/C#/DLL/60s 截断/s3c_pass 判据**未动**。
+- 数值：踱步 net=0.3→factor=0.15（reward 0.0667→0.010）、真移动 net=1.2→factor=1.0 满额、零位移→0.15（保险丝）；旧签名 reward==dt 完全不变。
+- 离线验收：`scripts/antipace_smoke.py` → `artifacts/antipace_smoke.json` **20/20 pass=true**（常量/因子形状/旧签名/net 优先/净收益比/环形缓冲首窗口+踱步塌缩/additive+telemetry/s3_acceptance 纯函数/无 TCP/旧证据哈希）；既有 7 项 smoke + unittest 回归见 SESSION_LOG。

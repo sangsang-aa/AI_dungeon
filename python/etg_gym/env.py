@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 import time
+from collections import deque
 from typing import Any
 
 import gymnasium as gym
@@ -33,6 +34,28 @@ DEATH_PENALTY = 10.0
 MOVE_REF = 0.20
 ANTI_CAMP_POWER = 2
 
+# ADR-058 anti-pacing: the single-step factor above can be gamed by pacing
+# back and forth (every step has displacement, net progress ~= 0). The window
+# factor instead measures net displacement over PACE_WINDOW decisions, so
+# "moved but went nowhere" earns only the floor. Calibrated on 1000-episode
+# replay: pacing factor 0.671->0.159, real movement 0.926->1.000, pacing leak 0%.
+PACE_WINDOW = 8
+PACE_REF = 1.0
+PACE_FLOOR = 0.15
+
+
+def window_movement_factor(net_disp: float | None) -> float:
+    """ADR-058: fraction of dt earned for net displacement over a window.
+
+    ``None`` (first PACE_WINDOW steps after reset) returns 1.0 so the reward
+    is unchanged there. Otherwise ``clamp((net/PACE_REF)^2, PACE_FLOOR, 1)``;
+    the floor keeps a small credit for genuine in-place dodging.
+    """
+    if net_disp is None:
+        return 1.0
+    net = max(0.0, float(net_disp))
+    return float(min(1.0, max(PACE_FLOOR, (net / PACE_REF) ** 2)))
+
 
 def movement_factor(displacement: float | None) -> float:
     """ADR-057: fraction of dt earned for a step's displacement.
@@ -54,14 +77,17 @@ def compute_dt_reward(
     death_delta: int,
     near_miss: int = 0,
     displacement: float | None = None,
+    net_disp: float | None = None,
 ) -> tuple[float, float, bool, float]:
-    """Pure reward function (ADR-034 / ADR-057).
+    """Pure reward function (ADR-034 / ADR-057 / ADR-058).
 
     Returns ``(reward, dt, dt_clipped, damage)``. ``dt`` is measured in scaled
     game seconds and capped at 200ms; ``dt_clipped`` reports whether the cap
     fired. ADR-057: when ``displacement`` is supplied, dt is multiplied by
     ``movement_factor(displacement)`` so camping a safe corner earns no free
-    survival credit. ``None`` keeps the frozen S3-A formula unchanged.
+    survival credit. ADR-058: when ``net_disp`` is supplied it takes priority
+    and uses ``window_movement_factor(net_disp)`` to defeat back-and-forth
+    pacing. Both ``None`` keeps the frozen S3-A formula unchanged.
     """
     raw_dt = max(0.0, float(game_time) - float(prev_game_time))
     dt_clipped = raw_dt > DT_CAP + 1e-9
@@ -72,7 +98,12 @@ def compute_dt_reward(
         if NEAR_MISS_WEIGHT > 0.0
         else 0.0
     )
-    effective_dt = dt * movement_factor(displacement)
+    factor = (
+        window_movement_factor(net_disp)
+        if net_disp is not None
+        else movement_factor(displacement)
+    )
+    effective_dt = dt * factor
     reward = effective_dt - damage - DEATH_PENALTY * int(death_delta) + bonus
     reward = float(np.clip(reward, REWARD_MIN, REWARD_MAX))
     return reward, dt, dt_clipped, damage
@@ -105,6 +136,10 @@ class EtgGymEnv(gym.Env):
 
         # ADR-057: previous player world position for anti-camping displacement.
         self._prev_pos: tuple[float, float] | None = None
+        # ADR-058: rolling position history (oldest -> newest) for window net
+        # displacement. Length PACE_WINDOW+1 so net over PACE_WINDOW decisions
+        # is available; reset() seeds it with the spawn position.
+        self._pos_history: deque[tuple[float, float]] = deque(maxlen=PACE_WINDOW + 1)
 
         # S2 observation: 7-channel 64x64 grid, 20 normalized scalars, 32 ray values.
         self.observation_space = spaces.Dict(
@@ -204,8 +239,13 @@ class EtgGymEnv(gym.Env):
             self._prev_pos = (
                 float(start_player["x"]), float(start_player["y"])
             )
+            # ADR-058: seed window history with spawn; net over PACE_WINDOW
+            # decisions becomes available from step PACE_WINDOW onward.
+            self._pos_history.clear()
+            self._pos_history.append(self._prev_pos)
         else:
             self._prev_pos = None
+            self._pos_history.clear()
         self._start_death_count = int((raw.get("events") or {}).get("death_count", 0))
         self.dt_clipped_steps = 0
         self._last_obs = raw
@@ -255,6 +295,16 @@ class EtgGymEnv(gym.Env):
             displacement = math.hypot(
                 cur_pos[0] - self._prev_pos[0], cur_pos[1] - self._prev_pos[1]
             )
+        # ADR-058: append current position, then net displacement over the
+        # PACE_WINDOW-decision window = distance from oldest retained position
+        # to current. Only valid once the window is full (first PACE_WINDOW
+        # steps keep legacy factor=1).
+        if cur_pos is not None:
+            self._pos_history.append(cur_pos)
+        net_disp: float | None = None
+        if cur_pos is not None and len(self._pos_history) >= PACE_WINDOW + 1:
+            oldest = self._pos_history[0]
+            net_disp = math.hypot(cur_pos[0] - oldest[0], cur_pos[1] - oldest[1])
         reward, dt, dt_clipped, damage = compute_dt_reward(
             game_time=game_time,
             prev_game_time=self._prev_game_time,
@@ -263,8 +313,12 @@ class EtgGymEnv(gym.Env):
             death_delta=death_delta,
             near_miss=0,
             displacement=displacement,
+            net_disp=net_disp,
         )
         move_factor = movement_factor(displacement)
+        window_factor = window_movement_factor(net_disp)
+        # The factor actually applied to dt (window takes priority when valid).
+        effective_factor = window_factor if net_disp is not None else move_factor
         if dt_clipped:
             self.dt_clipped_steps += 1
         self._prev_hp = hp
@@ -290,7 +344,9 @@ class EtgGymEnv(gym.Env):
             nonfinite_obs_fields_step=self.nonfinite_obs_fields_step,
             displacement=displacement,
             move_factor=move_factor,
-            reward_effective_dt=dt * move_factor,
+            net_disp_8=net_disp,
+            window_factor=window_factor,
+            reward_effective_dt=dt * effective_factor,
         )
 
     def render(self):
@@ -346,6 +402,8 @@ class EtgGymEnv(gym.Env):
         displacement: float | None = None,
         move_factor: float = 1.0,
         reward_effective_dt: float = 0.0,
+        net_disp_8: float | None = None,
+        window_factor: float = 1.0,
     ) -> dict[str, Any]:
         # ADR-051: additive arena-membership evidence. `fixed`/`escape_count`
         # are optional C# fields (schema stays version=2). When absent we mark
@@ -385,4 +443,7 @@ class EtgGymEnv(gym.Env):
             "displacement": (-1.0 if displacement is None else float(displacement)),
             "move_factor": float(move_factor),
             "reward_effective_dt": float(reward_effective_dt),
+            # ADR-058 anti-pacing evidence (additive, not part of obs space):
+            "net_disp_8": (-1.0 if net_disp_8 is None else float(net_disp_8)),
+            "window_factor": float(window_factor),
         }
