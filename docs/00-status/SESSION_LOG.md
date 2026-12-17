@@ -1004,3 +1004,14 @@
 - **判定**：3 次独立启动（PID 13460/9232/11128）全部一致；截图 + TCP 45s smoke 已过；ADR-050 §3 全项通过。固定房任务 ✅，**S3 重训解锁但未启动**。
 - **边界**：本任务不改 C#/DLL、不训练、不跑 20 局 eval；只做验收、归档、文档同步与提交。
 - **下一步（不在本任务）**：S3 重训——先补 `S3-failure.md` 实机数据，再在固定房重做训练/评估。
+
+---
+
+## 2026-12-17 S3 重训启动：ADR-051 + 阶段 0/1 完成
+
+- **做了什么**：用户确认开工 S3 重训。开工复述 5 句后核对训练/评估脚本，发现关键缺口——`s3c_pass` 从未读 escape/camping，C# `arena_escape` 只在日志（1s 限流）；若直接重训会重蹈旧卡门假阳性。用户就三项决策拍板：C# additive 字段 / 从零 100k 分块 / 固定房 door_camping 标 N/A。落盘 ADR-051；完成阶段 0（S3-failure.md 补实机数据）与阶段 1（评估链代码 + 离线验收）。
+- **阶段 1 改动**：`Plugin.cs` room 加 `fixed`/`escape_count`（version=2 不变）；`env.py _info()` 读字段、缺失标 `unavailable`+哨兵 -1；`train_ppo.py evaluate_same_env` 逐局记 escape + 聚合 + full-eval `s3c_pass` 硬判据；`eval_ppo.py` payload + `s3c_pass` 同样硬判据；新增 `scripts/s3_retrain_smoke.py`。
+- **证据**：`artifacts/s3_retrain_smoke.json pass=true` 8/8；`_regr_p2_smoke.json` / `_regr_p3_smoke.json` / `_regr_p4_smoke.json` 全 `pass=true`；unittest 10/10；py_compile 通过；Debug/Release 0 错 0 警，Release DLL `4f61a9e0…04efbf`（**未部署**）。
+- **判定**：阶段 1 ✅；状态 🟡（阶段 2 部署待用户关游戏，阶段 3 未训）。**未训练、未跑 20 局 eval、未覆盖旧证据、未动已部署 DLL。**
+- **边界**：游戏 PID 11128 仍运行，按 ADR-051 不强杀；当前已部署 DLL 仍 `8898197B…`。
+- **下一步**：请用户关闭游戏 → 备份当前 DLL → 部署 Release `4f61a9e0…04efbf` → 校验哈希 → 用户 canonical F4 确认 `fixed=true escape_count=0` 无 NaN/fallback → 再开阶段 3 从零 100k。详见 `docs/20-tasks/S3-retrain.md`。

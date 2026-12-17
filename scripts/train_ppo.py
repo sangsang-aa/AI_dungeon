@@ -269,6 +269,11 @@ def evaluate_same_env(
         steps = 0
         reason = "running"
         move_counts: dict[int, int] = {}
+        # ADR-051: session-level arena escape evidence. C# reports a monotonic
+        # counter; we capture the last observed value in this episode.
+        escape_count = -1
+        escape_source = "unavailable"
+        arena_fixed = False
         for _ in range(MAX_EVAL_STEPS):
             actions, _ = model.predict(obs, deterministic=deterministic)
             # ADR-039: track move-direction entropy per episode so det/smp
@@ -285,6 +290,11 @@ def evaluate_same_env(
             damage += float(info.get("damage_taken", 0.0))
             deaths += int(info.get("death_delta", 0))
             steps += 1
+            # ADR-051: keep the freshest escape evidence for this episode.
+            if "escape_count" in info:
+                escape_count = int(info.get("escape_count", -1))
+                escape_source = str(info.get("escape_source", "unavailable"))
+                arena_fixed = bool(info.get("fixed", False))
             if bool(dones[0]):
                 reason = str(info.get("episode_reason", "done"))
                 break
@@ -308,6 +318,10 @@ def evaluate_same_env(
                 "deaths": deaths,
                 "reason": reason,
                 "move_entropy": round(move_entropy, 4),
+                # ADR-051: per-episode arena membership evidence.
+                "room_escape_count": escape_count,
+                "escape_source": escape_source,
+                "fixed": arena_fixed,
             }
         )
 
@@ -360,6 +374,19 @@ def evaluate_same_env(
         "smp_max_survival": smp["max"],
         "smp_move_entropy": smp["entropy"],
         "det_smp_ratio": round(det["mean"] / smp["mean"], 4) if smp["mean"] > 0 else 0.0,
+        # ADR-051: arena-membership gate inputs. Escape evidence is valid only
+        # when every episode reported it via the additive C# field.
+        "room_escape_count": max(
+            (int(r["room_escape_count"]) for r in records), default=-1
+        ),
+        "escape_source": (
+            "additive"
+            if records and all(r["escape_source"] == "additive" for r in records)
+            else "unavailable"
+        ),
+        "all_episodes_fixed": bool(records and all(r["fixed"] for r in records)),
+        "door_camping_ratio": None,
+        "door_camping_basis": "not_applicable_fixed_arena_no_doors",
     }
 
 
@@ -661,6 +688,12 @@ def main() -> int:
                     "smp_max_survival": full_v2["smp_max_survival"],
                     "smp_move_entropy": full_v2["smp_move_entropy"],
                     "det_smp_ratio": full_v2["det_smp_ratio"],
+                    # ADR-051: arena evidence + door-camping N/A basis.
+                    "room_escape_count": full_v2["room_escape_count"],
+                    "escape_source": full_v2["escape_source"],
+                    "all_episodes_fixed": full_v2["all_episodes_fixed"],
+                    "door_camping_ratio": full_v2["door_camping_ratio"],
+                    "door_camping_basis": full_v2["door_camping_basis"],
                     "flow": flow_v2,
                     "nonfinite_obs_fields": flow_v2.get("nonfinite_obs_fields", 0),
                 }
@@ -671,6 +704,10 @@ def main() -> int:
                     and payload_v2["smp_mean_survival"] >= 45.0
                     and payload_v2["det_mean_survival"] >= 30.0
                     and payload_v2["det_smp_ratio"] >= 0.75
+                    # ADR-051: old DLL (escape_source=unavailable) cannot pass.
+                    and full_v2["escape_source"] == "additive"
+                    and full_v2["room_escape_count"] == 0
+                    and full_v2["all_episodes_fixed"]
                     and flow_v2["reconnects"] == 0
                     and payload_v2["nonfinite_obs_fields"] == 0
                 )

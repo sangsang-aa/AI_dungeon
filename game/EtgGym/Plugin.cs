@@ -1704,6 +1704,11 @@ namespace EtgGym
               .Append(",\"base_y\":").Append(room != null && room.area != null ? room.area.basePosition.y : 0)
               .Append(",\"dims_x\":").Append(room != null && room.area != null ? room.area.dimensions.x : 0)
               .Append(",\"dims_y\":").Append(room != null && room.area != null ? room.area.dimensions.y : 0)
+              // ADR-051: additive arena-membership evidence for the eval chain.
+              // schema stays version=2; existing fields are untouched so old
+              // consumers and old checkpoints remain compatible.
+              .Append(",\"fixed\":").Append(ArenaController.IsFixedArenaReady ? "true" : "false")
+              .Append(",\"escape_count\":").Append(ArenaController.ArenaEscapeCount)
               .Append(",\"walls\":[");
             if (room != null)
             {

@@ -5,8 +5,8 @@
 > 当前入口：`START_HERE.md`。
 
 - **更新时间**：2026-12-17
-- **当前阶段**：**P3 ✅ → P4 ✅ → 固定战斗房间 ✅（ADR-050 实机验收通过）→ S3 重训待启动**；S3-C 暂定失败，但环境修复已完成，训练/评估解锁
-- **总目标**：插件任务全部完成；固定空房代码完成 + DLL 已部署，实机验收通过后用“固定空房”重做训练环境，最后重训 S3。
+- **当前阶段**：**P3 ✅ → P4 ✅ → 固定战斗房间 ✅（ADR-050 实机验收通过）→ S3 重训（ADR-051：阶段 1 ✅ / 阶段 2 🟡 待关游戏部署 / 阶段 3 未训）**；S3-C 暂定失败，环境修复已完成
+- **总目标**：插件任务全部完成；固定空房已实机验收；先补 escape/camping 评估链（ADR-051 阶段 1 ✅），再部署新 DLL（阶段 2），最后从零 100k 分块重训 + 20 局（阶段 3）。
 
 ---
 
@@ -18,7 +18,8 @@
 - **P4 ✅ 完成（ADR-049，24/24 离线验收通过；P2 10/10、P3 31/31 不回归）**；
 - 现在改用**运行时固定空房**（20×20，边框墙，无门、无障碍、无道具），不再依赖 1-1 的 `Entrance` 房；
 - **固定房（ADR-050）✅ 实机验收通过**（2026-12-17 11:45）：3 次独立启动（PID 13460/9232/11128）base/dims/玩家/3 敌 local 全一致；截图 + TCP 45s smoke（1155 obs/0 重连/0 `arena_escape`）通过；无 fallback/base_not_seeded；DLL SHA256 `8898197B…D4B5303`；汇总 `artifacts/fixed_arena_live/20261217_1145_final/acceptance_summary.json`，详见 `S3-fixed-arena.md` §8.2；
-- 固定房间已验收通过，**S3 重训解锁**；本任务仍不训练、不跑 20 局正式 eval。
+- 固定房间已验收通过，**S3 重训解锁**；
+- **S3 重训（ADR-051）阶段 1 ✅**：发现 escape/camping 从未进 Python 评估链，已补 C# additive `fixed`/`escape_count` + Python info/eval 硬判据；`artifacts/s3_retrain_smoke.json pass=true` 8/8，P2/P3/P4 回归、unittest 10/10、Debug/Release 0 错 0 警。**阶段 2 待用户关闭游戏（PID 11128）后部署 Release DLL `4f61a9e0…04efbf` 并实机确认 additive 字段；阶段 3 从零 100k 未训**。见 `docs/20-tasks/S3-retrain.md`。
 
 ---
 
@@ -84,20 +85,28 @@
 
 ---
 
+## 当前任务：S3 重训（ADR-051）
+
+**详细方案与阶段**：`docs/20-tasks/S3-retrain.md`。
+
+- **阶段 0** ✅：`S3-failure.md` 补实机数据。
+- **阶段 1** ✅：评估链 additive 字段（C# `fixed`/`escape_count` + Python info/eval 硬判据）；`artifacts/s3_retrain_smoke.json pass=true` 8/8 + 回归全绿 + Debug/Release 0 错 0 警。
+- **阶段 2** 🟡 **待用户关游戏**：备份当前 DLL `8898197B…` → 部署 Release `4f61a9e0…04efbf` → 校验哈希 → 用户 canonical F4 → 实机确认 `fixed=true escape_count=0`、无 NaN/fallback。**当前 PID 11128 在运行，不强杀。**
+- **阶段 3** 未开始：从零 100k 分块（`--timesteps 100000 --chunk-size 50000 --seed 20261108`，**不 `--resume`**）→ 20 局正式 eval，新输出根 `artifacts/ppo_retrain/`；通过判据见 `S3-retrain.md` §2 阶段 3（含 `room_escape_count==0` + `escape_source=="additive"` + door_camping N/A）。100k 后是否续训另行决策。
+
+---
+
 ## 后续（暂不进 NEXT）
 
-- **S3 重新训练**（固定房间跑通后）：
-  - 先补 `docs/30-reports/S3-failure.md` 的实机数据；
-  - 课程训练（先 1 敌 → 3 敌）；
-  - 评估：`smp>=45s`、`det>=30s`、`det/smp>=0.75`、`room_escape_count=0`、`door_camping_ratio<10%`、0 重连、0 NaN；
-  - 旧 PPO 数字只作历史负结果。
 - **S4 多房间泛化**：暂不开始。
+- 旧 PPO 数字只作历史负结果，不覆盖。
 
 ---
 
 ## 本轮不做
 
-- ❌ 本任务不跑训练 / 不跑 20 局正式 eval（固定房间已验收通过；训练属下一步 S3 重训，需单独开工）。
+- ❌ 阶段 2 不强杀游戏、不在游戏运行时覆盖 DLL；须用户手动关闭 PID 11128。
+- ❌ 阶段 3 不续用旧 `ckpt_1501789`（学了卡门）、不覆盖旧 eval JSON。
 - ❌ 不把旧 PPO 数字写成 Demo A 通过。
 - ❌ 不运行时换角色；不恢复 `QuickRestart`；不写存档。
 - ❌ 不加全局硬房间守卫（`room_base`/`scope` 仍软标记）。

@@ -162,6 +162,12 @@ def main() -> int:
         "smp_max_survival": result["smp_max_survival"],
         "smp_move_entropy": result["smp_move_entropy"],
         "det_smp_ratio": result["det_smp_ratio"],
+        # ADR-051: arena-membership evidence + door-camping N/A basis.
+        "room_escape_count": result["room_escape_count"],
+        "escape_source": result["escape_source"],
+        "all_episodes_fixed": result["all_episodes_fixed"],
+        "door_camping_ratio": result["door_camping_ratio"],
+        "door_camping_basis": result["door_camping_basis"],
         "flow": flow,
         "policy_probe": probe_stats,  # ADR-045: additive, not part of pass gate
         "nonfinite_obs_fields": flow.get("nonfinite_obs_fields", 0),
@@ -184,6 +190,11 @@ def main() -> int:
         and result["smp_mean_survival"] >= 45.0
         and result["det_mean_survival"] >= 30.0
         and result["det_smp_ratio"] >= 0.75
+        # ADR-051: escape evidence must come from the additive C# field and be
+        # zero across all episodes; an old DLL (unavailable) can never pass.
+        and result["escape_source"] == "additive"
+        and result["room_escape_count"] == 0
+        and result["all_episodes_fixed"]
         and flow["reconnects"] == 0
         and payload["nonfinite_obs_fields"] == 0
     )

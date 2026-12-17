@@ -1,7 +1,7 @@
 # 文档导航
 
 > **先看根目录 `START_HERE.md`（当前唯一入口）**；本文件只做完整目录与旧路径映射。
-> 2026-12-17 更新：按**功能**分层；P3（`20540dd`，ADR-045~048）与 P4（`efa416e`，ADR-049）均已完成，插件任务收尾；固定房（ADR-044 方向 / ADR-050 实现）✅ 实机验收通过（3 次独立启动一致 + 截图 + TCP 45s smoke）；S3 重训待启动。
+> 2026-12-17 更新：按**功能**分层；P3（`20540dd`，ADR-045~048）与 P4（`efa416e`，ADR-049）均已完成，插件任务收尾；固定房（ADR-044 方向 / ADR-050 实现）✅ 实机验收通过（3 次独立启动一致 + 截图 + TCP 45s smoke）；S3 重训（ADR-051）阶段 1 ✅（评估链 additive 字段，8/8 smoke）、阶段 2 待关游戏部署、阶段 3 未训，见 `docs/20-tasks/S3-retrain.md`。
 > 历史记录里出现的旧路径，按本文末尾的映射表查找。
 
 ---
@@ -33,7 +33,8 @@ D:\AI_dungen\
    │  ├─ S3-ppo.md           # 历史（S3-C 已作废）
    │  ├─ S3-C-recovery.md    # 历史（ADR-039/040）
    │  ├─ S3-C-reproduce.md   # 固定 seed 复现（失败）
-   │  └─ S3-fixed-arena.md   # 当前方向：固定 runtime 房间
+   │  ├─ S3-fixed-arena.md   # 固定 runtime 房间（ADR-050 ✅）
+   │  └─ S3-retrain.md       # 当前任务：S3 重训四阶段（ADR-051）
    ├─ 30-reports\            # 阶段报告（历史 + 失败分析）
    │  ├─ S0-report.md
    │  ├─ S3-report.md        # 历史/负结果
@@ -77,7 +78,8 @@ D:\AI_dungen\
 | `S3-ppo.md` | PPO 训练（S3 历史） |
 | `S3-C-recovery.md` | 历史：三层根因 + ADR-039/040；旧 pass 已作废 |
 | `S3-C-reproduce.md` | 固定 seed 房间复现记录（已判定失败） |
-| `S3-fixed-arena.md` | **当前方向**：固定 runtime 战斗房间源码调研与实现 |
+| `S3-fixed-arena.md` | 固定 runtime 战斗房间（ADR-050 ✅ 实机验收） |
+| `S3-retrain.md` | **当前任务**：S3 重训四阶段（ADR-051；阶段 1 ✅ / 阶段 2 待部署 / 阶段 3 未训） |
 
 ### 30-reports：阶段报告
 
@@ -108,7 +110,7 @@ D:\AI_dungen\
 
 **查游戏 API：** `docs/10-design/game-api-notes.md`
 
-**做当前任务：** `docs/00-status/NEXT.md` → 固定房实机验收：`docs/20-tasks/S3-fixed-arena.md`（ADR-044 方向 / ADR-050 实现与验收）+ `docs/40-ops/RUNBOOK.md` §19；P4 回顾：`docs/20-tasks/S2.5-console.md` §7 + `artifacts/p4_smoke.json`（ADR-049）；P3 回顾：`artifacts/p3_smoke.json`
+**做当前任务：** `docs/00-status/NEXT.md` → S3 重训：`docs/20-tasks/S3-retrain.md`（ADR-051 四阶段；当前阶段 2 待用户关游戏部署）；固定房回顾：`docs/20-tasks/S3-fixed-arena.md`（ADR-044 方向 / ADR-050 实机验收）+ `docs/40-ops/RUNBOOK.md` §19；P4 回顾：`docs/20-tasks/S2.5-console.md` §7 + `artifacts/p4_smoke.json`（ADR-049）；P3 回顾：`artifacts/p3_smoke.json`
 
 **跑命令：** `docs/40-ops/RUNBOOK.md`
 

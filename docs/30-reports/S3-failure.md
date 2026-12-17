@@ -1,9 +1,9 @@
 # S3 失败报告 — 卡门 + 门未关导致逃逸
 
-- **日期**：2026-11-30
-- **状态**：❌ **训练失败 / 暂停训练与评估**
-- **结论**：当前 PPO 的“存活 60 秒”被环境漏洞污染，不能作为 Demo A 通过证据；等 P4 插件补完并实现固定房间后，重新设计环境/奖励/评估，再重训。
-- **关联**：`ADR-042`（卡门 reward hacking）、`ADR-043`（Arena 必须封门）、`ADR-044`（固定 runtime 房间）、`NEXT.md`；历史报告见 `docs/30-reports/S3-report.md`。
+- **日期**：2026-11-30（2026-12-17 补实机修复数据）
+- **状态**：⚠️ **旧训练结论仍为失败（卡门/逃逸）；环境漏洞已由固定房修复并实机验收通过（ADR-050）；重训方案见 ADR-051，待执行**
+- **结论**：旧 PPO 的“存活 60 秒”被环境漏洞污染，不能作为 Demo A 通过证据。环境侧根因（1-1 `Entrance` 带门可卡/可跑隔壁）已用运行时固定空房消解并实机验收通过；评估侧已识别出 escape/camping 未进 Python 判据的缺口，修复后按 ADR-051 从零重训。在重训 + 补评估字段通过前，Demo A 仍不算通过。
+- **关联**：`ADR-042`（卡门 reward hacking）、`ADR-043`（Arena 必须封门）、`ADR-044`（固定 runtime 房间方向）、`ADR-050`（固定房实机验收 ✅）、`ADR-051`（S3 重训方案）、`NEXT.md`；历史报告见 `docs/30-reports/S3-report.md`。
 
 ---
 
@@ -124,12 +124,12 @@ enemy_engaged_ratio
 
 ---
 
-## 5. 当前动作
+## 5. 当前动作（2026-12-17 更新）
 
-- **不训练、不评估**（用户已暂停）；
-- **P3 ✅ 离线验收通过；P4（启停/回放）是最后一个插件任务**；
-- P4 完成后按 `docs/20-tasks/S3-fixed-arena.md` 实现固定 runtime 房间；
-- 固定房间跑通后，再按本报告修奖励/评估并重训。
+- **旧结论保留**：S3-C 训练失败（卡门 + 门未关）；旧 53.5/59.9、41.8/55.4 均作废，不改写历史证据。
+- **P3 ✅ / P4 ✅ 均完成**；固定 runtime 房间（ADR-050）✅ 实机验收通过——20×20 无门空房、3 敌交战、3 次独立启动 base/dims/玩家/3 敌 local 全一致、TCP 45s `arena_escape=0`、无 fallback。见 `docs/20-tasks/S3-fixed-arena.md` §8.2 + `artifacts/fixed_arena_live/20261217_1145_final/acceptance_summary.json`。
+- **评估侧缺口（本次新发现）**：`eval_ppo.py` / `train_ppo.py` 的 `s3c_pass` 从未读 escape/camping，§3.3 要求的 `room_escape_count` / `door_camping_ratio` 不在 Python 评估链；C# `arena_escape` 只在日志（1s 限流）。此项不修，重训会重蹈假阳性覆辙。
+- **重训按 ADR-051 执行**：C# additive room 字段进评估链 → 从零 100k 分块探路 → 20 局正式 eval（新 pass 判据含 `room_escape_count==0`）；固定房无门，camping 标 N/A。**重训尚未开始**。
 
 ---
 
@@ -143,3 +143,5 @@ enemy_engaged_ratio
 | 新房间 OOD 5 局 | `artifacts/ppo/s3_eval_ckpt_1501789_20261130_210408.json` |
 | Arena 代码 | `game/EtgGym/Arena/ArenaController.cs`（`Setup`，约 255–304 行） |
 | 诊断字段 | `game/EtgGym/Plugin.cs`（`room.IsSealed` 只读日志） |
+| 固定房实机验收（环境漏洞已修复，2026-12-17） | `artifacts/fixed_arena_live/20261217_1145_final/acceptance_summary.json`（3 次独立启动一致 / 20×20 无门 / 3 敌 / TCP 45s `arena_escape=0`）；任务文档 `docs/20-tasks/S3-fixed-arena.md` §8.2 |
+| 重训方案（含评估链修复） | `ADR-051` / `docs/00-status/NEXT.md`；未开始 |

@@ -292,6 +292,20 @@ class EtgGymEnv(gym.Env):
         nonfinite_obs_fields: int = 0,
         nonfinite_obs_fields_step: int = 0,
     ) -> dict[str, Any]:
+        # ADR-051: additive arena-membership evidence. `fixed`/`escape_count`
+        # are optional C# fields (schema stays version=2). When absent we mark
+        # escape_source="unavailable" so eval cannot pass on an old DLL.
+        room = raw.get("room") or {}
+        has_fixed = "fixed" in room
+        has_escape = "escape_count" in room
+        if has_fixed and has_escape:
+            escape_source = "additive"
+            arena_fixed = bool(room.get("fixed", False))
+            arena_escape_count = int(room.get("escape_count", 0))
+        else:
+            escape_source = "unavailable"
+            arena_fixed = bool(room.get("fixed", False)) if has_fixed else False
+            arena_escape_count = -1  # sentinel: not reported by this DLL
         return {
             "seq": int(raw.get("seq", -1)),
             "game_time": float(raw.get("time", 0.0)),
@@ -308,4 +322,8 @@ class EtgGymEnv(gym.Env):
             "episode_reason": episode_reason,
             "nonfinite_obs_fields": int(nonfinite_obs_fields),
             "nonfinite_obs_fields_step": int(nonfinite_obs_fields_step),
+            # ADR-051 additive fields (not part of obs space):
+            "fixed": arena_fixed,
+            "escape_count": arena_escape_count,
+            "escape_source": escape_source,
         }

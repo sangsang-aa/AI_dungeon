@@ -10,8 +10,9 @@
 ```text
 P3 ✅ 完成（ADR-045~048）
   -> P4 ✅ 完成（ADR-049，最后一个插件任务）
-  -> 固定 runtime 战斗房间（✅ 实机验收通过，ADR-050）→ S3 重训待启动
-  -> S3 重新训练
+  -> 固定 runtime 战斗房间（✅ 实机验收通过，ADR-050）
+  -> S3 重训（ADR-051：阶段 1 ✅ / 阶段 2 🟡 待关游戏部署 / 阶段 3 未训）
+  -> 从零 100k 分块训练 + 20 局（阶段 3）
 ```
 
 关键事实：
@@ -20,7 +21,8 @@ P3 ✅ 完成（ADR-045~048）
 - P3 实机显示验收：1 局确定性 eval；policy 1–2 秒出现；`artifacts/p3_live_panel.png`。
 - P4 离线验收：`artifacts/p4_smoke.json` → `pass=true`，24/24；P2 10/10、P3 31/31 不回归。
 - S3-C 当前判定：❌ 失败（卡门 + 门未关；旧 53.5/59.9 作废）。
-- 固定房（ADR-050）：✅ **实机验收通过**（2026-12-17 11:45）——3 次独立启动（PID 13460/9232/11128）base/dims/玩家/3 敌 local 全一致，截图 + TCP 45s smoke（1155 obs/0 重连/0 `arena_escape`）通过，无 fallback；DLL SHA256 `8898197B…D4B5303`。证据 `artifacts/fixed_arena_live/20261217_1145_final/acceptance_summary.json`。C# Debug/Release 0 错 0 警。**S3 重训解锁但本任务未启动**。
+- 固定房（ADR-050）：✅ **实机验收通过**（2026-12-17 11:45）——3 次独立启动（PID 13460/9232/11128）base/dims/玩家/3 敌 local 全一致，截图 + TCP 45s smoke（1155 obs/0 重连/0 `arena_escape`）通过，无 fallback；DLL SHA256 `8898197B…D4B5303`。证据 `artifacts/fixed_arena_live/20261217_1145_final/acceptance_summary.json`。C# Debug/Release 0 错 0 警。
+- S3 重训（ADR-051）：🟡 **阶段 1 ✅ / 阶段 2 待关游戏部署 / 阶段 3 未训**。发现 escape/camping 从未进 Python 评估链，已补 C# additive `fixed`/`escape_count` + Python eval 硬判据；`artifacts/s3_retrain_smoke.json pass=true` 8/8、P2/P3/P4 回归、Debug/Release 0 错 0 警；Release DLL `4f61a9e0…04efbf` 未部署。方案见 `docs/20-tasks/S3-retrain.md`。
 - 固定房间跑通前：不训练、不跑 20 局正式 eval。
 
 ---
@@ -30,8 +32,9 @@ P3 ✅ 完成（ADR-045~048）
 1. `AGENTS.md` — 工作协议
 2. `docs/00-status/STATE.md` — 现在在哪
 3. `docs/00-status/NEXT.md` — 下一步做什么
-4. `docs/00-status/DECISIONS.md` — 最近 ADR（P3：ADR-045~048；P4：ADR-049；固定房方向：ADR-044；固定房实现/验收：ADR-050）
+4. `docs/00-status/DECISIONS.md` — 最近 ADR（P3：ADR-045~048；P4：ADR-049；固定房方向：ADR-044；固定房实现/验收：ADR-050；S3 重训：ADR-051）
 5. 当前任务文档：
+   - S3 重训：`docs/20-tasks/S3-retrain.md`（ADR-051 四阶段 + 验收）
    - 固定房：`docs/20-tasks/S3-fixed-arena.md`；实机验收步骤 `docs/40-ops/RUNBOOK.md` §19
    - P4（已完成）：`docs/20-tasks/S2.5-console.md` §7
 6. 证据：
@@ -48,7 +51,8 @@ P3 ✅ 完成（ADR-045~048）
 | 我想知道 | 看哪里 |
 |---|---|
 | 现在做到哪了 | `docs/00-status/STATE.md` |
-| 下一个任务是什么 | `docs/00-status/NEXT.md` |
+| 下一个任务是什么 | `docs/00-status/NEXT.md`（当前：S3 重训阶段 2 待关游戏） |
+| S3 重训做了什么、四阶段与验收 | `docs/20-tasks/S3-retrain.md`；ADR-051；`artifacts/s3_retrain_smoke.json` |
 | 固定房做了什么、怎么实机验收 | `docs/20-tasks/S3-fixed-arena.md`；ADR-044/050；`docs/40-ops/RUNBOOK.md` §19 |
 | P4 做了什么、怎么验收 | `docs/20-tasks/S2.5-console.md` §7；ADR-049；`artifacts/p4_smoke.json` |
 | P3 做了什么、怎么验收 | `docs/20-tasks/S2.5-console.md` §6；`artifacts/p3_smoke.json` |
@@ -70,6 +74,7 @@ P3 ✅ 完成（ADR-045~048）
 | P3 卡片渲染 | `artifacts/p3_cards_render.png` |
 | P4 离线验收 | `artifacts/p4_smoke.json` |
 | 固定房部署备份（回滚用） | `artifacts/deploy_backup/20261217_113010/`（修复前 `45C0300E…`）、`20261217_084534/`（固定房首版 `10F550EA…`）、`20261217_084104/`（固定房之前旧 DLL `72867B96…`） |
+| S3 重训阶段 1 离线验收 | `artifacts/s3_retrain_smoke.json`（8/8 `pass=true`）；回归 `_regr_p2_smoke.json` / `_regr_p3_smoke.json` / `_regr_p4_smoke.json` |
 | 固定房实机验收日志/截图 | 最终验收汇总 `artifacts/fixed_arena_live/20261217_1145_final/acceptance_summary.json`；3 次独立启动日志分别归档 `artifacts/fixed_arena_live/20261217_113350/`、`20261217_1140_tcp_smoke/`、`20261217_1145_final/`；步骤见 RUNBOOK §19 |
 | P2 控制台回归 | `artifacts/p2_console_smoke.json` |
 | S3-C 旧 20 局（作废） | `artifacts/ppo/s3_eval_v2_1501789.json` |
@@ -101,4 +106,6 @@ P3 ✅ 完成（ADR-045~048）
 - ❌ 不要把"DLL 已部署/编译通过"当成固定房验收通过——必须实机确认 20×20 房间 + `arena_escape=0`。
 - ❌ 不要把旧 S3 的 53.5/59.9 当通过。
 - ❌ 不要用 1-1 `Entrance` 房继续训练；先做固定 runtime 房间。
+- ❌ S3 重训阶段 2 不强杀游戏、不在 PID 11128 运行时覆盖 DLL；须用户手动关闭。
+- ❌ 阶段 3 不续用旧 `ckpt_1501789`（学了卡门）、不覆盖旧 eval JSON；新输出走 `artifacts/ppo_retrain/`。
 - ❌ 不要运行时换角色、`QuickRestart` 重置、写存档。

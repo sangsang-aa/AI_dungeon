@@ -4,8 +4,8 @@
 > 每次会话结束更新；新会话先读它，不要靠聊天记录回忆。
 
 - **更新时间**：2026-12-17
-- **当前阶段**：**P3 ✅ → P4 ✅ → 固定战斗房间 ✅（ADR-050 实机验收通过）→ S3 重训待启动**——S3-C 暂定训练失败（卡门 + 门未关）；训练/评估此前暂停，现已解锁；P4 离线验收 `artifacts/p4_smoke.json pass=true` 24/24（ADR-049；P2 10/10、P3 31/31 不回归）；插件任务全部完成；固定房 ADR-050 实现完成、Debug/Release 0 错 0 警、DLL 已部署（SHA256 `8898197B…D4B5303`）；3 次独立启动（PID 13460/9232/11128）base/dims/玩家/3 敌 local 全部一致，截图 + TCP 45s smoke（1155 obs/0 重连/0 arena_escape）通过，fallback/base_not_seeded/EnsureFailed 均 0；汇总 `artifacts/fixed_arena_live/20261217_1145_final/acceptance_summary.json`，见 `docs/20-tasks/S3-fixed-arena.md` §8.2 + RUNBOOK §19
-- **一句话**：P0/P1/P2 + S3-A/B/D 已通过；S3-C 判定失败（卡门 + 门未关，旧数字作废）；P3 ✅（ADR-045~048）、P4 ✅（ADR-049）均完成；固定 runtime 房间 ✅ 实机验收通过（20×20 无门、3 敌交战、3 次独立启动一致、TCP 45s `arena_escape=0`、无 fallback）；S3 重训解锁但尚未开始。历史证据见 `docs/30-reports/S3-report.md` / `docs/30-reports/S3-failure.md` / `docs/00-status/SESSION_LOG.md`。
+- **当前阶段**：**P3 ✅ → P4 ✅ → 固定战斗房间 ✅（ADR-050 实机验收通过）→ S3 重训（ADR-051：阶段 1 ✅ / 阶段 2 🟡 待关游戏部署 / 阶段 3 未训）**——S3-C 暂定训练失败（卡门 + 门未关）；发现 escape/camping 从未进 Python 评估链，ADR-051 先补通路；阶段 1 已完成：C# room 加 additive `fixed`/`escape_count`（version=2 不变）、Python info/eval 接 escape 硬判据、旧 payload 标 unavailable 不计 pass、door_camping 标 N/A；`artifacts/s3_retrain_smoke.json pass=true` 8/8、P2/P3/P4 回归通过、unittest 10/10、Debug/Release 0 错 0 警；**阶段 2 待用户关闭游戏（当前 PID 11128）后部署 Release DLL `4f61a9e0…04efbf` 并实机确认 additive 字段**；阶段 3 从零 100k 分块训练未开始。方案见 `docs/20-tasks/S3-retrain.md` + ADR-051。
+- **一句话**：P0/P1/P2 + S3-A/B/D 已通过；S3-C 判定失败（卡门 + 门未关，旧数字作废）；P3 ✅、P4 ✅、固定房 ✅ 均完成；S3 重训 ADR-051 阶段 1（评估链修复）✅、阶段 2 待部署、阶段 3 未训；旧 PPO 数字仍为历史负结果。历史证据见 `docs/30-reports/S3-report.md` / `docs/30-reports/S3-failure.md` / `docs/00-status/SESSION_LOG.md`。
 
 ---
 
@@ -48,6 +48,7 @@
 | S3-C 复现 / 训练 | ❌ 暂定训练失败（卡门 + 门未关）；20 局已取消 | `docs/20-tasks/S3-C-reproduce.md`、`docs/30-reports/S3-failure.md`；5 局快评发现卡门；相邻房间门未关，模型可跑出 Arena；旧 53.5/59.9 来自随机房间 `(118,132)`，不可复现；新 `(102,11)` OOD |
 | S3-C 调优 / 课程（旧结果） | ❌ 不通过（卡门/不可复现） | 旧 53.524/59.953/0.8928 作废；ADR-040/042/043；详情 `docs/30-reports/S3-failure.md` |
 | S3 固定战斗房间（新方向） | ✅ 实机验收通过（ADR-050） | 3 次独立启动（PID 13460/9232/11128）base=`(263,6)` / dims=`(20,20)` / 玩家 local `(11.25,11.13)` / 3 敌 local 全一致；3 敌交战、death guard + soft reset；截图确认空房；TCP 45s smoke 1155 obs/0 重连/0 `arena_escape`；无 fallback/base_not_seeded/EnsureFailed；DLL SHA256 `8898197B…D4B5303`；汇总 `artifacts/fixed_arena_live/20261217_1145_final/acceptance_summary.json`，见 `docs/20-tasks/S3-fixed-arena.md` §8.2 + RUNBOOK §19 |
+| S3 重训（固定房，ADR-051） | 🟡 阶段 1 ✅ / 阶段 2 待部署 / 阶段 3 未训 | escape/camping 补进评估链：C# room 加 additive `fixed`/`escape_count`（version=2 不变）、Python info/eval 接 escape 硬判据、旧 payload 标 unavailable 不计 pass、door_camping 标 N/A；`artifacts/s3_retrain_smoke.json pass=true` 8/8、P2/P3/P4 回归、unittest 10/10、Debug/Release 0 错 0 警；Release DLL `4f61a9e0…04efbf` 未部署（当前仍 `8898197B…`）；阶段 2 待用户关游戏 PID 11128；阶段 3 从零 100k 分块 + 20 局。见 `docs/20-tasks/S3-retrain.md` |
 
 ---
 

@@ -1122,3 +1122,57 @@
   - 完全不加载 1-1、自建 scene/flow（需新 Unity 资产，成本高，用户明确放到后面）；
   - 训练/TCP 在固定房就绪前开始计时（会把 1-1 场景计入存活）；
   - 游戏运行中强杀进程覆盖 DLL（可能导致存档/进程异常）。
+
+---
+
+## ADR-051 S3 重训：固定房重做训练与评估（escape 进评估链）
+
+- **日期**：2026-12-17
+- **状态**：已采纳（用户就三项设计决策逐项拍板：C# additive 字段 / 从零 100k 分块 / 固定房 door_camping 标 N/A）　**前置**：ADR-050（固定房 ✅）/ ADR-042/043（卡门+逃逸负结果）/ `S3-failure.md` §3.3 / `NEXT.md`
+- **背景**：
+  - 固定房 ADR-050 已实机验收通过（20×20 无门、3 敌、3 次独立启动一致、TCP 45s `arena_escape=0`），环境漏洞从几何上消除，S3 重训解锁。
+  - **关键缺口**：`S3-failure.md` §3.3 / `NEXT.md` 要求 20 局 eval 带 `room_escape_count=0`、`door_camping_ratio<10%`，但现有 `eval_ppo.py` / `train_ppo.py` 的 `s3c_pass` 判据只有 `smp>=45` / `det>=30` / `det/smp>=0.75` / 0 重连 / 0 NaN——escape 与 camping **从未进入 Python 评估链**。C# 侧 `arena_escape` 只写日志（1s 限流），按 ADR-050 明确不进 obs schema。
+  - 若以此现状直接重训，20 局 eval 会在缺字段的情况下再次报“通过”，与旧 S3-C 卡门假阳性同构。必须先补数据通路再训。
+- **决定（三项用户拍板 + 实施约束）**：
+  1. **escape 数据通路 = C# additive 字段（最严谨）**：
+     - 在 C# `BuildObservation` 的 `room` 对象里**新增可选字段**：`fixed`（bool，`ArenaController.IsFixedArenaReady`）、`escape_count`（int，`ArenaController.ArenaEscapeCount`）。房间基点 `base_x/base_y` 已在 obs 中（C# 第 1703–1704 行），**不重复新增**。schema 仍是 `"version":2`，**只加字段、不改既有字段语义/顺序**。
+     - **关键语义**：`_arenaEscapeCount` 是**会话级累计**（进入固定房 Setup 时归零，之后单调递增，不随 SoftReset 归零）。eval 期间只 Setup 一次，故取终值 `escape_count==0` 等价于“该次 eval 全程所有步都在固定房内”，判据更强。
+     - Python `EtgGymEnv._info()` 从 `raw["room"]` 读出 `fixed` / `escape_count` 进 info（additive，不改 obs space 的 grid/scalars/rays 形状）；`evaluate_same_env` 取每局末 `escape_count` 终值记为 `room_escape_count`，写入 eval JSON 与 `s3c_pass`。
+     - **旧 payload 兼容**：字段缺失时 info 里标记 `escape_source="unavailable"`，该局 **不得计入 pass**（不能拿旧 DLL 冒充通过）；新 DLL 全程 `escape_source="additive"`。
+     - 不改 obs space / reward / 动作空间 / ckpt 命名；旧 ckpt 仍可加载（观察空间未变）。
+  2. **训练规模 = 从零 100k 分块探路**：
+     - 不用 `--resume` 旧 `ckpt_1501789`（旧策略学了卡门）；从零 seed `20261108` 起训。
+     - `--timesteps 100000`、`--chunk-size 50000`，每块后 5 det+5 smp quick eval；到 100k 跑 20 局正式 eval，按 §「验收」判据决定是否续训到 500k。
+     - 100k 之后是否续训、以哪个 ckpt 续、续多少，另行决策，不在本 ADR 自动批准。
+  3. **door_camping_ratio = 固定房无门，标 N/A**：
+     - 固定房 `connectedDoors=0`，几何上无门可卡；eval JSON 写 `door_camping_ratio=null` + `door_camping_basis="not_applicable_fixed_arena_no_doors"`。
+     - `s3c_pass` **不含** camping 数值阈值；“是否贴墙低速”不实现（避免误伤正常贴墙躲避）。
+  4. **阶段顺序（一次一个任务，先验收再推进）**：
+     - 阶段 0：补 `S3-failure.md` 实机数据（纯文档，把状态改为“环境漏洞已修复、重训方案见 ADR-051”）。
+     - 阶段 1：C# additive 字段 + Python info/eval 判据 + 离线 smoke（验证新字段解析、旧 payload 兜底、`s3c_pass` 因缺字段为 false）。
+     - 阶段 2：编译 Debug/Release 0 错 0 警 → 备份当前 DLL → **确认游戏关闭**（不强杀）→ 部署 → 校验哈希；再做一次 canonical F4 确认 `fixed=true escape_count=0` 且 obs 无 NaN。
+     - 阶段 3：从零 100k 训练 + 20 局正式 eval，落证据 JSON。
+  5. **DLL 部署协议沿用 ADR-050 §「DLL 部署与编译协议」**：先编译、备份 `artifacts/deploy_backup/<timestamp>/`、确认游戏关闭再覆盖、校验大小+SHA256。当前游戏仍在运行（PID 11128），到阶段 2 时须先请用户关闭。
+  6. **不碰的边界**：不改 obs space 形状 / reward / 存档 / `QuickRestart` / 运行时换角色 / 全局硬房间守卫；主方案必须 canonical F4，fallback 触发即失败。
+- **理由**：
+  - 用户要求“最严谨”的 escape 通路：脚本/日志推断会重蹈“存活时间脱离房间定义”的覆辙，C# 直接报当前房间状态最可信。
+  - 从零 100k 分块是风险最低的开局：先证明 det/smp/escape 健康，再决定是否投入 500k；与既有 50k 块 + quick eval 流程一致。
+  - 固定房无门，camping 阈值失去物理意义；保留字段并标 N/A 既满足 §3.3 的字段存在性，又不引入误判。
+- **后果**：
+  - 修改 `game/EtgGym/Plugin.cs`（additive room 字段）、`python/etg_gym/env.py`（info 读取）、`scripts/eval_ppo.py` + `scripts/train_ppo.py`（`s3c_pass` 加 escape 判据 + JSON 新字段）、新增离线 smoke 脚本。
+  - 需重编译并重部署 `EtgGym.dll`；当前 DLL SHA256 `8898197B…D4B5303` 作为回滚点。
+  - 旧 20 局、旧 ckpt 仍为历史负结果，不覆盖、不改写。
+  - 文档同步：`S3-failure.md` / `STATE.md` / `NEXT.md` / `SESSION_LOG.md` / `RUNBOOK.md`。
+- **验收（20 局正式 eval 的 pass 判据，缺一不可）**：
+  1. `episode_count==20`、`deterministic_count==10`、`sampled_count==10`。
+  2. `smp_mean_survival>=45s`、`det_mean_survival>=30s`、`det_smp_ratio>=0.75`。
+  3. `room_escape_count==0`（20 局全部来自 additive 字段，`escape_source=="additive"`）。
+  4. `door_camping_ratio=null` 且 `door_camping_basis=="not_applicable_fixed_arena_no_doors"`。
+  5. `reconnects==0`、`nonfinite_obs_fields==0`。
+  6. 房间为 canonical 固定房：`room_base=(263,6)`、`dims=(20,20)`；无 `fixed_arena_fallback` / `base_not_seeded` / `EnsureFixedArena FAILED`。
+- **否决的替代**：
+  - Python 侧用房间几何坐标推算越界（不证明 `CurrentRoom`，且要验证坐标换算，用户未选）；
+  - 解析 BepInEx 日志的 `arena_escape`（1s 限流、escape=0 时无行，无法区分真 0 与未检查）；
+  - 续用旧 `ckpt_1501789`（学了卡门）；
+  - 从零直接训 500k / 1M（风险高，用户选 100k 探路）；
+  - 实现贴墙低速 camping 检测（固定房无门、会误伤正常躲避，用户选 N/A）。
