@@ -10,7 +10,7 @@
 ```text
 P3 ✅ 完成（ADR-045~048）
   -> P4 ✅ 完成（ADR-049，最后一个插件任务）
-  -> 固定 runtime 战斗房间（🟡 代码完成 + DLL 已部署；待实机验收，ADR-050）
+  -> 固定 runtime 战斗房间（✅ 实机验收通过，ADR-050）→ S3 重训待启动
   -> S3 重新训练
 ```
 
@@ -20,7 +20,7 @@ P3 ✅ 完成（ADR-045~048）
 - P3 实机显示验收：1 局确定性 eval；policy 1–2 秒出现；`artifacts/p3_live_panel.png`。
 - P4 离线验收：`artifacts/p4_smoke.json` → `pass=true`，24/24；P2 10/10、P3 31/31 不回归。
 - S3-C 当前判定：❌ 失败（卡门 + 门未关；旧 53.5/59.9 作废）。
-- 固定房（ADR-050）：🟡 C# 实现完成，Debug/Release 0 错 0 警；DLL 已部署（2026-12-17，当前 SHA256 `8898197B…D4B5303`，已修 `OnAfterDeserialize` 空引用；回滚备份见证据表）；**待实机复验，未判定通过**。首次实机主方案失败走 fallback，见 `docs/20-tasks/S3-fixed-arena.md` §7。
+- 固定房（ADR-050）：✅ **实机验收通过**（2026-12-17 11:45）——3 次独立启动（PID 13460/9232/11128）base/dims/玩家/3 敌 local 全一致，截图 + TCP 45s smoke（1155 obs/0 重连/0 `arena_escape`）通过，无 fallback；DLL SHA256 `8898197B…D4B5303`。证据 `artifacts/fixed_arena_live/20261217_1145_final/acceptance_summary.json`。C# Debug/Release 0 错 0 警。**S3 重训解锁但本任务未启动**。
 - 固定房间跑通前：不训练、不跑 20 局正式 eval。
 
 ---
@@ -70,7 +70,7 @@ P3 ✅ 完成（ADR-045~048）
 | P3 卡片渲染 | `artifacts/p3_cards_render.png` |
 | P4 离线验收 | `artifacts/p4_smoke.json` |
 | 固定房部署备份（回滚用） | `artifacts/deploy_backup/20261217_113010/`（修复前 `45C0300E…`）、`20261217_084534/`（固定房首版 `10F550EA…`）、`20261217_084104/`（固定房之前旧 DLL `72867B96…`） |
-| 固定房实机验收日志/截图 | 首轮日志已在 `<游戏>\BepInEx\LogOutput.log`（2026-12-17：主方案失败走 fallback）；复验待用户执行，步骤见 RUNBOOK §19 |
+| 固定房实机验收日志/截图 | 最终验收汇总 `artifacts/fixed_arena_live/20261217_1145_final/acceptance_summary.json`；3 次独立启动日志分别归档 `artifacts/fixed_arena_live/20261217_113350/`、`20261217_1140_tcp_smoke/`、`20261217_1145_final/`；步骤见 RUNBOOK §19 |
 | P2 控制台回归 | `artifacts/p2_console_smoke.json` |
 | S3-C 旧 20 局（作废） | `artifacts/ppo/s3_eval_v2_1501789.json` |
 | S3 固定 seed 5 局（作废） | `artifacts/ppo_fixedseed/s3_eval_fixedseed_5ep.json` |

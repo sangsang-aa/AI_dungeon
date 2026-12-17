@@ -974,3 +974,33 @@
 - **文档**：START_HERE / README 导航、STATE / NEXT、S3-fixed-arena（新增 §7）、RUNBOOK §19 的当前哈希与回滚备份全部更新；状态保持🟡待实机复验、未判定通过。
 - **待办**：用户重开游戏走 canonical F4 复验，确认日志有 `[fixed_arena] created ... dims=(20,20) connectedDoors=0` 且无 `EnsureFixedArena FAILED` / fallback；通过后归档日志截图、改状态为 ✅、提交 C# + 文档。若后续步骤再抛异常按新堆栈定位。
 - **教训**：ScriptableObject 运行时构造不要调 `OnAfterDeserialize`（序列化回调，字段默认 null）；编译通过不等于运行时正确，实机是唯一验收。
+
+---
+
+## 2026-12-17 固定房修复后首轮复验（🟡 部分通过）
+
+- **做了什么**：核对当前 `LogOutput.log`（游戏进程 11:31:50 启动，日志截至 11:33）并归档到 `artifacts/fixed_arena_live/20261217_113350/`；生成 `evidence_summary.json`。未改 DLL、未动游戏、未训练/评估。
+- **证据**：2 次 canonical F4，均 `created base=(263,6) dims=(20,20) connectedDoors=0 pits=0 placedObjects=0 roomEvents=0`；`currentRoom==True`；room tag `fixed=True escape=0 fallback=none`；3 敌固定 local，敌弹把 HP 3→0 并触发 death guard + soft reset ok；无 `EnsureFixedArena FAILED` / fallback / base_not_seeded / `arena_escape` 日志。DLL 哈希仍 `8898197B…D4B5303`。
+- **为什么未判通过**：同一进程内只有 2 次 canonical，不满足“重启游戏 3 次”；没有截图证据；本轮无 TCP client，`ValidateArenaMembership()` 没有按 obs step 触发，30–60s `arena_escape=0` 短线 smoke 尚未实测。另有 2 条非致命噪音（`new PrototypeDungeonRoom()` 的 Unity warning；一次 Minimap `IndexOutOfRangeException`，之后 room tag 仍 fixed）。
+- **文档**：`S3-fixed-arena.md` 新增 §8；`STATE.md` / `NEXT.md` 同步为“主方案实机跑通、完整验收未通过”。
+- **下一步（11:40 已更新）**：截图与 TCP 45s smoke 已补齐；仅剩第 3 次独立游戏启动（或用户接受 2 次独立启动 × 2 次 canonical 为等效）。
+
+---
+
+## 2026-12-17 固定房截图 + TCP 45s smoke（ADR-050）
+
+- **做了什么**：用户提供两张实机截图；我归档截图，并连 TCP 8765 跑 `scripts/echo_test.py --duration 45 --no-shoot`。未训练、未 eval、未改 DLL/C#。
+- **结果 / 证据**：`artifacts/fixed_arena_live/20261217_1140_tcp_smoke/`。45s 内 `obs_count=1155`、`reconnects=0`；日志 `TCP client connected` 1 次、`arena_escape=` 0 条；6 次 death intercepted / 6 次 soft reset ok，每次 room tag 仍 `fixed=True escape=0 fallback=none`。玩家 x∈[266.938,280.313]、y∈[10.125,21.313]，全程在房界 [263,283]×[6,26] 内。截图确认空方房、3 敌、上/右/底墙可见；左墙视觉缺失但用户确认有碰撞阻挡。
+- **复现计数**：当前独立启动 11:38:37，2 次 canonical 完全一致（base/local/3 敌）；与 11:31:50 那次独立启动一致，合计 2 次独立启动 × 2 次 canonical = 4 次一致。
+- **判定**：截图与 TCP smoke 两项闭环；ADR-050 原文“重启游戏 3 次”仍差 1 次独立启动。状态维持 🟡，未提交、未进 S3 重训。
+- **下一步**：用户选择严格口径，再做一次独立启动；见下一条。
+
+---
+
+## 2026-12-17 固定房第三次独立启动 → ADR-050 验收通过 ✅
+
+- **做了什么**：用户完全关游戏重开（PID `11128`，11:44:32），Pilot → Foyer → F4。我核对日志、归档并把 STATE/NEXT/S3-fixed-arena/RUNBOOK/START_HERE/README 全部翻为 ✅。
+- **证据**：`artifacts/fixed_arena_live/20261217_1145_final/LogOutput.log`（SHA256 `3D4B6AF1…E79A1`）+ `acceptance_summary.json`。`canonical start` 1 次、`created base=(263,6) dims=(20,20) connectedDoors=0 pits=0 placedObjects=0 roomEvents=0`、`teleported center local=(11.25,11.13) currentRoom==True`、`fixed=True escape=0 fallback=none`、3 敌 local 与前两次完全一致；fallback/base_not_seeded/arena_escape/EnsureFailed 均 0。
+- **判定**：3 次独立启动（PID 13460/9232/11128）全部一致；截图 + TCP 45s smoke 已过；ADR-050 §3 全项通过。固定房任务 ✅，**S3 重训解锁但未启动**。
+- **边界**：本任务不改 C#/DLL、不训练、不跑 20 局 eval；只做验收、归档、文档同步与提交。
+- **下一步（不在本任务）**：S3 重训——先补 `S3-failure.md` 实机数据，再在固定房重做训练/评估。

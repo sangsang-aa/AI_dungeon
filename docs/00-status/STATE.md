@@ -4,8 +4,8 @@
 > 每次会话结束更新；新会话先读它，不要靠聊天记录回忆。
 
 - **更新时间**：2026-12-17
-- **当前阶段**：**P3 ✅ → P4 ✅ → 固定战斗房间（🟡 代码完成 + DLL 已部署，待实机验收）**——S3-C 暂定训练失败（卡门 + 门未关）；训练/评估继续暂停；P4 离线验收 `artifacts/p4_smoke.json pass=true` 24/24（ADR-049；P2 10/10、P3 31/31 不回归）；插件任务全部完成；固定房 ADR-050 实现完成、Debug/Release 0 错 0 警、DLL 已部署（当前 SHA256 `8898197B…D4B5303`，已修 `OnAfterDeserialize` 空引用；回滚备份 `artifacts/deploy_backup/20261217_113010/`），**待用户实机复验，未判定通过**——首轮实机主方案失败走 fallback（`EnsureFixedArena FAILED: Object reference...`），见 `docs/20-tasks/S3-fixed-arena.md` §7 + RUNBOOK §19
-- **一句话**：P0/P1/P2 + S3-A/B/D 已通过；S3-C 判定失败（卡门 + 门未关，旧数字作废）；P3 ✅（ADR-045~048）、P4 ✅（ADR-049）均完成；固定 runtime 房间代码完成 + DLL 部署完成，🟡 待实机验收（canonical F4 → 20×20 无门空房 + 3 敌 + `arena_escape=0`），通过后才能进 S3 重训。历史证据见 `docs/30-reports/S3-report.md` / `docs/30-reports/S3-failure.md` / `docs/00-status/SESSION_LOG.md`。
+- **当前阶段**：**P3 ✅ → P4 ✅ → 固定战斗房间 ✅（ADR-050 实机验收通过）→ S3 重训待启动**——S3-C 暂定训练失败（卡门 + 门未关）；训练/评估此前暂停，现已解锁；P4 离线验收 `artifacts/p4_smoke.json pass=true` 24/24（ADR-049；P2 10/10、P3 31/31 不回归）；插件任务全部完成；固定房 ADR-050 实现完成、Debug/Release 0 错 0 警、DLL 已部署（SHA256 `8898197B…D4B5303`）；3 次独立启动（PID 13460/9232/11128）base/dims/玩家/3 敌 local 全部一致，截图 + TCP 45s smoke（1155 obs/0 重连/0 arena_escape）通过，fallback/base_not_seeded/EnsureFailed 均 0；汇总 `artifacts/fixed_arena_live/20261217_1145_final/acceptance_summary.json`，见 `docs/20-tasks/S3-fixed-arena.md` §8.2 + RUNBOOK §19
+- **一句话**：P0/P1/P2 + S3-A/B/D 已通过；S3-C 判定失败（卡门 + 门未关，旧数字作废）；P3 ✅（ADR-045~048）、P4 ✅（ADR-049）均完成；固定 runtime 房间 ✅ 实机验收通过（20×20 无门、3 敌交战、3 次独立启动一致、TCP 45s `arena_escape=0`、无 fallback）；S3 重训解锁但尚未开始。历史证据见 `docs/30-reports/S3-report.md` / `docs/30-reports/S3-failure.md` / `docs/00-status/SESSION_LOG.md`。
 
 ---
 
@@ -47,7 +47,7 @@
 | S3 报告 / Demo A 收尾 | ❌ Demo A 未通过（卡门 + 门未关）；报告保留为负结果 | `docs/30-reports/S3-report.md`、`docs/30-reports/S3-failure.md`；ADR-041/042/043；NEXT 后续（S3 重训） |
 | S3-C 复现 / 训练 | ❌ 暂定训练失败（卡门 + 门未关）；20 局已取消 | `docs/20-tasks/S3-C-reproduce.md`、`docs/30-reports/S3-failure.md`；5 局快评发现卡门；相邻房间门未关，模型可跑出 Arena；旧 53.5/59.9 来自随机房间 `(118,132)`，不可复现；新 `(102,11)` OOD |
 | S3-C 调优 / 课程（旧结果） | ❌ 不通过（卡门/不可复现） | 旧 53.524/59.953/0.8928 作废；ADR-040/042/043；详情 `docs/30-reports/S3-failure.md` |
-| S3 固定战斗房间（新方向） | 🟡 代码完成 + DLL 部署完成；首轮实机失败已修，待复验（未判定通过） | ADR-044 方向 / ADR-050 实现；`EnsureFixedArena` 曾误调 `OnAfterDeserialize` 致空引用、主方案失败走 fallback，已删该行修复；Debug/Release 0 错 0 警；DLL 79872B 当前 SHA256 `8898197B…D4B5303`，备份 `artifacts/deploy_backup/20261217_113010/`；首轮日志铁证 + 复验清单 `docs/20-tasks/S3-fixed-arena.md` §7 + RUNBOOK §19 |
+| S3 固定战斗房间（新方向） | ✅ 实机验收通过（ADR-050） | 3 次独立启动（PID 13460/9232/11128）base=`(263,6)` / dims=`(20,20)` / 玩家 local `(11.25,11.13)` / 3 敌 local 全一致；3 敌交战、death guard + soft reset；截图确认空房；TCP 45s smoke 1155 obs/0 重连/0 `arena_escape`；无 fallback/base_not_seeded/EnsureFailed；DLL SHA256 `8898197B…D4B5303`；汇总 `artifacts/fixed_arena_live/20261217_1145_final/acceptance_summary.json`，见 `docs/20-tasks/S3-fixed-arena.md` §8.2 + RUNBOOK §19 |
 
 ---
 
@@ -60,7 +60,7 @@
 | PPO deterministic | ❌ 53.524s（旧随机房间/卡门，不可复现） | — | `s3_eval_v2_1501789.json`（10 局，已作废） |
 | PPO sampled | ❌ 59.953s（旧随机房间/卡门，不可复现） | — | 同上（10 局，已作废） |
 
-**结论：Demo A 未通过。** 旧 PPO 数字来自随机房间 `(118,132)`，且用户确认存活方式是**卡门/奖励作弊**，不能作为 pass；`(11,84)` 的 41.8/55.4 也是 OOD 快评，同样不算。当前模型暂定为训练失败；P3/P4 插件均已完成；固定房代码完成 + DLL 已部署但**实机未验收**，等实机确认 20×20 房间与 `arena_escape=0` 后再重新修复训练与评估。
+**结论：Demo A 未通过。** 旧 PPO 数字来自随机房间 `(118,132)`，且用户确认存活方式是**卡门/奖励作弊**，不能作为 pass；`(11,84)` 的 41.8/55.4 也是 OOD 快评，同样不算。当前模型暂定为训练失败；P3/P4 插件均已完成；固定房 ✅ 实机验收通过（20×20 无门、3 敌、3 次独立启动一致、TCP 45s `arena_escape=0`），S3 重训解锁但尚未开始。
 
 ---
 

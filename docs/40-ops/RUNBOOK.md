@@ -460,14 +460,15 @@ cd D:\AI_dungen
 
 ## 19. 固定 runtime 战斗房间实机验收（ADR-044 方向 / ADR-050）
 
-> 🟡 **代码完成 + DLL 已部署，待实机验收，未判定通过**。本节只有手工实机步骤，没有离线 smoke——依赖 Unity 运行时行为。
-> 完整方案与实现记录见 `docs/20-tasks/S3-fixed-arena.md` §5/§6；编译通过 ≠ 运行时正确，必须实机核对。
+> ✅ **ADR-050 实机验收通过（2026-12-17 11:45）**：3 次独立启动一致 + 截图 + TCP 45s smoke；证据 `artifacts/fixed_arena_live/20261217_1145_final/acceptance_summary.json`。本节只有手工实机步骤，没有离线 smoke——依赖 Unity 运行时行为。
+> 完整方案与实现记录见 `docs/20-tasks/S3-fixed-arena.md` §5/§6/§8；编译通过 ≠ 运行时正确，必须实机核对。
 
 **前置（已由 AI 完成，2026-12-17）**
 - Debug/Release 均 0 error 0 warning；游戏关闭后部署 Release 到 `<游戏>\BepInEx\plugins\EtgGym\EtgGym.dll`：
   - 大小 `79872` bytes，SHA256 `8898197BB29371C47856AEADD3B49AB3BF2623C48283B0C335D1D6E31D4B5303`（已修 `OnAfterDeserialize` 空引用）；
   - 回滚备份：`artifacts\deploy_backup\20261217_113010\`（修复前 `45C0300E…E2B71E6`）、`20261217_084534\`（固定房首版 `10F550EA…5986`）、`20261217_084104\`（固定房之前旧 DLL `72867B96…`）。
   - **首轮实机（2026-12-17）主方案失败**：旧 DLL `45C0300E…` 因 `EnsureFixedArena` 误调 `OnAfterDeserialize` 抛空引用，6 次均走 `fixed_arena_fallback=seal_entrance`，玩家留在 1-1 Entrance（截图为带祭坛雕像的旧房）。已修并重新部署，务必确认日志无 fallback 再验。
+  - **修复后首轮复验（2026-12-17 11:33）**：当前 DLL 出现 2 次 canonical F4，均 `created ... dims=(20,20) connectedDoors=0 pits=0 placedObjects=0 roomEvents=0`、`fixed=True fallback=none`、3 敌交战；证据 `artifacts/fixed_arena_live/20261217_113350/`。仍缺 3 次独立重启、截图与 TCP 下短线 smoke，**不算完整通过**。
 - 若需回滚：先关闭游戏，把备份 DLL 覆盖回去并校验哈希。
 
 **操作步骤（canonical 唯一入口，必须从 Foyer 开始）**
@@ -494,7 +495,7 @@ cd D:\AI_dungen
 
 **画面核对**：空 20×20 方房、玩家在名义中心 `(10,10)`、3 个 Bullet Kin 交战、无门/障碍/道具。
 
-**30–60s 短线 smoke**：静置不动，确认日志 `arena_escape` 始终 `0`、敌人持续交战、玩家未离开房间。
+**30–60s 短线 smoke**：必须让 Python env / echo 客户端连上 TCP 8765（日志出现 client connected），这样 `BuildObservation → ValidateArenaMembership` 才会按 obs step 跑；期间确认日志 `arena_escape` 始终 `0`、敌人持续交战、玩家未离开房间。仅静置游戏、无 TCP 客户端时 `escape=0` 只是静态快照，**不算 smoke 通过**。
 
 **判定**：全部满足才把固定房状态改为 ✅；任一 fallback 触发即判主方案失败（46×33 fallback 房不算 20×20 通过）。
 **之后**：归档日志/截图 → 更新 STATE/NEXT → 才允许进入 S3 重训与 20 局正式 eval。

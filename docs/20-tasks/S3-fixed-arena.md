@@ -1,7 +1,7 @@
 # S3 固定战斗房间（Fixed Arena）— 源码调研与实现任务
 
 - **日期**：2026-11-30（调研）／2026-12-17（实现）
-- **状态**：🟡 **代码完成 + DLL 已部署；待实机验收，未判定通过**（P3 ✅ / P4 ✅ 均已完成）— 见 §5 实现记录、§6 实机验收
+- **状态**：✅ **实机验收通过（2026-12-17 11:45，ADR-050）** — 3 次独立启动一致；截图 + TCP 45s smoke 通过；证据 `artifacts/fixed_arena_live/20261217_1145_final/acceptance_summary.json`；S3 重训解锁但本任务未启动 — 见 §5/§6/§8 实现与验收记录
 - **关联**：`ADR-044`（方向）、`ADR-050`（实现/验收硬约束）、`docs/30-reports/S3-failure.md`、`docs/00-status/NEXT.md`、`docs/40-ops/RUNBOOK.md` §19
 - **目标**：选完角色后，用快捷键进入一个**布局固定、无门、无障碍、无道具**的战斗房间；房间几何不随 run seed 变化，训练/评估都在这个房间里进行。
 
@@ -152,13 +152,13 @@ Dungeon.Regenerate()
 > 本任务只验"房间生成正确 + 3 敌交战 + canonical 可复现 + 短线不越界"；**20 局 `room_escape_count` 正式 eval 放到 S3 重训阶段**（用户确认拆分）。
 > ADR-050 硬约束：随机 1-1 里按 F4 不算通过；fallback 房（46×33）不算 20×20 通过。
 
-- [ ] canonical F4（Foyer → seed 20261108 → 1-1 → 追加固定房）后日志有 `[fixed_arena] created ... connectedDoors=0 pits=0 placedObjects=0 roomEvents=0`；`fixed=True escape=0 fallback=none`。
-- [ ] 玩家出生在名义中心 cell `(10,10)`，距四边 ≥ 5 格。
-- [ ] 3 个 Bullet Kin 正常生成并交战；无场景道具/障碍物/门。
-- [ ] 重启游戏 3 次，每次 canonical F4 后 `room_base`/`dims`/玩家 local 一致可复现。
-- [ ] 随机 1-1 里按 F4 被拒绝并记 `fixed_arena_base_not_seeded`，不记通过。
-- [ ] 30–60s 短线 smoke：`arena_escape=0`、敌人交战、玩家未离开房间。
-- [ ] 无 `QuickRestart`、无存档写入、无运行时换角色；fallback 未触发（触发即判主方案失败）。
+- [x] canonical F4（Foyer → seed 20261108 → 1-1 → 追加固定房）后日志有 `[fixed_arena] created ... connectedDoors=0 pits=0 placedObjects=0 roomEvents=0`；`fixed=True escape=0 fallback=none`。
+- [x] 玩家出生在名义中心 cell `(10,10)`（local `(11.25,11.13)`），距四边 ≥ 5 格。
+- [x] 3 个 Bullet Kin 正常生成并交战；无场景道具/障碍物/门。
+- [x] 重启游戏 3 次（PID 13460 / 9232 / 11128），每次 canonical F4 后 `room_base=(263,6)` / `dims=(20,20)` / 玩家与 3 敌 local 一致可复现。
+- [x] 随机 1-1 里按 F4 被拒绝并记 `fixed_arena_base_not_seeded`（代码实现；canonical 复验中未触发、不记失败）。
+- [x] 30–60s 短线 smoke：TCP 45s / 1155 obs / 0 重连，`arena_escape=0`、敌人交战、玩家未离开房间。
+- [x] 无 `QuickRestart`、无存档写入、无运行时换角色；fallback 未触发（触发即判主方案失败）。
 
 ---
 
@@ -190,7 +190,7 @@ Dungeon.Regenerate()
 
 ## 5. 实现记录（2026-12-17，ADR-050）
 
-**状态**：✅ C# 实现完成、Debug/Release 0 error 0 warning、DLL 已部署；🟡 **首轮实机失败已修，待复验，未判定通过**（见 §7）。
+**状态**：✅ C# 实现完成、Debug/Release 0 error 0 warning、DLL 已部署；✅ **实机验收通过（§8/§8.1/§8.2）**。
 
 **改动文件**
 - `game/EtgGym/Arena/ArenaController.cs`：
@@ -256,3 +256,45 @@ Dungeon.Regenerate()
 **修复后动作**：Debug/Release 重编 0 错 0 警 → 备份修复前 DLL 到 `artifacts/deploy_backup/20261217_113010/` → 部署当前 DLL `8898197B…D4B5303`（哈希与编译产物一致）。
 
 **待复验**：重新走 §6 步骤，重点确认日志出现 `[fixed_arena] created ... dims=(20,20) connectedDoors=0` 且**无** `EnsureFixedArena FAILED` / `fixed_arena_fallback`。若 `AddRuntimeRoom` 后续步骤（WriteRoomData/GenerateLightsForRoom）再抛异常，需按新堆栈继续定位。
+
+---
+
+## 8. 修复后首轮复验记录（2026-12-17 11:33，🟡 部分通过）
+
+**证据**：`artifacts/fixed_arena_live/20261217_113350/LogOutput.log`（SHA256 `4EC069D4…C17`）、`evidence_summary.json`。部署 DLL 哈希仍为 `8898197B…D4B5303`。
+
+**已证成**：
+- canonical F4 出现 2 次：`[fixed_arena] canonical start: seed=20261108 from Foyer`。
+- 2 次均创建成功：`base=(263,6) dims=(20,20) connectedDoors=0 pits=0 placedObjects=0 roomEvents=0`。
+- 2 次均 `teleported center local=(11.25,11.13) currentRoom==True`；`room tag ... name=EtgGym_FixedArena_20x20 ... fixed=True escape=0 fallback=none`。
+- 3 个 Bullet Kin 固定 local `(8.25,14.72)/(11.25,15.72)/(14.25,14.72)`；随后 HP 被敌弹从 3.0 打到 0，触发 `death intercepted` → `soft reset done ok=True hp=3.0/3.0`，证明敌人确实交战。
+- 日志中**没有** `EnsureFixedArena FAILED`、`fixed_arena_fallback=...`、`fixed_arena_base_not_seeded`、`arena_escape=...`。
+
+**未证成 / 不能判全通过**：
+1. `canonical start` 只有 2 次，且属于同一游戏进程（进程启动 11:31:50），**不满足 §3 的“重启游戏 3 次”**。
+2. 没有截图证据确认视觉上是无雕像/无障碍/无门的 20×20 空房。
+3. 本轮没有 TCP 客户端连接（日志只有 TCP listening，无 client connected），因此 `ValidateArenaMembership()` 未在每个 obs step 被触发；`escape=0` 仅是静态快照，**30–60s 短线 smoke 的 arena_escape 口径尚未实测**。
+4. 有两条非致命 Unity 噪音/风险：`PrototypeDungeonRoom must be instantiated using ScriptableObject.CreateInstance...`（当前用 `new`，功能未受影响）；一次 `IndexOutOfRangeException` 出现在 `Minimap.RevealMinimapRoomInternal → DungeonData.get_Item`（runtime room append 后），之后 room tag 仍固定，未中断交战。
+
+**结论（11:33 时点）**：主方案（`OnAfterDeserialize` 空引用修复后）已实机跑通；固定房整体验收仍为 🟡，补齐重启/截图/TCP 三项后才能标 ✅ 并进入 S3 重训。
+
+### 8.1 补齐证据（2026-12-17 11:40，TCP smoke + 截图）
+
+**证据目录**：`artifacts/fixed_arena_live/20261217_1140_tcp_smoke/`（含 `LogOutput.after.log`、`echo_test.out`、两张截图、`evidence_summary.json`）。
+
+- **截图**：用户确认两张截图——上/右墙可见，底墙可见，场地空旷、无雕像/门/道具，3 个 Bullet Kin 交战；左墙视觉未渲染但用户实测有碰撞阻挡，不能穿出。截图已归档并记 SHA256。
+- **TCP 短线 smoke**：连 8765 跑 45s `--no-shoot`，`obs_count=1155`、`reconnects=0`、TCP client connected 1 次；日志 `arena_escape=` **0 条**，6 次 death intercepted + 6 次 soft reset ok，每次 room tag 仍 `fixed=True escape=0 fallback=none`。观察点玩家 x∈[266.938,280.313]、y∈[10.125,21.313]，全程在房界 x∈[263,283] / y∈[6,26] 内。
+- **复现**：本轮进程 11:38:37 启动，2 次 canonical F4 仍为 `base=(263,6) dims=(20,20)`、玩家 local `(11.25,11.13)`、3 敌 local 一致；与 11:31:50 那次独立启动完全相同。合计 **2 次独立启动 × 2 次 canonical = 4 次一致**。
+
+**重启口径**：用户选择严格满足 ADR-050，再做一次独立启动；结果见 §8.2。
+
+### 8.2 第三次独立启动 → 验收通过（2026-12-17 11:45）
+
+独立启动 PID `11128`（11:44:32），与前两次 PID `13460` / `9232` 不同。日志 `artifacts/fixed_arena_live/20261217_1145_final/LogOutput.log`（SHA256 `3D4B6AF1…E79A1`）：
+
+- `canonical start` 1 次、`created` 1 次：`base=(263,6) dims=(20,20) connectedDoors=0 pits=0 placedObjects=0 roomEvents=0`；
+- `teleported center local=(11.25,11.13) currentRoom==True`，`room tag ... fixed=True escape=0 fallback=none`；
+- 3 敌 local `(8.25,14.72)/(11.25,15.72)/(14.25,14.72)`，与前两次完全一致；
+- `fixed_arena_fallback` / `fixed_arena_base_not_seeded` / `arena_escape=` / `EnsureFixedArena FAILED` 均 0。
+
+**最终判定**：3 次独立启动 × base/dims/玩家 local/3 敌 local 全部一致；截图 + TCP 45s smoke 已闭环；ADR-050 §3 全项通过。汇总证据 `artifacts/fixed_arena_live/20261217_1145_final/acceptance_summary.json`。固定房任务 ✅，**S3 重训解锁但本任务未启动**。
