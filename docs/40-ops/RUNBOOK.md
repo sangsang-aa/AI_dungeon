@@ -787,4 +787,6 @@ echo "EVAL_EXIT=$?"
 
 **Stage 1 实测（2026-12-18，❌ 未过门）**：`s3_eval_wall_escape_20ep.json` exit=1、frozen_split=20、escape=0+additive、0 重连/NaN/roll。det pinned 67.01%→32.67%，贴墙命中 42→21（-50%），wrapper 改写 det 729 / smp 236 步；但 det_median 仅 17.455→17.515s（+0.34%），smp 21.106→18.577s（-11.98%），总命中未降且非墙带命中 det 5→28 / smp 9→28。DET 熵 0.9783→1.172、单动作比 0.6449→0.5209、方向变化 8.9→40.8。预注册门 2/4（仅贴墙命中减半过），整体失败；证据 `artifacts/adr060_wall_escape/adr060_stage1_ab_diagnosis.json`。**Stage 2/3 未授权，不加 reward 权重、不重训。**
 
+**伤害搬场诊断 + ADR-061 草案（2026-12-18）**：`damage_relocation_diagnosis.json` 显示非 pinned 命中 det 5→28 / smp 9→28，47/56 在 local x≥12，改写步后 3 步命中 80/952=8.4%（全程 2.0%，4.24×），命中前弹幕≈0.8m。纯几何脱离不够；ADR-061 草案建议先做威胁感知 wrapper 20 局 A/B 过门，再考虑 `wall+threat` obs 从零重训，reward/ent_coef 不动。
+
 **禁止**：墙边停留终止/强惩罚进 reward 或 termination（只做 additive 诊断）、覆盖旧证据、用末次 ckpt 或单次 quick eval 宣称 DET 恢复。
