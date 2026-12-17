@@ -501,3 +501,65 @@ cd D:\AI_dungen
 **之后**：归档日志/截图 → 更新 STATE/NEXT → 才允许进入 S3 重训与 20 局正式 eval。
 
 > 边界：本任务不训练、不跑 20 局 eval、不碰 obs schema/reward/存档/QuickRestart/运行时换角色；F4 在随机 1-1 里按不会生效（设计如此，防不可复现）。
+
+> ⚠️ **DLL 状态更新（ADR-051 阶段 2，2026-12-17 12:08）**：上面 §19 的 `8898197B…` 是固定房验收时的 DLL。S3 重训阶段 1 给 obs 加了 additive `fixed`/`escape_count` 字段，**当前已部署 Release `4f61a9E0…`**（实际 SHA256 `4f61a9e0ddf1bb90f3ee4b2d967fd1ed5c170b1968faee36d27c013def04efbf`），旧版 `8898197B…` 备份在 `artifacts\deploy_backup\20261217_120818\`。当前 DLL **待实机确认 `fixed=true escape_count=0`**（见 §21）。当前部署一律以 `STATE.md` 顶部为准。
+
+---
+
+## 20. 启动快捷键：控制台 / 训练一键启动器（ADR-052）
+
+> ✅ 启动器已实现，`artifacts/launcher_smoke.json` 离线验收 `pass=true` 7/7（不启动训练、不连端口）。桌面 `.lnk` 需**用户本地**生成一次——沙箱/AI 环境禁止 COM 实例化，无法代生成。
+
+**项目内脚本（已纳入 git）**
+
+| 文件 | 作用 |
+|---|---|
+| `scripts\launch_console.bat` | 相对自身定位仓库根 + `.venv`，启动只读控制台 `console.py`；额外参数透传（如 `--window-pos 1920,0`） |
+| `scripts\launch_train.bat` | 同样定位仓库根，启动 `train_ppo.py`，固定 `--timesteps 100000 --out artifacts\ppo --seed 20261108 --timescale 2 --record`，**无 `--resume` / 无 `--stop-file`**；额外参数透传 |
+| `scripts\create_shortcuts.ps1` | 生成桌面 `.lnk`；`-Preview` 只打印计划、不写文件（离线验收用） |
+
+**生成桌面快捷方式（用户本地跑一次）**
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\create_shortcuts.ps1
+```
+
+生成结果（默认当前用户桌面 `C:\Users\zh180\Desktop`）：
+
+| 快捷方式 | 全局热键 | 指向 |
+|---|---|---|
+| `EtGym Console.lnk` | `Ctrl+Alt+C` | `launch_console.bat` |
+| `EtGym Train.lnk` | `Ctrl+Alt+T` | `launch_train.bat` |
+
+可指定其它目录：`-DesktopDir "D:\SomeDir"`。重复运行幂等（覆盖同名 `.lnk`）。不写注册表、不开机自启。
+
+**离线验收（可重复跑）**
+
+```text
+.\.venv\Scripts\python.exe .\scripts\launcher_smoke.py --out artifacts\launcher_smoke.json
+```
+
+**边界（务必遵守）**
+- 训练快捷键（`Ctrl+Alt+T`）是**外部 CLI 训练**（不带 `--stop-file`），不受控制台 Stop 控制，且**独占 TCP 8765**——按下前确保没有其它控制台/训练占用 8765。
+- 按训练快捷键前须满足 ADR-051 前置：游戏处于 canonical 固定房（Foyer→Pilot→F4）、阶段 2 additive 字段实机验证通过（`fixed=true escape_count=0` 无 NaN）。启动器**不自动检查** Unity 状态（.bat 无法可靠判断），由使用人负责。
+- 游戏全屏时全局热键可能被吞；回退方式为双击桌面图标。
+- 热键组合若与其它软件冲突，改 `.lnk` 属性或双击图标，不影响项目。
+
+---
+
+## 21. S3 重训阶段 2：additive 字段实机确认（ADR-051）
+
+> 前置：§20 的 DLL 已是 `4f61a9e0…`（含 additive `fixed`/`escape_count`）；阶段 1 离线 smoke 8/8 通过。**本步只确认新字段在真实 obs 里出现且正确，不训练。**
+
+```text
+1. 启动游戏 → Pilot → Foyer → 按 F4（canonical 固定房）
+2. 连一个只读客户端让 BuildObservation 跑起来（如 .\.venv\Scripts\python.exe .\scripts\echo_test.py --duration 20 --no-shoot）
+3. 检查 <游戏>\BepInEx\LogOutput.log 与遥测/obs：
+   - room.fixed == true
+   - room.escape_count == 0
+   - obs 各字段有限（无 NaN/Inf）
+   - 无 fixed_arena_fallback / base_not_seeded / EnsureFixedArena FAILED
+4. 通过后才允许进入阶段 3：从零 100k（可用 Ctrl+Alt+T 或 §11 命令）+ 20 局正式 eval
+```
+
+**判定**：字段齐全且正确才把阶段 2 标 ✅；缺失/NaN/走 fallback 即停，回退到 `8898197B…`（备份在 `artifacts\deploy_backup\20261217_120818\`）并排查。

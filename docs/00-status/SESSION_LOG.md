@@ -1015,3 +1015,15 @@
 - **判定**：阶段 1 ✅；状态 🟡（阶段 2 部署待用户关游戏，阶段 3 未训）。**未训练、未跑 20 局 eval、未覆盖旧证据、未动已部署 DLL。**
 - **边界**：游戏 PID 11128 仍运行，按 ADR-051 不强杀；当前已部署 DLL 仍 `8898197B…`。
 - **下一步**：请用户关闭游戏 → 备份当前 DLL → 部署 Release `4f61a9e0…04efbf` → 校验哈希 → 用户 canonical F4 确认 `fixed=true escape_count=0` 无 NaN/fallback → 再开阶段 3 从零 100k。详见 `docs/20-tasks/S3-retrain.md`。
+
+---
+
+## 2026-12-17 ADR-052 启动快捷键 + S3 重训阶段 2 部署
+
+- **做了什么**：用户先问“训练启动/控制台启动整个快捷键”，经两项拍板（桌面快捷方式+全局热键 / 训练快捷键固化 ADR-051 从零 100k）落盘 ADR-052；随后要求“继续完成未完成的任务”，我推进阶段 2 部署 + 快捷键实现。
+- **阶段 2 部署**：确认游戏已关闭（无 EtG 进程）；旧 DLL `8898197B…` 备份到 `artifacts/deploy_backup/20261217_120818/`；Release `4f61a9e0…04efbf` 部署到游戏目录并校验 SHA256 一致。**仍待用户重开 canonical F4 实机确认 `fixed=true escape_count=0` 无 NaN/fallback**（RUNBOOK §21），未判通过。
+- **ADR-052 实现**：新增 `scripts/launch_console.bat` / `launch_train.bat` / `create_shortcuts.ps1`（含 `-Preview`）。训练快捷键固化 `--timesteps 100000 --out artifacts\ppo --seed 20261108 --timescale 2 --record`，无 `--resume`/无 `--stop-file`（外部 CLI 训练，不占控制台 Stop）。修过两个坑：`.bat` 的 `if` 块内 `echo` 括号导致 cmd 语法错误（已去括号）；WScript `HotKey` 要用 `"Ctrl+Alt+C"` 文本而非 `^%c`（已改）。
+- **证据**：`artifacts/launcher_smoke.json pass=true` 7/7（静态检查 + PS `-Preview`，不启动训练、不连 8765）；两个启动器从任意 cwd 经 cmd.exe 跑 `--help` 正常。
+- **限制**：当前沙箱禁 COM 实例化，**无法代生成桌面 `.lnk`**；用户需本地跑 `powershell -File .\scripts\create_shortcuts.ps1`（幂等，不写注册表/不自启）。生成 Ctrl+Alt+C 控制台 / Ctrl+Alt+T 训练两个快捷方式。
+- **判定**：ADR-052 实现完成 ✅（离线验收过，桌面图标待用户本地生成）；S3 阶段 2 🟡（DLL 已部署，待实机验证）；阶段 3 未训。**本轮未训练、未跑 20 局 eval、未碰 obs/reward/存档。**
+- **下一步**：用户本地生成桌面图标 + 重开游戏 F4 确认 additive 字段 → 阶段 3 从零 100k（可用 Ctrl+Alt+T）+ 20 局正式 eval。

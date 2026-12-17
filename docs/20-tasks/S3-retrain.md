@@ -3,7 +3,7 @@
 > 唯一方案：`docs/00-status/DECISIONS.md` ADR-051。本文件记录阶段划分、验收判据与实施证据。
 > 前置：固定房 ADR-050 ✅ 实机验收通过；旧 S3-C 卡门/逃逸判失败（`docs/30-reports/S3-failure.md`）。
 
-- **状态**：🟡 **阶段 1 完成（代码 + 离线验收）；阶段 2 部署待用户关游戏；阶段 3 训练未开始**
+- **状态**：🟡 **阶段 1 完成（代码 + 离线验收）；阶段 2 DLL 已部署、待用户实机确认 additive 字段；阶段 3 训练未开始**（另 ADR-052 启动快捷键 ✅ 已实现，见 RUNBOOK §20）
 - **更新**：2026-12-17
 
 ---
@@ -44,18 +44,18 @@
 **验收（全部通过）**
 - `scripts/s3_retrain_smoke.py` → `artifacts/s3_retrain_smoke.json` `pass=true` **8/8**：新字段解析 / 旧 payload 兜底 / 半字段兜底 / additive 零逃逸聚合 / additive 逃逸聚合 / unavailable 不通过 / 两个 `s3c_pass` 判据含 escape 项 / C# additive 字段与 version=2。
 - 回归：`p2_smoke`、`p3_smoke`、`p4_smoke` 均 `pass=true`；`unittest` 10/10；Python `py_compile` 通过。
-- 编译 Debug/Release 均 **0 错 0 警**；Release DLL `4f61a9e0…04efbf`（未部署）。
+- 编译 Debug/Release 均 **0 错 0 警**；Release DLL `4f61a9e0…04efbf`（阶段 2 已部署）。
 
-### 阶段 2：编译产物部署 + 实机确认（🟡 待用户关游戏）
+### 阶段 2：编译产物部署 + 实机确认（🟡 DLL 已部署，待实机验证）
 
-**协议（ADR-050 §DLL 部署 + ADR-051 §决定 5）**
-1. 备份当前已部署 DLL（SHA256 `8898197B…D4B5303`）到 `artifacts/deploy_backup/<timestamp>/`；
-2. **确认游戏关闭**——当前 PID 11128 仍在运行，**不强杀**，请用户手动关闭；
-3. 覆盖部署 Release DLL（`4f61a9e0…04efbf`）到 `<游戏>\BepInEx\plugins\EtgGym\EtgGym.dll`，校验大小 + SHA256 一致；
-4. 用户重启游戏 → Pilot → Foyer → F4 canonical；
-5. 核对日志：新 obs 含 `fixed=true escape_count=0`、无 NaN、无 fallback/base_not_seeded/EnsureFailed；房间仍 20×20。
+**执行情况（2026-12-17 12:08）**
+1. ✅ 游戏已关闭（无 EtG 进程，不强杀）；
+2. ✅ 旧 DLL `8898197B…D4B5303` 备份到 `artifacts/deploy_backup/20261217_120818/EtgGym.dll`（+ `.pdb`）；
+3. ✅ Release `4f61a9e0…04efbf` 已部署到 `<游戏>\BepInEx\plugins\EtgGym\EtgGym.dll`，SHA256 校验一致；
+4. ⬜ **待用户**重启游戏 → Pilot → Foyer → F4 canonical；
+5. ⬜ **待用户/AI** 核对日志：新 obs 含 `fixed=true escape_count=0`、无 NaN、无 fallback/base_not_seeded/EnsureFailed；房间仍 20×20（步骤见 RUNBOOK §21）。
 
-**验收**：部署哈希一致 + 实机日志确认 additive 字段生效且为 0。未通过则回滚备份 DLL。
+**验收**：部署哈希一致 ✅；仍缺实机日志确认 additive 字段生效且为 0。未通过则回滚 `artifacts/deploy_backup/20261217_120818/`。
 
 ### 阶段 3：从零 100k 训练 + 20 局正式 eval（未开始）
 
@@ -88,6 +88,6 @@
 | ADR-051 | `docs/00-status/DECISIONS.md` ADR-051 |
 | 阶段 1 离线 smoke | `artifacts/s3_retrain_smoke.json`（8/8 `pass=true`） |
 | 阶段 1 回归 | `artifacts/_regr_p2_smoke.json` / `_regr_p3_smoke.json` / `_regr_p4_smoke.json` |
-| 阶段 1 Release DLL（未部署） | `game/EtgGym/bin/Release/EtgGym.dll` `4f61a9e0…04efbf` |
-| 回滚点（当前已部署 DLL） | `8898197B…D4B5303`（部署前备份到 `artifacts/deploy_backup/<timestamp>/`） |
+| 阶段 1 Release DLL（阶段 2 已部署） | `game/EtgGym/bin/Release/EtgGym.dll` `4f61a9e0…04efbf` |
+| 回滚点（旧 DLL） | `8898197B…D4B5303`（部署前备份到 `artifacts/deploy_backup/20261217_120818/`） |
 | 固定房验收（前置） | `artifacts/fixed_arena_live/20261217_1145_final/acceptance_summary.json` |

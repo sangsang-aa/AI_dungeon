@@ -5,7 +5,7 @@
 > 当前入口：`START_HERE.md`。
 
 - **更新时间**：2026-12-17
-- **当前阶段**：**P3 ✅ → P4 ✅ → 固定战斗房间 ✅（ADR-050 实机验收通过）→ S3 重训（ADR-051：阶段 1 ✅ / 阶段 2 🟡 待关游戏部署 / 阶段 3 未训）**；S3-C 暂定失败，环境修复已完成
+- **当前阶段**：**P3 ✅ → P4 ✅ → 固定战斗房间 ✅（ADR-050 实机验收通过）→ S3 重训（ADR-051：阶段 1 ✅ / 阶段 2 🟡 DLL 已部署待实机验证 / 阶段 3 未训）+ 启动快捷键（ADR-052 ✅）**；S3-C 暂定失败，环境修复已完成
 - **总目标**：插件任务全部完成；固定空房已实机验收；先补 escape/camping 评估链（ADR-051 阶段 1 ✅），再部署新 DLL（阶段 2），最后从零 100k 分块重训 + 20 局（阶段 3）。
 
 ---
@@ -19,7 +19,8 @@
 - 现在改用**运行时固定空房**（20×20，边框墙，无门、无障碍、无道具），不再依赖 1-1 的 `Entrance` 房；
 - **固定房（ADR-050）✅ 实机验收通过**（2026-12-17 11:45）：3 次独立启动（PID 13460/9232/11128）base/dims/玩家/3 敌 local 全一致；截图 + TCP 45s smoke（1155 obs/0 重连/0 `arena_escape`）通过；无 fallback/base_not_seeded；DLL SHA256 `8898197B…D4B5303`；汇总 `artifacts/fixed_arena_live/20261217_1145_final/acceptance_summary.json`，详见 `S3-fixed-arena.md` §8.2；
 - 固定房间已验收通过，**S3 重训解锁**；
-- **S3 重训（ADR-051）阶段 1 ✅**：发现 escape/camping 从未进 Python 评估链，已补 C# additive `fixed`/`escape_count` + Python info/eval 硬判据；`artifacts/s3_retrain_smoke.json pass=true` 8/8，P2/P3/P4 回归、unittest 10/10、Debug/Release 0 错 0 警。**阶段 2 待用户关闭游戏（PID 11128）后部署 Release DLL `4f61a9e0…04efbf` 并实机确认 additive 字段；阶段 3 从零 100k 未训**。见 `docs/20-tasks/S3-retrain.md`。
+- **S3 重训（ADR-051）阶段 1 ✅**：发现 escape/camping 从未进 Python 评估链，已补 C# additive `fixed`/`escape_count` + Python info/eval 硬判据；`artifacts/s3_retrain_smoke.json pass=true` 8/8，P2/P3/P4 回归、unittest 10/10、Debug/Release 0 错 0 警。**阶段 2 DLL 已部署**（游戏已关，旧 `8898197B…` 备份 `artifacts/deploy_backup/20261217_120818/`，Release `4f61a9e0…04efbf` 已校验一致），**待用户重开 canonical F4 实机确认 `fixed=true escape_count=0` 无 NaN**；阶段 3 从零 100k 未训。见 `docs/20-tasks/S3-retrain.md` + RUNBOOK §21。
+- **启动快捷键（ADR-052）✅**：`scripts/launch_console.bat`（Ctrl+Alt+C）/ `launch_train.bat`（Ctrl+Alt+T，固化从零 100k）/ `create_shortcuts.ps1`；`artifacts/launcher_smoke.json` 7/7。桌面 `.lnk` 需用户本地跑 `powershell -File .\scripts\create_shortcuts.ps1` 生成（沙箱禁 COM）。见 RUNBOOK §20。
 
 ---
 
@@ -91,7 +92,7 @@
 
 - **阶段 0** ✅：`S3-failure.md` 补实机数据。
 - **阶段 1** ✅：评估链 additive 字段（C# `fixed`/`escape_count` + Python info/eval 硬判据）；`artifacts/s3_retrain_smoke.json pass=true` 8/8 + 回归全绿 + Debug/Release 0 错 0 警。
-- **阶段 2** 🟡 **待用户关游戏**：备份当前 DLL `8898197B…` → 部署 Release `4f61a9e0…04efbf` → 校验哈希 → 用户 canonical F4 → 实机确认 `fixed=true escape_count=0`、无 NaN/fallback。**当前 PID 11128 在运行，不强杀。**
+- **阶段 2** 🟡 **DLL 已部署，待实机验证**：游戏已关闭，旧 DLL `8898197B…` 备份 `artifacts/deploy_backup/20261217_120818/` → 部署 Release `4f61a9e0…04efbf` 并校验一致 → **待用户重开游戏 canonical F4，实机确认 `fixed=true escape_count=0`、无 NaN/fallback**（RUNBOOK §21）。不强杀游戏。
 - **阶段 3** 未开始：从零 100k 分块（`--timesteps 100000 --chunk-size 50000 --seed 20261108`，**不 `--resume`**）→ 20 局正式 eval，新输出根 `artifacts/ppo_retrain/`；通过判据见 `S3-retrain.md` §2 阶段 3（含 `room_escape_count==0` + `escape_source=="additive"` + door_camping N/A）。100k 后是否续训另行决策。
 
 ---
@@ -105,7 +106,8 @@
 
 ## 本轮不做
 
-- ❌ 阶段 2 不强杀游戏、不在游戏运行时覆盖 DLL；须用户手动关闭 PID 11128。
+- ❌ 阶段 2 不强杀游戏、不在游戏运行时覆盖 DLL（DLL 已于 12:08 部署完成，仅待实机验证）。
+- ❌ ADR-052 训练快捷键只启动外部 CLI 训练（不带 `--stop-file`、不占控制台 Stop）；按前须确认 8765 空闲 + 阶段 2 实机验证通过。
 - ❌ 阶段 3 不续用旧 `ckpt_1501789`（学了卡门）、不覆盖旧 eval JSON。
 - ❌ 不把旧 PPO 数字写成 Demo A 通过。
 - ❌ 不运行时换角色；不恢复 `QuickRestart`；不写存档。

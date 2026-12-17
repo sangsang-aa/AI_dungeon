@@ -1176,3 +1176,51 @@
   - 续用旧 `ckpt_1501789`（学了卡门）；
   - 从零直接训 500k / 1M（风险高，用户选 100k 探路）；
   - 实现贴墙低速 camping 检测（固定房无门、会误伤正常躲避，用户选 N/A）。
+
+---
+
+## ADR-052 启动快捷键：控制台 / 训练一键启动器（桌面快捷方式 + 全局热键）
+
+- **日期**：2026-12-17
+- **状态**：已采纳（用户就两项拍板：桌面快捷方式 + 全局热键 / 训练快捷键固化 ADR-051 从零 100k 参数）　**前置**：ADR-049（训练 stop-file 隔离）/ ADR-051（从零 100k 重训）
+- **背景**：
+  - 项目此前只有 `scripts/build_deploy.ps1` 与 `scripts/keep_etg_focus.ps1`，**没有任何启动器**；每次开控制台/训练都要手敲完整 `.venv\Scripts\python.exe scripts\...` 命令（见 RUNBOOK）。
+  - 用户提出“训练启动和控制台启动整个快捷键”，经确认选择**桌面快捷方式 + 全局热键**，且训练快捷键**固化为 ADR-051 从零 100k 参数**（不是续训旧 ckpt）。
+- **决定**：
+  1. **启动器脚本（项目内，纳入 git）**：新增两个批处理包装脚本，全部用相对自身位置的路径，避免硬编码盘符漂移：
+     - `scripts/launch_console.bat`：`<repo>\.venv\Scripts\python.exe <repo>\scripts\console.py %*`，工作目录切到 `<repo>`，标题标记 `[EtGym] console`。
+     - `scripts/launch_train.bat`：同样 python + `scripts\train_ppo.py`，固定参数 `--timesteps 100000 --out artifacts\ppo --seed 20261108 --timescale 2 --record`，并透传 `%*` 便于临时追加（如 `--stop-file`）；标题标记 `[EtGym] train`。
+     - **不写死 `--resume`**：ADR-051 明确从零起步、不用旧 ckpt；续训由用户在控制台或手动决定。
+     - 使用 `%~dp0..` 推导仓库根，`pushd`/`popd` 切目录；`python` 用 `.venv`，失败时给出明确错误并 `pause`。
+  2. **桌面快捷方式（用户桌面，不纳入 git）**：用 PowerShell `WScript.Shell.CreateShortcut` 生成两个 `.lnk`：
+     - `C:\Users\zh180\Desktop\EtGym Console.lnk` → 指向 `launch_console.bat`，`HotKey = "Ctrl+Alt+C"`，图标可选。
+     - `C:\Users\zh180\Desktop\EtGym Train.lnk` → 指向 `launch_train.bat`，`HotKey = "Ctrl+Alt+T"`。
+     - 快捷方式名用**英文 ASCII**（避免 PowerShell 5.1 读脚本时的中文编码乱码）。
+     - `WorkingDirectory` 设为 `<repo>`，`WindowStyle` 为正常窗口（训练需可见日志）。
+     - 快捷方式是**用户桌面个人文件**，生成脚本留在项目内（见下），但 `.lnk` 本身不提交。
+  3. **快捷方式生成脚本（项目内，纳入 git）**：`scripts/create_shortcuts.ps1`，幂等（重复运行覆盖同名 `.lnk`），参数可指定桌面路径，默认 `[Environment]::GetFolderPath('Desktop')`。只生成 `.lnk`，不改系统全局热键注册表、不开机自启。
+  4. **安全边界（必须遵守）**：
+     - 启动器只是**包装现有脚本**，不改 `train_ppo.py` / `console.py` 逻辑、不改 C#、不碰 DLL、不改 obs/reward/存档。
+     - 训练快捷键（`Ctrl+Alt+T`）**仅启动训练子进程**；ADR-049 已保证手动 CLI 训练默认不带 `--stop-file`，不受控制台 Stop 影响——本启动器**不传 stop-file**，属“外部 CLI 训练”，与控制台互不抢占 8765。
+     - **前置条件（写进脚本注释 + RUNBOOK）**：按训练快捷键前，须游戏已关闭旧连接、处于 canonical 固定房（Foyer→Pilot→F4）、且 ADR-051 阶段 2 实机验证（`fixed=true` / `escape_count=0` / obs 无 NaN）已通过。启动器**不自动检查**这些条件（避免把 Unity 运行时状态判断塞进 .bat），由使用人负责。
+     - 全局热键仅 Windows 桌面级（`.lnk` 的 HotKey 字段）；游戏全屏占用时热键可能被游戏吞掉，这是已知限制，回退方式为双击桌面图标。
+- **理由**：
+  - 用户要“快捷键”，桌面 `.lnk` 的系统级 HotKey 是最贴近诉求、且无需常驻后台进程/注册表钩子的实现；断电重启后仍有效。
+  - 启动器脚本纳入 git 保证可复现、可审计；生成的 `.lnk` 是个人化产物，留在本地桌面即可。
+  - 训练快捷键固化“从零 100k”与 ADR-051 一致，避免误用旧 ckpt 重新引入卡门策略。
+- **后果**：
+  - 新增 `scripts/launch_console.bat` / `scripts/launch_train.bat` / `scripts/create_shortcuts.ps1`（纳入 git）；用户桌面生成两个 `.lnk`（不提交）。
+  - `Ctrl+Alt+C` / `Ctrl+Alt+T` 可能与其它软件热键冲突；冲突时用户可改快捷键或双击图标，不阻塞项目。
+  - 文档同步：`RUNBOOK.md`（新增启动器章节）、`START_HERE.md`（入口）、`STATE.md` / `NEXT.md` / `SESSION_LOG.md`。
+  - **不改变 S3 重训阶段状态**：本 ADR 只做启动便利化；阶段 2 实机验证、阶段 3 训练仍按 ADR-051 推进，快捷键就绪 ≠ 训练就绪。
+- **验收**：
+  1. 两个 `.bat` 在项目根任意当前目录下双击/调用都能正确切到仓库根并使用 `.venv` python（以 `echo`/`--help` 验证，不实际训练）。
+  2. `launch_train.bat` 打印的命令行含 `--timesteps 100000 --seed 20261108 --timescale 2 --record` 且**不含** `--resume`。
+  3. 两个桌面 `.lnk` 存在，HotKey 分别为 `Ctrl+Alt+C` / `Ctrl+Alt+T`，目标脚本正确；重复运行生成脚本不报重复错误。
+  4. `create_shortcuts.ps1` 可重复执行（幂等），不写注册表、不设开机自启。
+  5. 离线验收不启动训练、不连 8765、不动 DLL；真实训练留 ADR-051 阶段 3。
+- **否决的替代**：
+  - 常驻后台热键监听脚本（需注册表/开机自启，复杂且侵入系统）；
+  - 控制台窗口内按键触发训练（要先开控制台，用户要的是桌面级快捷键）；
+  - 训练快捷键带 `--resume` 旧 ckpt（ADR-051 明确禁止）；
+  - 把 Unity/固定房状态检查塞进 `.bat`（.bat 无法可靠判断 Unity 运行时，易误判）。
