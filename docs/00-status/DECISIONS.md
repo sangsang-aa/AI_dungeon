@@ -1079,3 +1079,46 @@
   - 回放复用 live state 不清空（串局、误用旧 policy）；
   - 控制台模型选择直接 `PPO.load`（范围膨胀）；
   - p4_smoke 启动真实 `train_ppo.py`（污染训练证据）。
+
+---
+
+## ADR-050 固定 runtime 战斗房间：canonical 启动与可复现验收
+
+- **日期**：2026-12-17　**状态**：已采纳（用户逐点批准 5 项 + 补充 5 条硬约束）　**前置**：ADR-044（方向）/ S3-failure（卡门负结果）/ NEXT 任务 1
+- **背景**：
+  - 旧 S3 存活数字不可复现的根因是训练房间随基础楼层 seed 变化（`room_base` 漂移）+ 1-1 入口房带门可卡/可跑隔壁；固定 seed 只固定整层，不能固定 `Entrance` 房的门与外部房间。
+  - ADR-044 已定方向：运行时构造 20×20 无门空房替代 `Entrance`；P3/P4 已完成，现进入实现。
+  - 用户补充：若玩家已在随机 1-1 里再按 F4，不能把这次当成"固定房验收通过"，否则重蹈不可复现覆辙；fallback 房（46×33）不能冒充 20×20 通过。
+- **决定（锁定项，实现不得偏离）**：
+  1. **canonical 启动唯一路径**：Foyer 按 F4 → 设置固定 seed `20261108` → `DelayedLoadNextLevel` 加载 1-1 → 楼层生成完成后 `Dungeon.AddRuntimeRoom` 追加固定房。其他入口（已在 1-1、随机 seed、非 Foyer）**直接拒绝** `Setup`，并记日志 `fixed_arena_base_not_seeded`，该次不计入固定房验收。
+  2. **中间态**：先加载 1-1 仅作基础场景，再追加固定房。`Entrance` 只作为场景载体，不再作为 Arena；进入固定房前清理 1-1 的门/敌/弹；固定房创建 + 传送完成前**不启动训练/TCP 计时**；玩家不得被留在 1-1。
+  3. **房间几何**：20×20，名义中心 cell `(10,10)`；外圈 `CellType.WALL`、内部 18×18 `FLOOR`；`exits/pits/placedObjects/placedObjectPositions/additionalObjectLayers/eventTriggerAreas/roomEvents/paths/rectangularFeatures` 全部清空；`category=NORMAL`；关程序化装饰/灯光；每个 cell 初始化 `appearance` 防 `WriteRoomData` 空引用。
+  4. **fallback 顺序（三级）**：① 20×20 runtime room（首选）→ ② `BossDoorMimicRoom01` 清理后追加（46×33）→ ③ `Entrance.SealRoom()`（临时兜底）。走 ②/③ 时日志必须写 `fixed_arena_fallback=<level>`；**fallback 房不能记为 "20×20 通过"，本任务判主方案失败**。
+  5. **每步 CurrentRoom 校验**：每次观测检查 `player.CurrentRoom == _fixedArenaRoom`；不一致记 `arena_escape++`，该步/该局不能算有效存活。eval JSON 继续带 `room_base`/`room_name`/`scope=fixed_room`。
+  6. **不碰边界**：不改 obs schema / reward / 存档 / `QuickRestart` / 运行时换角色；角色继续走正常选人流程（Pilot，ADR-014）；不加全局硬房间守卫。
+  7. **短线实机 smoke（不叫 eval、不训练）**：30–60 秒只观察 `CurrentRoom` 恒定、敌人交战、玩家不能离开房间，用来让第 5 条校验非空转。**20 局 `room_escape_count` 正式 eval 放到 S3 重训阶段**，本任务不做。
+- **验收（本任务只验这些）**：
+  1. 20×20 房间生成；`connectedDoors=0`、`pits=0`、`placedObjects=0`、`roomEvents=0`。
+  2. 玩家出生在名义中心 `(10,10)`，距四边 ≥5 格。
+  3. 3 个 Bullet Kin 正常生成并交战；无道具/障碍。
+  4. 重启游戏 3 次，每次 canonical F4 后 `room_base`/`dims`/玩家 local 一致可复现。
+  5. 随机 1-1 里按 F4 被拒绝并记 `fixed_arena_base_not_seeded`，不记通过。
+  6. 30–60s 短线 smoke：`arena_escape=0`、敌人交战、未离开房间。
+  7. 不写存档 / 不用 `QuickRestart` / 不运行时换角色；fallback 未触发（若触发按第 4 条判失败）。
+- **DLL 部署与编译协议（用户批准直接部署，按顺序）**：
+  1. 先编译 Debug + Release，均 0 error 0 warning；
+  2. 备份当前 `EtgGym.dll` 到 `artifacts/deploy_backup/<timestamp>/`；
+  3. 确认游戏进程已关闭——若在运行且 DLL 被占用，**不强杀游戏**，先请用户关闭；
+  4. 覆盖部署到 `<游戏>\BepInEx\plugins\EtgGym\EtgGym.dll`；
+  5. 校验部署后 DLL 大小 + SHA256 与编译产物一致；
+  6. 再启动游戏做实机验收（用户配合 F4 + 提供 `LogOutput.log` / 截图）。
+- **后果**：
+  - 修改 `game/EtgGym/Arena/ArenaController.cs`（新增 `_fixedArenaRoom` / `EnsureFixedArena` / `TeleportToFixedArena` / canonical 守卫 / `arena_escape` 校验 / fallback）、`game/EtgGym/Plugin.cs`（F4/启动接线）；可能需 `docs/10-design/game-api-notes.md` 补录 `AddRuntimeRoom` 等 API。
+  - 每次会话 3 次重启 + 短线 smoke 由用户实机执行；本任务不碰 Python 训练/eval/控制台。
+  - 文档同步（S3-fixed-arena.md / STATE / NEXT / RUNBOOK / SESSION_LOG）在实机通过后处理。
+- **否决的替代**：
+  - 在随机 1-1 里按 F4 也算通过（room_base 漂移，正是旧不可复现根因）；
+  - fallback 房记为 20×20 通过（尺寸不符，掩盖主方案失败）；
+  - 完全不加载 1-1、自建 scene/flow（需新 Unity 资产，成本高，用户明确放到后面）；
+  - 训练/TCP 在固定房就绪前开始计时（会把 1-1 场景计入存活）；
+  - 游戏运行中强杀进程覆盖 DLL（可能导致存档/进程异常）。
