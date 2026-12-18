@@ -5,7 +5,7 @@
 > 当前入口：`START_HERE.md`。
 
 - **更新时间**：2026-12-18
-- **当前阶段**：BC 三轮 ❌；ADR-070 第 1 轮 DAgger 采集 ✅（6/6 局 60s、takeover 868=16.9%、roll=0）；重训（human 15 局 + 纠偏 868 步，21 折 LOO）运行中，待 20 局冻结 eval。
+- **当前阶段**：BC 三轮 ❌；ADR-070 第 1 轮 DAgger 采集完成，但用户反馈+诊断确认 **BC 速度照抄捷径**（清零 vx/vy/speed 后准确率 93.9%→31.8%），重训已中止、未产出模型；待用户决定新方向。
 - **总目标**：先补采到 10 局 human teleop（不覆盖第一轮），再按 ADR-067 做 BC（LOO + EtgFeaturesExtractor；回放重建 obs；20 局 frozen det `det_median ≥ 30s` 过门）；不自动进入 DAgger/PPO/Stage C，不调 reward / `ent_coef`，不覆盖旧证据。
 - **最新路线（2026-12-18）**：ADR-063 human demo 方向 + ADR-064 四项人工决策 + **ADR-065 C# 侧采集真人输入（已批准，阶段 0 离线 ✅）**；详见 `docs/20-tasks/S3-human-demo.md` 与 `DECISIONS.md` ADR-064/065。
 
@@ -17,7 +17,7 @@
 
 1. ✅ **ADR-062 raw obs 形状修复（已完成）**：`_point_threat()` 已归一化 `projectiles` list / `{"items":[...]}` 与 `room.enemies` / 顶层 `enemies`；live-shape smoke 24/24（含 `bullets_near>0`、风险等价断言），旧证据未覆盖，未连 TCP / 未训练。
 2. ✅ **ADR-062 阶段 A′ / ❌ B′ 结果门**：A′ live-shape 重包回放 965 改写步，方向改变 17.82%、弹幕风险 0.1437→0.1060（-26.29%）、选入墙格 0；B′ 20 局冻结 eval 威胁语义已生效（540 步见弹幕、raw-shape 丢失 0/1187），`det_median=20.2065s`（+15.76%），但总命中 97→99、未达 +30% 门槛，`pass=false`；证据 `artifacts/adr062_threat_fix/adr062_stage_b_prime_verdict.json`。
-3. 🟡 **ADR-070 DAgger 混合接管（第 1 轮采集 ✅，重训中）**：`run_dagger.py --episodes 6` 完成（6/6 局 60s、5150 步、takeover 868=16.9%、roll=0）；`bc_train.py --relabel-warmup-idle --idle-weight 0.3 --extra-dagger-root ./artifacts/adr070_dagger/sessions/round1 --out-dir ./artifacts/adr070_dagger` 运行中（21 折 LOO + final）；之后 `eval_bc.py --ckpt ./artifacts/adr070_dagger/bc_policy.pt --episodes 20`（过门 `det_median ≥ 30s` + 环境完整性）。不调 reward/`ent_coef`、不写 PPO。
+3. 🔴 **BC/DAgger 受阻：速度照抄捷径（待用户定新方向）**：人类数据里 label 与同帧速度 100% 同向，“量化速度”基线即 95.98% acc；ADR-068 清零 vx/vy/speed 后 93.9%→31.8%。DAgger 纠偏行同性质，补采/重训不能修。候选：① BC 输入遮蔽速度列（+可能帧堆叠）重训验证；② 规则 bot / 启发式避弹；③ 其他路线或停止。未获批准前不改代码、不训练。
 
 ---
 
