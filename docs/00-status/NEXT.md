@@ -5,7 +5,7 @@
 > 当前入口：`START_HERE.md`。
 
 - **更新时间**：2026-12-18
-- **当前阶段**：ADR-071 规则 bot ✅；ADR-072 蒸馏 ❌（12.162s）；**ADR-073 离线 DAgger 重标实施中**（RuleBot 重标 ADR-072 20 局 on-policy 回放 + bot 示范重训，新根 `artifacts/adr073_dagger_offline/`）。
+- **当前阶段**：ADR-071 规则 bot ✅；ADR-072 蒸馏 ❌（12.162s）→ ADR-073 离线 DAgger 重标 ❌但提升（`det_median=14.384s`，LOO 0.4325）；下一步待用户决定。
 - **总目标**：先补采到 10 局 human teleop（不覆盖第一轮），再按 ADR-067 做 BC（LOO + EtgFeaturesExtractor；回放重建 obs；20 局 frozen det `det_median ≥ 30s` 过门）；不自动进入 DAgger/PPO/Stage C，不调 reward / `ent_coef`，不覆盖旧证据。
 - **最新路线（2026-12-18）**：ADR-063 human demo 方向 + ADR-064 四项人工决策 + **ADR-065 C# 侧采集真人输入（已批准，阶段 0 离线 ✅）**；详见 `docs/20-tasks/S3-human-demo.md` 与 `DECISIONS.md` ADR-064/065。
 
@@ -17,7 +17,7 @@
 
 1. ✅ **ADR-062 raw obs 形状修复（已完成）**：`_point_threat()` 已归一化 `projectiles` list / `{"items":[...]}` 与 `room.enemies` / 顶层 `enemies`；live-shape smoke 24/24（含 `bullets_near>0`、风险等价断言），旧证据未覆盖，未连 TCP / 未训练。
 2. ✅ **ADR-062 阶段 A′ / ❌ B′ 结果门**：A′ live-shape 重包回放 965 改写步，方向改变 17.82%、弹幕风险 0.1437→0.1060（-26.29%）、选入墙格 0；B′ 20 局冻结 eval 威胁语义已生效（540 步见弹幕、raw-shape 丢失 0/1187），`det_median=20.2065s`（+15.76%），但总命中 97→99、未达 +30% 门槛，`pass=false`；证据 `artifacts/adr062_threat_fix/adr062_stage_b_prime_verdict.json`。
-3. 🟡 **ADR-073 离线 DAgger 重标（实施中）**：`bc_data.load_bot_relabel_dataset(ADR-072 eval_20ep)` 用 `reconstruct_raw` + `RuleBot` 逐局重标 on-policy 状态；`bc_train.py --bot-only --bot-root <ADR-071 eval_20ep> --bot-relabel-root <ADR-072 eval_20ep> --mask-velocity --out-dir artifacts/adr073_dagger_offline`；之后 `eval_bc.py --ckpt artifacts/adr073_dagger_offline/bc_policy.pt --episodes 20`（过门 `det_median ≥ 30s` + 环境完整性）。未获新批准前不改 reward/`ent_coef`/环境/C#。
+3. 🟡 **ADR-073 离线 DAgger ❌，待用户定下一步**：40 eps/17,528 步（bot 20 + 重标 20）、`--mask-velocity`；LOO 0.4325（重标折 0.39–0.78）；20 局冻结 `det_median=14.384s`（+18.3% vs ADR-072）、`det_max=22.771s`、`death_rate=1.0`、熵 1.9138、env 完整性全过、`bc_pass=false`。候选：① 再迭代一轮离线 DAgger（新 eval 回放加入重标，训练更久）；② 换拟合手段（帧堆叠/更强训练/更多 bot 示范）；③ 以 ADR-071 规则 bot 收尾归档。未获新批准前不改 reward/`ent_coef`/环境/C#。
 
 ---
 

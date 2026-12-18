@@ -4,7 +4,7 @@
 > 每次会话结束更新；新会话先读它，不要靠聊天记录回忆。
 
 - **更新时间**：2026-12-18
-- **当前阶段**：ADR-071 规则 bot ✅；ADR-072 蒸馏 ❌（12.162s）；用户选定「**离线 DAgger 重标**」→ **ADR-073 实施中**：RuleBot 给 ADR-072 的 20 局 on-policy 回放重新打标签（不重跑实机），与 bot 示范合并重训（仍遮蔽速度列），新根 `artifacts/adr073_dagger_offline/`，20 局冻结 eval 过门 `det_median ≥ 30s`。Stage C 冻结。
+- **当前阶段**：ADR-071 规则 bot ✅（20/20 局 60s、`bot_pass=true`）；ADR-072 蒸馏 ❌（12.162s）→ **ADR-073 离线 DAgger 重标仍 ❌但提升**：LOO 40 折 0.4325（重标折 0.39–0.78），20 局冻结 `det_median=14.384s`（+18.3%）、`death_rate=1.0`、熵 1.91、环境完整性全过、`bc_pass=false`。下一步待用户决定（再迭代 / 换拟合手段 / 规则 bot 收尾）。Stage C 冻结。
 - **一句话**：P3/P4/固定房 ✅；S3 重训与 ADR-060~062 均未达标；ADR-063 human demo → ADR-064 ❌ INVALID → ADR-065 C# 采集 ✅ 3 轮共 15 局 → ADR-066 gate 修正 → ADR-067/068/069 BC 三轮均未过门（det_median 9.857 / 12.723 / 11.264s）；Stage C 冻结，不调 reward/ent_coef。
 
 - **ADR-061 Stage B 重跑（2026-12-18）**：环境正常，20 局 eval 完整落盘；表面指标 `det_median=17.535s`（基线 +0.46% / 几何版 +0.11%）、总命中 97→99，`det_mean=17.3148s`、`death_rate=1.0`。同口径回放发现**威胁评分在实机恒为零**：raw obs 的 `projectiles={"items":[...]}` / `room.enemies` 与 `_point_threat()` 的 list 假设不符，1015 行原本可见弹幕风险全部丢失；因此本轮 **INVALID / INCONCLUSIVE**，不能解释为“威胁策略失败”，也不启动 Stage C。已写 ADR-062 Stage 0/A′ ✅、Stage B′ ❌ 未过门（威胁语义生效但总命中未降、det_median +15.76%<+30%）；未改生产代码 / reward / obs / C# / DLL / 训练。证据 `artifacts/adr061_threat_aware/adr061_stage_b_threat_diagnosis.json`。

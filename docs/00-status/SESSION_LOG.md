@@ -1376,3 +1376,8 @@
 ## 2026-12-18 ADR-073 离线 DAgger 重标实施（训练中）
 - 用户选择「离线 DAgger 重标」；新增 `bc_data.load_bot_relabel_dataset`（RuleBot 重标 ADR-072 的 20 局 on-policy 回放）、`bc_train --bot-relabel-root`、`adr073_dagger_relabel_smoke.py` 7/7 pass（`artifacts/adr073_dagger_offline/stage0_smoke.json`）。
 - 启动训练 `CbiN41`：bot 20 局 + 重标 20 局（约 3k 步），40 折 LOO + final，`--mask-velocity`，输出新根 `artifacts/adr073_dagger_offline/`。
+
+## 2026-12-18 ADR-073 离线 DAgger 重标训练与评估 ❌（det_median 14.384s，+18.3%）
+- 训练 `CbiN41`（34m07s）：40 eps / 17,528 步（bot 14352 + 重标 3176）、`--mask-velocity`；LOO 40 折 acc 0.4325（median 0.3533）、macro-F1 0.2784；final 14 epochs、train-fit 0.4630 → `artifacts/adr073_dagger_offline/bc_policy.pt`。
+- 评估 `Ci0AvN`（2m48s）：`det_median=14.384s`（ADR-072 12.162s，+18.3%）、`det_mean=14.8404s`、`det_max=22.771s`、`det_move_entropy=1.9138`、`smp_mean=14.8805s`、`death_rate=1.0`、env 完整性全过 → `bc_pass=false`。
+- 结论：离线 DAgger 有提升但不达标；未改 reward/`ent_coef`/obs/动作空间/C#/判据；未写 PPO。
