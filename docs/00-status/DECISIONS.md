@@ -1958,3 +1958,22 @@
 - **20 局冻结正式 eval**（`eval_rule_bot.py --episodes 20`，10m07s，`artifacts/adr071_rule_bot/bot_eval_20ep.json`，回放 `sessions/eval_20ep/`）：**20/20 局 `timeout 60.0s`**，`death_rate=0.0`、`mean_damage=0.725`（逐局 0.0–1.5，最多掉 1.5 HP、无死亡）、`det_median=det_mean=60.0`、`det_move_entropy=2.045`、`det_smp_ratio=1.0`；`requested_roll=0 / effective_roll=0`、`room_escape_count=0 (additive)`、`all_episodes_fixed=true`、`nonfinite_obs_fields=0`、`reconnects=0`、`flow.steps=14352`、`frozen_split=true`。
 - **门禁**：`frozen_split ✅ / det_median_ge_30s ✅ / escape_additive_zero ✅ / all_episodes_fixed ✅ / zero_reconnects ✅ / zero_nonfinite_obs ✅` → **`bot_pass=true`**。
 - **结论**：纯几何/弹幕预测规则 bot 在 canonical 固定房 move-only 下稳定撑满 60s（damage 很低、无死亡），已大幅超过 BC 三轮（9.857/12.723/11.264s）与 ADR-062 威胁感知 PPO（det_median 20.21s）；作为规则下界/示范候选成立。**不做蒸馏、不改 reward/obs/动作空间/C#**；是否将其作为 BC 蒸馏/示范来源或如何收尾，待用户决定。
+
+---
+
+## ADR-072 规则 bot 蒸馏：bot 示范 + 速度列遮蔽 BC（已批准方向，实施中）
+
+- **日期**：2026-12-18　**状态**：用户选定「用 bot 做示范/蒸馏」；实施中，未跑评估。前置：ADR-071 规则 bot 20/20 局 60s（`bot_pass=true`）、ADR-070 速度照抄捷径诊断。
+- **目标**：把确定性规则 bot 蒸馏成一个网络策略（move-only `[9,1]`），验证“去掉速度捷径后 BC 能否学到真正的避弹行为”；不改变环境 obs/动作空间/reward/C#，不做 PPO。
+- **数据（阶段 1）**：
+  - 直接复用 ADR-071 的 20 局冻结回放 `artifacts/adr071_rule_bot/sessions/eval_20ep/20261218_115034_700346/`（20 个 `episode_*.jsonl`，约 14,352 步，action = `[move, 0]`，无人类输入字段）。
+  - `bc_data.load_bot_dataset(root)`：逐行 `reconstruct_obs` + 标签 `row.action[0]`（0..8）；不覆盖旧证据。
+- **速度捷径处理（关键）**：
+  - `bc_data.VELOCITY_SCALAR_COLS = (11, 12, 13)`（`vx/10, vy/10, speed/10`）；`bc_data.mask_velocity(episodes)` 复制并把这三列置 0。
+  - `bc_train.py --mask-velocity`：训练输入遮蔽这三列，并把 `mask_velocity: true` 写入 checkpoint meta 与 evidence。
+  - `eval_bc.py`：按 ckpt meta 自动遮蔽同样三列（形状不变，scalar_dim=20；`rays` 中仍保留弹幕相对位置与速度 `dx,dy,vx,vy`，因此网络仍可学弹幕外推避让）。
+- **训练（阶段 2）**：
+  - `bc_train.py --bot-only --bot-root artifacts/adr071_rule_bot/sessions/eval_20ep --mask-velocity --out-dir artifacts/adr072_distill --device auto`；结构/超参沿用 `EtgFeaturesExtractor(256)` + 9 类头、plain CE、LOO 全 20 局、final 全量；**不加** `--prev-action-feature`（ADR-069 已证会自锁）；不混 human/DAgger 数据（纯 bot 蒸馏，风格一致）。
+  - 新根 `artifacts/adr072_distill/`（`bc_policy.pt` / `bc_train_evidence.json`），不覆盖 ADR-067~071 旧证据。
+- **评估与过门（阶段 3）**：`eval_bc.py --ckpt artifacts/adr072_distill/bc_policy.pt --episodes 20 --out artifacts/adr072_distill/bc_eval_20ep.json --record --record-root artifacts/adr072_distill/sessions/eval_20ep`；过门不变：`frozen_split + det_median ≥ 30s + 环境完整性`；同时报 `smp_mean`、动作熵、贴墙/命中。
+- **不做 / 硬约束**：不改 reward / `ent_coef` / 环境 obs 空间 / 动作空间 / C# / 固定房 / 60s 截断 / S3 判据；不覆盖旧证据；不写 PPO；不自动进入 Stage C；若蒸馏未过门如实归档，方向另行批准。

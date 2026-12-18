@@ -5,7 +5,7 @@
 > 当前入口：`START_HERE.md`。
 
 - **更新时间**：2026-12-18
-- **当前阶段**：BC/DAgger 因速度捷径受阻；**ADR-071 规则 bot ✅ 20 局冻结 eval 过门**（20/20 局 60s、0 死亡、mean_damage 0.725、det_median 60.0、`bot_pass=true`）；下一步是否用 bot 做示范/蒸馏来源或收尾，待用户决定。
+- **当前阶段**：ADR-071 规则 bot ✅；**ADR-072 bot 蒸馏实施中**（bot 20 局示范 + `--mask-velocity` 遮蔽 vx/vy/speed，新根 `artifacts/adr072_distill/`）；训练后 20 局冻结 eval（过门 `det_median ≥ 30s`）。
 - **总目标**：先补采到 10 局 human teleop（不覆盖第一轮），再按 ADR-067 做 BC（LOO + EtgFeaturesExtractor；回放重建 obs；20 局 frozen det `det_median ≥ 30s` 过门）；不自动进入 DAgger/PPO/Stage C，不调 reward / `ent_coef`，不覆盖旧证据。
 - **最新路线（2026-12-18）**：ADR-063 human demo 方向 + ADR-064 四项人工决策 + **ADR-065 C# 侧采集真人输入（已批准，阶段 0 离线 ✅）**；详见 `docs/20-tasks/S3-human-demo.md` 与 `DECISIONS.md` ADR-064/065。
 
@@ -17,7 +17,7 @@
 
 1. ✅ **ADR-062 raw obs 形状修复（已完成）**：`_point_threat()` 已归一化 `projectiles` list / `{"items":[...]}` 与 `room.enemies` / 顶层 `enemies`；live-shape smoke 24/24（含 `bullets_near>0`、风险等价断言），旧证据未覆盖，未连 TCP / 未训练。
 2. ✅ **ADR-062 阶段 A′ / ❌ B′ 结果门**：A′ live-shape 重包回放 965 改写步，方向改变 17.82%、弹幕风险 0.1437→0.1060（-26.29%）、选入墙格 0；B′ 20 局冻结 eval 威胁语义已生效（540 步见弹幕、raw-shape 丢失 0/1187），`det_median=20.2065s`（+15.76%），但总命中 97→99、未达 +30% 门槛，`pass=false`；证据 `artifacts/adr062_threat_fix/adr062_stage_b_prime_verdict.json`。
-3. 🟡 **ADR-071 规则 bot ✅ 过门，下一步待用户定**：`rule_bot.py` + `eval_rule_bot.py`；20 局冻结 eval：20/20 局 60s、0 死亡、mean_damage 0.725、det_median 60.0、roll/escape/NaN/重连全 0、`bot_pass=true`（`artifacts/adr071_rule_bot/bot_eval_20ep.json`）。候选下一步：① 用 bot 作示范/蒸馏来源（含速度遮蔽/避免捷径）；② 规则 bot 作为最终下界收尾；③ 其他（优化 bot、继续其它路线）。未获批准前不改 reward/obs/动作空间/C#、不训练。
+3. 🟡 **ADR-072 bot 蒸馏（实施中）**：`load_bot_dataset()` 复用 ADR-071 20 局回放（14352 步）；`--bot-only --bot-root ... --mask-velocity`（清零 scalars 11–13，保留 rays 中弹幕 vx/vy）；`eval_bc.py` 按 ckpt meta 自动遮蔽；训练（20 折 LOO + final）→ 20 局冻结 eval 过门 `det_median ≥ 30s` + 环境完整性。不调 reward/`ent_coef`、不写 PPO。
 
 ---
 
