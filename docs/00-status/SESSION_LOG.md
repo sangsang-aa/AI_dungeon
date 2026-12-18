@@ -1352,3 +1352,9 @@
 - `run_dagger.py --ckpt artifacts/adr068_bc_relabel/bc_policy.pt --episodes 6 --run-name round1` 6m11s：6/6 局 `timeout 60s`，5150 步，`takeover=868`（16.9%），`bc=4282`，`roll=0`；回放 `artifacts/adr070_dagger/sessions/round1/20261218_112404_457999/`。
 - 纠偏行 `human_takeover=true` 868 行，方向 1–8 全非零（1:177/2:25/3:178/4:21/5:235/6:43/7:172/8:17）；`load_dagger_corrections()` 6 episodes / 868 steps。
 - 启动重训：`bc_train.py --relabel-warmup-idle --idle-weight 0.3 --extra-dagger-root ./artifacts/adr070_dagger/sessions/round1 --out-dir ./artifacts/adr070_dagger`（21 折 LOO + final，后台 `uAv1LS`）。
+
+## 2026-12-18 ADR-070 第 1 轮诊断：BC 速度照抄捷径（重训中止）
+- 用户反馈：“基本上都是我手操，策略都是我按哪个方向它一直往哪里走”；立即 kill 重训 `uAv1LS`（10m23s，无 checkpoint/evidence 写出）。
+- 回放量化：BC 段占 83%（4282/5150），但每局 59–64 段接管（多为 1–3 步点按）；接管后首条 BC 动作 = 刚按方向 93–95%（55/59、59/61、61/64）；BC 动作 run 中位 6–8 步、最长 31–35 步（人类非零 run 中位 3、p90 10）。
+- 反事实：obs scalars[11:14]=vx/vy/speed；基线 `action=quantize(velocity)` 在 15 局人类数据 **0.9598**；ADR-068 全 obs 0.9393，清零 vx/vy/speed → **0.3182**（macro-F1 0.056，几乎全 idle）；仅清 speed 0.9010，仅清 vx/vy 0.3684。
+- 结论：BC 96% LOO 实质是照抄速度向量；DAgger 纠偏行同性质，无法修；round1 6/6 60s 是人工点按操纵。证据 `artifacts/adr070_dagger/diagnosis_velocity_shortcut.json`。下一步方向待用户定。
