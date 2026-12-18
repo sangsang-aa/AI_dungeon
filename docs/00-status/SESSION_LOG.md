@@ -1248,3 +1248,13 @@
 - **链路**：`EtgGymEnv → DemoAActionWrapper(move_only=True) → HumanInfoWrapper → TelemetryWrapper(SessionRecorder)`；策略动作 `[move,0]` 原样记录，C# roll 恒 0；新根 `artifacts/adr064_human_demo/`，旧证据未覆盖。
 - **验收**：`human_demo_smoke.py` **9/9**（13 项键位映射、9/9 动作无 roll、gate 正反例、四类 outcome、JSONL schema、旧证据 SHA256 不变），证据 `stage0_smoke.json`；`unittest` **18/18**；无 TCP / 游戏控制 / 训练。
 - **状态**：阶段 0 ✅；等待用户按 RUNBOOK §31 在固定房手操 5 局。只有 `episodes==5 && failures>=2 && successes>=3 && no_interrupted && no_invalid_arena` 才进入 BC 方案讨论；Stage C 仍冻结。
+
+## 2026-12-18 ADR-064 实机采集 ❌ INVALID + ADR-065 草案（人工指导）
+
+- **运行 1（`n67gee`，2m11s，exit 0）**：探针 `probe ok fixed=True escape_count=0 seq=10853`；`episodes=[]`、`successes=0`、`failures=0`、`interrupted=0`，summary `artifacts/adr064_human_demo/human_demo_summary.json` 写出、`gate.pass=false`；会话目录空。用户反馈：一直在游戏窗口躲弹幕，未操作 pygame 窗口。
+- **运行 2（`OcyWbk`，3m47s，用户要求中止）**：用户明确指出「如果在你这个窗口按 Enter，不聚焦游戏窗口人物没法被 WASD 按动，且有之前的渲染问题，画面是黑的」。落 `sessions/20261218_093446_283462/`：`episode_0001.jsonl`(75 行)、`episode_0002.jsonl`(78 行)、`meta.json`。
+- **只读诊断**：两局 `action_distribution={(0,0):75/78}`、`nonzero_action_steps=0`、`demo_move` 全 0，玩家 `x∈{274.25,274.313,274.375}`、HP 3.0→0.5。根因 ① `Plugin.cs:1606-1610 ApplyTcpAction` 每 tick `usingForcedInput=true; forcedInput=Dir8(action.Move)` 覆盖真人 WASD；② pygame/游戏窗口焦点互斥，`FocusPausePatch` 仅 `TrainingEnabled` 时生效；③ 日志 `[pix:tick] fade=0.000 sat=0.000 paused=True ... overridePause=True` 与 `[pix:focus-gained] fade=0.000 sat=1.000 paused=False` 复现 ADR-031 黑屏态。
+- **判定**：阶段 0 离线 9/9 只覆盖纯逻辑，实机输入/焦点语义未验证；实机验收 **INVALID / FAILED**，两局数据作废、不得进入 BC。证据 `artifacts/adr064_human_demo/stage0_live_invalid_diagnosis.json`（只读，旧证据未覆盖）。
+- **用户两项选择**：修复方向 = **C# 侧采集真人输入**；边界 = **先写 ADR-065 再动代码**。
+- **本轮改动**：仅新增只读诊断证据 JSON 与文档同步（`DECISIONS.md` ADR-064 实机记录 + ADR-065 草案、`STATE.md`、`NEXT.md`、`SESSION_LOG.md`、`RUNBOOK.md` §31/§32、`START_HERE.md`、`docs/README.md`、`docs/20-tasks/S3-human-demo.md`）。
+- **边界**：未改 C# / Python 生产代码、未部署 DLL、未重跑实机、未动 reward / `ent_coef` / obs / 动作空间 / 固定房 / 判据，未训练；Stage C 仍冻结；`.workbuddy/` 未提交。

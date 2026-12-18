@@ -5,19 +5,19 @@
 > 当前入口：`START_HERE.md`。
 
 - **更新时间**：2026-12-18
-- **当前阶段**：ADR-064 阶段 0 ✅ 已实现并通过离线验收；等待用户手操 5 局（≥2 失败、≥3 局 60s 无 escape）；Stage C 冻结，不自动进入 BC。
-- **总目标**：完成 5 局 move-only human teleop 采集与 gate；过门后再讨论 BC → DAgger → PPO；不调 reward / `ent_coef`，不覆盖旧证据。
-- **最新路线（2026-12-18）**：ADR-063 human demo 方向 + ADR-064 阶段 0 四项人工决策；详见 `docs/20-tasks/S3-human-demo.md`。
+- **当前阶段**：ADR-064 阶段 0 实机 ❌ INVALID，数据作废；用户已拍板修复方向「C# 侧采集真人输入」+ 边界「先写 ADR 再动代码」；ADR-065 草案已落盘待批准，本轮不改代码、不重跑。
+- **总目标**：先把 ADR-065 的 4 项细节拍板并批准，再实现 C# 侧真人输入采集与只读记录器；之后仍是 5 局达标采集，过门后才讨论 BC；不调 reward / `ent_coef`，不覆盖旧证据。
+- **最新路线（2026-12-18）**：ADR-063 human demo 方向 + ADR-064 四项人工决策 + **ADR-065 C# 侧采集真人输入（草案待批）**；详见 `docs/20-tasks/S3-human-demo.md` 与 `DECISIONS.md` ADR-064/065。
 
 ---
 
 ## 当前任务 / 决策点（按序，最多 3 项）
 
-> 1/2 已完成归档；3 为 ADR-064 阶段 0（✅ 已验收，等待用户手操）；Stage C 冻结，**不是默认下一步**。
+> 1/2 已完成归档；3 为 ADR-065 草案待批准（4 项细节待拍板）。ADR-064 实机采集 ❌ INVALID、数据作废；Stage C 冻结，**不是默认下一步**；未批准前不改代码 / 不部署 DLL / 不重跑实机。
 
 1. ✅ **ADR-062 raw obs 形状修复（已完成）**：`_point_threat()` 已归一化 `projectiles` list / `{"items":[...]}` 与 `room.enemies` / 顶层 `enemies`；live-shape smoke 24/24（含 `bullets_near>0`、风险等价断言），旧证据未覆盖，未连 TCP / 未训练。
 2. ✅ **ADR-062 阶段 A′ / ❌ B′ 结果门**：A′ live-shape 重包回放 965 改写步，方向改变 17.82%、弹幕风险 0.1437→0.1060（-26.29%）、选入墙格 0；B′ 20 局冻结 eval 威胁语义已生效（540 步见弹幕、raw-shape 丢失 0/1187），`det_median=20.2065s`（+15.76%），但总命中 97→99、未达 +30% 门槛，`pass=false`；证据 `artifacts/adr062_threat_fix/adr062_stage_b_prime_verdict.json`。
-3. 🟡 **ADR-064 阶段 0 已验收，等待用户手操 5 局**：仅 move-only `[move, 0]`（roll 恒 0），15Hz 记录 raw obs 等价数据 + action + timestamp + episode + terminal/outcome；≥2 失败且 ≥3 局 60s 无 escape 才过门；不写 BC/PPO、不训练、跳过绕圈 bot。运行命令见 RUNBOOK §31；证据 `artifacts/adr064_human_demo/stage0_smoke.json`（9/9）。
+3. 🟡 **ADR-065 草案待批准（当前唯一决策点）**：ADR-064 实机 ❌ INVALID（焦点互斥 + TCP 强制输入覆盖 + 黑屏复现，两局全零动作作废，证据 `artifacts/adr064_human_demo/stage0_live_invalid_diagnosis.json`）；用户已选修复方向「C# 侧采集真人输入」。需先拍板 4 项细节（`HumanTeleop` 开关形式、`TrainingEnabled` 取值、量化误差容许上限、阶段 1 探针配置）再批准实现。批准前不修改 C# / Python 生产代码、不部署 DLL、不重跑实机、不训练；5 局达标制与 move-only 口径沿用 ADR-064 不变。
 
 ---
 

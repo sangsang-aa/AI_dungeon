@@ -886,7 +886,7 @@ B′ 诊断脚本同 §29，只把输出根换到 `artifacts/adr062_threat_fix/`
 
 **实测**：20 局 frozen/all_fixed/escape=0/0 重连/0 NaN/0 roll，`death_rate=1.0`。`det_median=20.2065s`（基线 +15.76% / 几何版 +15.37%）、`det_mean=20.4557s`、`smp_mean=20.5392s`、`det_max=24.723s`、`det_move_entropy=1.1479`、`det_smp_ratio=0.9959`。威胁语义生效：`steps_with_bullets_near=540`、`steps_with_nearest_bullet=1097`、`raw_shape_rows_lost=0/1187`。总命中 97→99；几何→B′ 非 pinned 命中 56→54、改写后 3 步命中率 8.40%→6.63%。显式 verdict：`threat_semantics_active ✅`、`total_hits_down ❌`、`det_median_gain_ge_30pct ❌`，`pass=false`。**部分改善但未过门；不进 Stage C，不改 reward / `ent_coef`，不覆盖旧证据。**
 
-## 31. ADR-064 human demo 阶段 0（2026-12-18，已批准，✅ 离线验收通过）
+## 31. ADR-064 human demo 阶段 0（2026-12-18，✅ 离线 / ❌ 实机 INVALID）
 
 **人工决策**：仅 move-only `[move, 0]` / 5 局达标制（≥2 失败、≥3 局 60s 无 escape）/ 本轮只做 teleop 记录器 / 跳过绕圈 bot。详见 `DECISIONS.md` ADR-064 与 `docs/20-tasks/S3-human-demo.md`。
 
@@ -896,7 +896,7 @@ B′ 诊断脚本同 §29，只把输出根换到 `artifacts/adr062_threat_fix/`
 ./.venv/Scripts/python.exe -m unittest discover -s tests -v
 ```
 
-**实机采集命令（记录器验收后再由用户手动执行）**：
+**⚠️ 实机采集命令已停用（不要用）**：下方命令会拉起独立 pygame 窗口抢焦点，实机已证实不可用；保留仅为记录历史。
 ```bash
 ./.venv/Scripts/python.exe ./scripts/record_human_demo.py \
   --episodes 5 --hz 15 \
@@ -905,4 +905,23 @@ B′ 诊断脚本同 §29，只把输出根换到 `artifacts/adr062_threat_fix/`
 ```
 键位：`Enter` 开始/下一局；`WASD`/方向键移动（含对角），无 roll；`Space` 主动放弃并标记 failure；`Esc` 标记 interrupted 并停止。判定：`episodes==5 && failures>=2 && successes>=3 && no_interrupted && no_invalid_arena` 才过门，才允许讨论 BC；不训练、不改 reward / `ent_coef`，不覆盖旧证据。
 
-**实测（2026-12-18）**：`scripts/human_demo_smoke.py` **9/9 pass** → `artifacts/adr064_human_demo/stage0_smoke.json`（键位 13 项、9/9 `[move,0,0,0,0,0]`、gate 正反例、四类 outcome、JSONL schema、旧证据 SHA256 不变）；`unittest` **18/18**；无 TCP / 无游戏控制 / 无训练。记录器 CLI 可用 `--help` 验证；实机采集需用户在固定房 `Enter` 开始 5 局。
+**离线实测（2026-12-18）**：`scripts/human_demo_smoke.py` **9/9 pass** → `artifacts/adr064_human_demo/stage0_smoke.json`（键位 13 项、9/9 `[move,0,0,0,0,0]`、gate 正反例、四类 outcome、JSONL schema、旧证据 SHA256 不变）；`unittest` **18/18**；无 TCP / 无游戏控制 / 无训练。
+
+**实机实测（2026-12-18，❌ INVALID / FAILED）**：
+- `n67gee`（2m11s）：窗口开启但用户停留在游戏窗口，`Enter` 未到达 pygame 窗口，`episodes=[]`、`gate.pass=false`。
+- `OcyWbk`（3m47s，用户报告焦点冲突后中止）：落 `sessions/20261218_093446_283462/` 两局，`episode_0001.jsonl` 75 行 / `episode_0002.jsonl` 78 行，**动作全部 `[0,0]`**、`nonzero_action_steps=0`、`demo_move` 全 0；玩家 `x` 仅 3 个值、HP 3.0→0.5。
+- 根因：`Plugin.cs:1606-1610 ApplyTcpAction` 每 tick `usingForcedInput=true; forcedInput=Dir8(action.Move)`，`[0,0]` 把真人 WASD 覆盖清零；pygame 与游戏窗口**焦点互斥**（`FocusPausePatch` 仅 `TrainingEnabled` 时生效）；日志刷屏 `[pix:tick] fade=0.000 sat=0.000 paused=True ... overridePause=True`（ADR-031 黑屏态），并有 `fade=0.000 sat=1.000 paused=False`（世界黑但游戏在跑）。
+- 判定：离线 9/9 只覆盖纯逻辑，未覆盖实机输入/焦点语义；两局数据**作废，不得作为 BC 数据**。证据 `artifacts/adr064_human_demo/stage0_live_invalid_diagnosis.json`。
+- **后续**：修复方向由 ADR-065（C# 侧采集真人输入）接手，草案待批准；批准前不重跑上方命令、不改 C# / Python 生产代码、不部署 DLL、不训练。
+
+---
+
+## 32. ADR-065 C# 侧采集真人输入（2026-12-18，草案待批准，未实施）
+
+**方向**：用户在**游戏窗口**正常 WASD 手操、保持焦点与画面；插件游戏内直接读 `BraveInput.GetInstanceForPlayer(player.PlayerIDX).ActiveActions.Move` 量化 Dir8，随 15Hz obs additive 发布；Python 退化为只读观测记录器，不注入动作。详见 `DECISIONS.md` ADR-065。
+
+**待拍板 4 项细节**：① `HumanTeleop` 开关形式（BepInEx 配置项 vs TCP 协商）；② 该模式下 `TrainingEnabled` 是否保持 ON（影响 `FocusPausePatch` / watchdog / ADR-031 入场复位）；③ 连续向量 → Dir8 的量化误差上限与死区；④ 阶段 1 探针是否复用 canonical 固定房与 3 敌配置。
+
+**预注册验收**：阶段 0 离线（量化纯函数 / additive schema / 只读 JSONL / gate 正反例 / `human_roll!=0` 拒绝 / 旧证据 SHA256 不变，不连 TCP）→ 阶段 1 实机 1 局探针（`fade=1 / paused=False / ts=1`、焦点在游戏窗口、`human_move` 非全零、坐标随按键移动、`human_roll=0`）→ 阶段 2 正式 5 局（沿用 ADR-064 gate，并新增 `human_roll` 全 0 与 `nonzero_action_steps>0` 硬门槛）。
+
+**禁止**：ADR-065 批准前改 C# / Python 生产代码、部署 DLL、重跑实机、训练或正式 eval；不覆盖 ADR-060~064 旧证据；不自动进入 Stage C。

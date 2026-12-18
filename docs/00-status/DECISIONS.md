@@ -1660,9 +1660,9 @@
 
 ---
 
-## ADR-064 Human demo 阶段 0：move-only teleop 记录器（已批准；阶段 0 ✅ 已验收）
+## ADR-064 Human demo 阶段 0：move-only teleop 记录器（离线 ✅ / 实机 ❌ INVALID）
 
-- **日期**：2026-12-18　**状态**：用户已通过四项选择批准阶段 0；**仅 move-only / 5 局达标制 / 本轮只做记录器 / 跳过绕圈 bot**。阶段 0 已实现并通过离线验收，**等待用户手操采集**；不自动进入 BC / DAgger / PPO。前置 ADR-063。
+- **日期**：2026-12-18　**状态**：用户已通过四项选择批准阶段 0；**仅 move-only / 5 局达标制 / 本轮只做记录器 / 跳过绕圈 bot**。离线阶段 0 ✅（9/9 smoke、18/18 unittest）；**实机采集 ❌ INVALID / FAILED**（双窗口焦点互斥 + TCP 强制输入覆盖 + 黑屏复现），两局全零动作数据作废、不得作为 BC 数据。修复方向由 ADR-065 接手。前置 ADR-063。
 - **用户人工指导的四项决策**：
   1. **动作空间仅 move-only**：human 数据采用 `[9,1]` 语义，动作记录为 `[move, 0]`，roll 恒为 0；不与 move+roll 数据混用。
   2. **5 局达标制**：采集 5 局，至少含 **2 局失败**（死亡或主动放弃），且至少 **3 局成功**（60s timeout、`death_delta=0`、`fixed=true`、`escape_count=0`）；`interrupted` / `invalid_arena` 不计成功，且使门槛失败。
@@ -1680,4 +1680,54 @@
 - **代码**：新增 `python/etg_gym/human_demo.py`（纯键位映射、局分类、gate、additive info、`HumanInfoWrapper`）、`scripts/record_human_demo.py`（pygame 15Hz 手操窗口、move-only `[move,0]`、Enter/Space/Esc 控制）、`scripts/human_demo_smoke.py`；`telemetry.py` 白名单 additive 透传 ADR-064 字段。未改 reward / `ent_coef` / obs / 动作空间 / C# / DLL / 判据。
 - **实机记录协议**：`EtgGymEnv → DemoAActionWrapper(move_only=True) → HumanInfoWrapper → TelemetryWrapper(SessionRecorder)`；策略动作 `[move,0]` 被原样记录，C# 控制向量 roll 恒 0。输出新根 `artifacts/adr064_human_demo/sessions/<stamp>/`，汇总 `human_demo_summary.json`（不覆盖旧证据）。
 - **离线验收**：`scripts/human_demo_smoke.py` **9/9 pass**（13 项键位映射、9/9 动作无 roll、gate 正反例、四类 outcome、JSONL schema、旧证据哈希不变），证据 `artifacts/adr064_human_demo/stage0_smoke.json`；`unittest` **18/18**；无 TCP / 无游戏控制 / 无训练。
-- **下一步**：等待用户在 canonical 固定房手操 5 局；只有 `episodes==5 && failures>=2 && successes>=3 && no_interrupted && no_invalid_arena` 才允许讨论 BC 方案。
+- **下一步**：原计划等待用户在 canonical 固定房手操 5 局；实机验证失败，见下方记录，改由 ADR-065 接手。
+
+**实机采集实施记录（2026-12-18，❌ INVALID / FAILED）**：
+- **两次运行**：`n67gee`（2m11s，`episodes=[]`、`successes=0`、`failures=0`，summary 正常写出且 `gate.pass=false`）；`OcyWbk`（3m47s，用户报告焦点冲突后由用户要求中止，落 `sessions/20261218_093446_283462/` 的 `episode_0001.jsonl`(75 行) / `episode_0002.jsonl`(78 行) / `meta.json`）。
+- **根因 1 — TCP 强制输入覆盖真人键盘**：`game/EtgGym/Plugin.cs:1606-1610 ApplyTcpAction` 每个 TCP tick 都 `player.usingForcedInput = true; player.forcedInput = Dir8(action.Move)`。记录器在全零按键时发 `[0,0]`，等于每帧把人物移动向量强制清零，**游戏窗口里的真实 WASD 被覆盖**。两局回放 `action_distribution={(0,0):75/78}`、`nonzero_action_steps=0`、`demo_move` 全 0，玩家 `x` 仅 `{274.25, 274.313, 274.375}`、HP 3.0→0.5（被弹幕打），与"人物不动"一致。
+- **根因 2 — 双窗口焦点互斥**：pygame 窗口获得焦点才能收键，但游戏随即失焦、看不到弹幕且触发失焦暂停；游戏窗口有焦点则 pygame 收不到键、动作全零。ADR-029c 的 `FocusPausePatch`（`Plugin.cs:1991-2009`）只在 `TrainingEnabled`（TCP 连着）时拦失焦暂停，`TrainingMode=OFF reason=tcp-disconnect` 后失效。
+- **根因 3 — 黑屏复现**：`BepInEx/LogOutput.log` 刷屏 `[pix:tick] fade=0.000 sat=0.000 paused=True focusField=False ts=0.00 overridePause=True`（ADR-031 黑屏态），并出现 `[pix:focus-gained] fade=0.000 sat=1.000 paused=False ts=1.00`（游戏在跑但世界黑，fade 未恢复）。
+- **判定**：离线 9/9 smoke 只覆盖纯键位映射/分类/gate，**未覆盖实机输入注入与焦点语义**；阶段 0 实机验收不成立。两局全零动作数据**作废**，不得进入 BC；证据 `artifacts/adr064_human_demo/stage0_live_invalid_diagnosis.json`（只读诊断，旧证据未覆盖）。
+- **用户人工指导（失败后）**：选择「C# 侧采集真人输入」为修复方向，并要求「先写 ADR-065 再动代码」；本轮不改代码、不重跑、不训练。
+
+---
+
+## ADR-065 Human teleop 改为 C# 侧采集真人输入（草案，待用户批准）
+
+- **日期**：2026-12-18　**状态**：**草案，待用户拍板；未改任何代码、未重跑、未训练**。前置 ADR-064 实机 INVALID + 用户两项选择（修复方向 = C# 侧采集真人输入；边界 = 先写 ADR 再动代码）。
+- **目标**：让用户在**游戏窗口本尊**里正常 WASD 手操、画面正常、焦点不被抢，由插件在游戏内直接读取真人输入并随 15Hz obs 一起发布；Python 侧退化为**只读观测记录器**，不再注入任何动作。
+- **为什么改 C# 侧**：ADR-064 的死结是「焦点在 pygame 窗口 → 游戏失焦黑屏；焦点在游戏窗口 → 收不到键 + TCP 把人锁死」。只有把输入采集放进游戏进程才能同时满足「游戏保持焦点」与「拿到真人动作」。全局键盘钩子虽不改 C#，但仍需 Python 注入同样的动作到 TCP，会被 `ApplyTcpAction` 的 `usingForcedInput` 语义覆盖真人手感（且 15Hz 量化 + 输入注入时序难以与原生一致），用户明确选择 C# 侧旁路。
+
+### 拟议设计（须在批准后才实现）
+
+1. **新增 opt-in 模式 `HumanTeleop`**（默认 OFF，配置或 TCP 协商二选一，ADR 里先钉死为「配置开关 + 连接期协商」，不得隐式打开）：
+   - `HumanTeleop=ON` 时 `TickTcp` **不调用** `ApplyTcpAction`，且不设置 `usingForcedInput` / `forcedInput`（`ClearTcpAction` 仅在切换出该模式时调用一次）；`CurrentInputState` 交还游戏输入系统。
+   - `HumanTeleop=OFF` 时 `TickTcp` / `ApplyTcpAction` / `ClearTcpAction` / `FocusPausePatch` / `RestoreTrainingRenderState` 行为**逐字不变**，旧训练 / eval / ADR-060~062 回放链路与旧 checkpoint 全部兼容。
+2. **读真实输入**：`BraveInput.GetInstanceForPlayer(player.PlayerIDX).ActiveActions.Move`（`PlayerTwoAxisAction`，含 `X`/`Y`，见 `decompiled/types/BraveInput.cs:253`、`GungeonActions.cs`），在决策钟 tick 采样连续向量并量化为 **Dir8**（与 `Dir8()` 同一枚举）；同时读 `DodgeRollAction` 作为 roll 事件。
+3. **additive obs 字段**（`BuildObservation` 维持 `version=2`，沿用 ADR-051 `fixed`/`escape_count` 的 additive 惯例，旧消费者不受影响）：
+   - `human_active`（模式生效）、`human_move`（Dir8 0–8）、`human_move_x` / `human_move_y`（原始连续向量，便于核对量化误差）、`human_roll`（0/1，move-only 下**必须恒 0**，非 0 直接标记该步无效）、`human_episode`、`human_step_seq`、`human_timestamp_unix`。
+   - 记录 `seq` / `frame` / `time` 已有字段不动；`last_action_seq` 在该模式下语义为「最后一次观测客户端 ack」，需在 ADR 里写死而不是复用训练语义。
+4. **Python 侧只读记录器**：新增 `--human-observe`（或独立脚本），只连接 8765、接收 obs、把 `human_move` 作为**观测到的专家动作**写入 JSONL；**不调用 `send_action`**（或仅发空 ack 且 C# 侧在该模式下显式忽略）。`SessionRecorder` / P1 `pack_step` schema 不变，additive 字段经 `telemetry.py` 白名单透传。复用 ADR-064 的 `demo_*` additive 语义并补 `demo_move_origin=game_input`，避免与旧全零数据混淆（旧数据仍作废）。
+5. **模式边界与渲染**：游戏窗口保持焦点，不启动 `keep_etg_focus.ps1`；`TrainingEnabled` / watchdog / timescale 在 human 模式下的取值必须写死（建议 `TrainingEnabled=ON` 以保留 `FocusPausePatch` 与 ADR-031 入场复位，`_configuredTimescale=1` 保证 1x 真实手操）；日志显式打印 `[MODE] HumanTeleop=ON/OFF reason=...` 便于归因。
+6. **采集口径不变**：仍为**仅 move-only / 5 局达标制**（≥2 失败、≥3 局 60s 无 escape）/ 跳过绕圈 bot / 本轮不写 BC 骨架；`outcome` 四类分类与 `gate` 沿用 ADR-064 定义。新增一条硬门槛：**`human_roll` 全 0** 且 **`nonzero_action_steps>0`**，否则该局判 `invalid`、不得计入成功。
+
+### 预注册验收（批准后才执行）
+
+- **阶段 0 离线**：C# 侧 Dir8 量化纯函数（可用独立脚本对拍）、obs additive schema、Python 只读记录器 JSONL、`gate` 正反例、`human_roll!=0` 拒绝、旧证据 SHA256 不变；不连 TCP、不控游戏。
+- **阶段 1 实机语义**：部署 DLL 后先做 **1 局可行性探针**，确认 `fade=1 / paused=False / ts=1`、游戏窗口始终有焦点、`human_move` 分布非全零、玩家坐标确实随真人按键移动、`human_roll=0`；不达成就停，不进入 5 局。
+- **阶段 2 正式采集**：5 局，沿用 ADR-064 gate；同时报告 `human_move` 分布、`nonzero_action_steps`、逐局 outcome、`escape_count`、重连/NaN、`[pix:tick]` 稳态。
+- **门槛**：阶段 0 全绿 → 阶段 1 探针通过 → 阶段 2 `gate.pass=true` 才允许讨论 BC；任一不满足如实归档负结果。
+
+### 不做 / 硬约束
+
+- 不改 reward / `ent_coef` / 训练 obs 空间 / 动作空间 / 固定房 / 60s 截断 / S3 判据；不写 BC / DAgger / PPO，不启动训练或正式 eval。
+- 不改 `FocusPausePatch` / watchdog / `RestoreTrainingRenderState` 在训练态下的既有行为；不覆盖 ADR-060~064 任何证据。
+- 不自动进入 Stage C；阶段 2 过门后仍需单独批准 BC 方案。
+- **本 ADR 未经批准前不修改任何 C# / Python 生产代码、不部署 DLL、不重跑实机**。
+
+### 待用户拍板的细节
+
+1. `HumanTeleop` 开关形式：BepInEx 配置项（改配置需重启游戏）还是 TCP 连接期协商（无需重启，但要在 `TcpServer` 增加字段）。
+2. `TrainingEnabled` 在 human 模式下保持 ON 还是拆独立模式（影响 `FocusPausePatch` / watchdog / ADR-031 入场复位的覆盖）。
+3. 连续向量 `human_move_x/y` 与 Dir8 量化误差的容许上限；量化前是否做死区。
+4. 阶段 1 探针是否复用 canonical 固定房 seed 与 3 敌配置（建议复用）。
