@@ -1085,3 +1085,32 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_deploy.ps1
   --record --record-root ./artifacts/adr072_distill/sessions/eval_20ep --device cuda
 ```
 **禁止**：不改 reward / `ent_coef` / obs 空间 / 动作空间 / C# / 固定房 / 60s 截断 / S3 判据；不写 PPO；不自动进入 Stage C。
+
+---
+
+## 37. ADR-073 离线 DAgger 重标（2026-12-18，实施中）
+
+**数据**：bot 示范 `artifacts/adr071_rule_bot/sessions/eval_20ep` + 重标状态集 `artifacts/adr072_distill/sessions/eval_20ep`（RuleBot 逐局重算标签，原回放不改）。
+
+**阶段 0 离线 smoke**：
+```bash
+./.venv/Scripts/python.exe ./scripts/adr073_dagger_relabel_smoke.py
+```
+→ 7/7，`artifacts/adr073_dagger_offline/stage0_smoke.json`。
+
+**训练（bot 示范 + 重标 on-policy 状态，遮蔽速度列）**：
+```bash
+./.venv/Scripts/python.exe ./scripts/bc_train.py --bot-only \
+  --bot-root ./artifacts/adr071_rule_bot/sessions/eval_20ep \
+  --bot-relabel-root ./artifacts/adr072_distill/sessions/eval_20ep \
+  --mask-velocity --out-dir ./artifacts/adr073_dagger_offline --device auto
+```
+
+**20 局冻结 eval（同门：`frozen_split + det_median ≥ 30s + 环境完整性`）**：
+```bash
+./.venv/Scripts/python.exe ./scripts/eval_bc.py \
+  --ckpt ./artifacts/adr073_dagger_offline/bc_policy.pt --episodes 20 \
+  --out ./artifacts/adr073_dagger_offline/bc_eval_20ep.json \
+  --record --record-root ./artifacts/adr073_dagger_offline/sessions/eval_20ep --device cuda
+```
+**禁止**：不改 reward / `ent_coef` / obs 空间 / 动作空间 / C# / 固定房 / 60s 截断 / S3 判据；不覆盖旧证据；不写 PPO；不自动进入 Stage C。

@@ -2001,3 +2001,8 @@
 - **训练（阶段 1）**：`bc_train.py --bot-only --bot-root <bot demos> --bot-relabel-root <ADR-072 eval_20ep> --mask-velocity --out-dir artifacts/adr073_dagger_offline --device auto`；数据集 = bot 示范 + 重标 episode（约 40 episodes / ~17k 步）；结构/超参沿用（`EtgFeaturesExtractor(256)` + 9 类头、plain CE、LOO 全部 episode、final 全量），不加 prev-action；新根 `artifacts/adr073_dagger_offline/`，不覆盖旧证据。
 - **评估与过门（阶段 2）**：`eval_bc.py --ckpt artifacts/adr073_dagger_offline/bc_policy.pt --episodes 20`，过门不变：`frozen_split + det_median ≥ 30s + 环境完整性`。若仍不过门，可再迭代一轮（把新 eval 回放加入重标集合）或按用户决策收尾。
 - **不做 / 硬约束**：不改 reward / `ent_coef` / 环境 obs 空间 / 动作空间 / C# / 固定房 / 60s 截断 / S3 判据；不覆盖旧证据；不写 PPO；不自动进入 Stage C。
+
+**ADR-073 实施记录（2026-12-18，训练中）**：
+- **代码**：`bc_data.load_bot_relabel_dataset(replay_root)`（逐局新建 `RuleBot`，每行 `reconstruct_raw` → `RuleBot.select` 作为标签并 `pack_obs`；原回放不改）；`bc_train.py` 新增 `--bot-relabel-root`（仅 `--bot-only` 下追加，evidence/ckpt 记 `bot_relabel_episodes/bot_relabel_steps`）。
+- **阶段 0 离线验收**：新增 `scripts/adr073_dagger_relabel_smoke.py` → **7/7 pass**（`artifacts/adr073_dagger_offline/stage0_smoke.json`：重标数据集 20 局/约 3k 步、obs 形状与标签 0..8、首行标签与 RuleBot 重算一致、与原策略动作一致率 <0.35、速度遮蔽对重标同样生效、train 契约、旧证据 SHA256 不变）。
+- **训练**：`bc_train.py --bot-only --bot-root ./artifacts/adr071_rule_bot/sessions/eval_20ep --bot-relabel-root ./artifacts/adr072_distill/sessions/eval_20ep --mask-velocity --out-dir ./artifacts/adr073_dagger_offline --device auto` 运行中（40 折 LOO + final）；结果待落盘。

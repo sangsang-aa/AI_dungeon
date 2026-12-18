@@ -307,6 +307,57 @@ def load_bot_dataset(
     return episodes
 
 
+def load_bot_relabel_dataset(
+    replay_root: Path | str,
+    constants: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    """ADR-073: offline DAgger relabel of on-policy replay episodes by RuleBot.
+
+    For every replay row, reconstruct the raw-obs dict and let a fresh
+    per-episode ``RuleBot`` choose the label (Dir8 move). The original
+    recorded actions are ignored; the replay files are not modified.
+    """
+    from .rule_bot import RuleBot
+
+    episodes: list[dict[str, Any]] = []
+    for path in episode_files(replay_root):
+        rows = [
+            json.loads(line)
+            for line in path.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        if not rows:
+            continue
+        bot = RuleBot()
+        grids: list[np.ndarray] = []
+        scalars: list[np.ndarray] = []
+        rays: list[np.ndarray] = []
+        actions: list[int] = []
+        for row in rows:
+            raw = reconstruct_raw(row, constants)
+            move = bot.select(raw)
+            obs = pack_obs(raw)
+            grids.append(obs["grid"])
+            scalars.append(obs["scalars"])
+            rays.append(obs["rays"])
+            actions.append(int(move))
+        if not actions:
+            continue
+        episodes.append({
+            "session": path.parent.name,
+            "file": path.name,
+            "kind": "bot_relabel",
+            "steps": len(actions),
+            "obs": {
+                "grid": np.stack(grids).astype(np.float32),
+                "scalars": np.stack(scalars).astype(np.float32),
+                "rays": np.stack(rays).astype(np.float32),
+            },
+            "actions": np.asarray(actions, dtype=np.int64),
+        })
+    return episodes
+
+
 def relabel_warmup_idle(
     episodes: list[dict[str, Any]],
 ) -> tuple[list[dict[str, Any]], int]:

@@ -39,6 +39,7 @@ from etg_gym.bc_data import (  # noqa: E402
     flatten_episodes,
     leave_one_out,
     load_bot_dataset,
+    load_bot_relabel_dataset,
     load_dagger_corrections,
     load_dataset,
     majority_baseline,
@@ -236,6 +237,9 @@ def main() -> int:
                     help="ADR-072: distill from bot demos only (skip human sessions)")
     ap.add_argument("--mask-velocity", action="store_true",
                     help="ADR-072: zero player velocity scalars (vx, vy, speed) in BC inputs")
+    ap.add_argument("--bot-relabel-root", type=Path, default=None,
+                    help="ADR-073: on-policy replay root relabelled by RuleBot "
+                         "(DAgger aggregate states); only with --bot-only")
     args = ap.parse_args()
 
     if args.bot_only and args.bot_root is None:
@@ -250,12 +254,21 @@ def main() -> int:
     dagger_episodes = 0
     bot_episodes = 0
     bot_steps = 0
+    relabel_episodes = 0
+    relabel_steps = 0
     if args.bot_only:
         episodes = load_bot_dataset(args.bot_root)
         bot_episodes = len(episodes)
         bot_steps = sum(int(ep["steps"]) for ep in episodes)
         print(f"[bc_train] ADR-072 bot-only dataset: {bot_episodes} episodes "
               f"{bot_steps} steps from {args.bot_root}")
+        if args.bot_relabel_root is not None:
+            relabeled = load_bot_relabel_dataset(args.bot_relabel_root)
+            relabel_episodes = len(relabeled)
+            relabel_steps = sum(int(ep["steps"]) for ep in relabeled)
+            episodes = episodes + relabeled
+            print(f"[bc_train] ADR-073 DAgger relabel: {relabel_episodes} episodes "
+                  f"{relabel_steps} steps from {args.bot_relabel_root}")
     else:
         episodes = load_dataset(args.sessions_root)
         if len(episodes) < 3:
@@ -383,6 +396,7 @@ def main() -> int:
         "mask_velocity": bool(args.mask_velocity),
         "bot_only": bool(args.bot_only),
         "bot_steps": int(bot_steps),
+        "bot_relabel_steps": int(relabel_steps),
         "constants": DEFAULT_HUMAN_CONSTANTS,
         "final_epochs": int(final_epochs),
         "train_steps": total_steps,
@@ -444,6 +458,10 @@ def main() -> int:
             "bot_only": bool(args.bot_only),
             "bot_episodes": int(bot_episodes),
             "bot_steps": int(bot_steps),
+            "bot_relabel_root": (str(args.bot_relabel_root)
+                                 if args.bot_relabel_root is not None else None),
+            "bot_relabel_episodes": int(relabel_episodes),
+            "bot_relabel_steps": int(relabel_steps),
             "mask_velocity": bool(args.mask_velocity),
             "masked_scalar_cols": list(VELOCITY_SCALAR_COLS) if args.mask_velocity else [],
         },

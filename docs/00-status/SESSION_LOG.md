@@ -1372,3 +1372,7 @@
 - 训练 `e63cjy`（13m17s）：bot-only 20 局 14352 步、`--mask-velocity`；LOO 20 折 acc 0.3052 / macro-F1 0.260（majority 0.1764、copy_prev 0.2693）；final 14 epochs、train-fit 0.4295 → `artifacts/adr072_distill/bc_policy.pt`。
 - 评估 `9aKWuh`（2m32s）：`det_median=12.162s`、`det_mean=12.2704s`、`det_max=15.893s`、`det_move_entropy=1.7096`、`smp_mean=14.4152s`、`death_rate=1.0`、env 完整性全过 → `bc_pass=false`。回放 `sessions/eval_20ep/`。
 - 诊断：0 idle 步、8–9 moves、无锁死；但 `bullet<1.5m` 仍撞弹，8–16s 死亡；单帧 obs 学不到 bot 的细粒度避弹规则。RuleBot 对蒸馏 eval 回放重建 raw 可打标签（前 3 局 432 步一致率 10.4%）→ 离线 DAgger 重标可行。下一步待用户定。
+
+## 2026-12-18 ADR-073 离线 DAgger 重标实施（训练中）
+- 用户选择「离线 DAgger 重标」；新增 `bc_data.load_bot_relabel_dataset`（RuleBot 重标 ADR-072 的 20 局 on-policy 回放）、`bc_train --bot-relabel-root`、`adr073_dagger_relabel_smoke.py` 7/7 pass（`artifacts/adr073_dagger_offline/stage0_smoke.json`）。
+- 启动训练 `CbiN41`：bot 20 局 + 重标 20 局（约 3k 步），40 折 LOO + final，`--mask-velocity`，输出新根 `artifacts/adr073_dagger_offline/`。
