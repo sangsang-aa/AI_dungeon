@@ -2174,3 +2174,22 @@
 - **对比**：BC/蒸馏系列 9.857 → ... → 23.436 → 24.463 → **28.883s**（连续四轮提升，历史窗口带来 +18.1%）；仍是唯一不过门的瓶颈（30s）。未改 reward / `ent_coef` / 动作空间 / C# / 固定房 / 60s 截断 / S3 判据；未覆盖旧证据；未写 PPO；未进 Stage C。
 - **首次训练失败已修复并归档**：`kvC9GW`（1m01s exit=1）新增日志按旧扁平结构读 `episodes[0]['scalars']` 触发 KeyError；改读 `episodes[0]['obs']['scalars']` 并在 smoke 加契约断言（提交 `c721449`），从零重启 `BvqJQb` 成功。无 ckpt/evidence 被覆盖。
 
+---
+
+## ADR-080 BC + RuleBot 安全兜底混合策略（草案，待用户批准；未改代码）
+
+- **日期**：2026-12-18　**状态**：**草案，待用户批准**。用户选「写 ADR-080：RuleBot 安全兜底混合」。前置：ADR-079（`det_median=28.8825s`，BC 系列新高，距 30s 门 1.12s，仍 ❌；20/20 全死）。
+- **诊断依据（已落盘，只读）**：`artifacts/adr078_dagger_v3_round3/rigidity_diagnosis.json` + `artifacts/adr071_rule_bot/rigidity_diagnosis.json`：
+  - BC 确实空间固化（每局 306 步仅 22.6 格，跨局 Jaccard 0.69，质心 (9.36,9.38)），但 **RuleBot 更固化**（18.9 格、Jaccard 0.727）却 20/20 局 60s 过门 → **固定路径本身不是死因**。
+  - 威胁随时间增长（BC 回放弹幕 2.119→2.365，+11.6%；最近敌人 4.88→4.64），但 BC 动作熵 2.064→2.075 几乎不变 → 策略不随威胁调整。
+  - 关键差异：BC 在同一状态与 RuleBot 实时决策的一致率仅 **0.1659**（前 0.1695 / 后 0.1623），说明 BC 学到的是平均方向偏好，不是逐帧避弹判断。
+- **提案**：不重训、不改 obs/reward/C#/动作空间/S3 判据；在**评估推理层**加一条兜底规则：BC 给出候选动作后，用同一 raw obs 跑 `RuleBot.score_moves()` 取当前威胁强度（候选的最大 `bullet_risk` / `enemy_risk` 与贴墙惩罚），当威胁超过预注册阈值时**用 RuleBot 的动作覆盖 BC 动作**；否则保持 BC 动作。阈值必须在阶段 0 用**回放离线**定（不碰实机），并预注册到 ADR 后再上实机。
+  - 触发信号候选（阶段 0 比较后择一，写进 ADR 定稿）：`max bullet_risk ≥ T_bullet`（建议从 0.15 起扫）或 `max enemy_risk ≥ T_enemy` 或组合 `W_BULLET*bullet + W_ENEMY*enemy ≥ T`。
+  - 保守起步：只在威胁帧接管，且在 BC 动作会撞弹/贴墙时才覆盖（RuleBot 候选的安全分明显高于 BC 动作时才切），避免无谓切换破坏 BC 的走位连续性。
+- **实现位置**：新增 `python/etg_gym/` 的轻量混合决策函数（输入 raw obs + BC 动作 + RuleBot 实例），`eval_bc.py` 增加 `--safety-fallback` 开关与阈值参数；回放记录 `hybrid.takeover` 标志便于逐帧审计（不新增 obs 字段、不改 IPC 协议）。BC 权重与 ckpt meta 不变，可回退纯 BC。
+- **验收标准（代码前）**：
+  - 阶段 0 离线（回放）：在 ADR-079 的 20 局回放上逐帧重算 RuleBot 风险，扫阈值网格，报告接管率、被覆盖动作的原始风险下降量、平均接管持续帧数；**不得用未来帧信息**（只用当前 raw obs）。
+  - 阶段 1 实机 20 局冻结 eval：门禁不变 `frozen_split + det_median ≥ 30s + escape additive=0 + all_fixed + 0 重连 + 0 nonfinite`；对照 ADR-079 28.8825s，须 **≥30s** 才算过门。
+  - 阶段 2 消融：同 ckpt 跑 `--safety-fallback` on/off 两轮，确认提升来自兜底而非随机波动；如实归档负结果。
+- **不做 / 硬约束**：不改 reward / `ent_coef` / 动作空间 / C# / 固定房 / 60s 截断 / S3 判据；不覆盖旧证据；不写 PPO；不自动进入 Stage C。
+
