@@ -1435,3 +1435,7 @@
 - `scripts/adr079_history_smoke.py` 7/7（`artifacts/adr079_history_v3/stage0_smoke.json`）：训练/在线窗口逐帧一致、pad/顺序/边界正确、旧证据未变；既有 4 组 smoke 回归全绿。
 - 阶段 1 训练待启动（80 eps / 27,926 步，`--history-k 8`，新根 `artifacts/adr079_history_v3/`）。
 
+## 2026-12-18 ADR-079 训练首次启动失败（已修复并重跑）
+- `kvC9GW` 1m01s 后 exit=1：新增的历史窗口日志语句按旧扁平结构读 `episodes[0]['scalars']`，实际数据集为 `episodes[0]['obs']['scalars']`（KeyError）；未写 ckpt/evidence，未覆盖旧证据。
+- 修复：日志改读 `episodes[0]['obs'][...]`；`adr079_history_smoke.py` 增加源码契约断言（禁止旧的扁平访问）→ 重跑 7/7。提交 `c721449`，随后从零重启训练。
+
