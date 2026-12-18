@@ -5,7 +5,7 @@
 > 当前入口：`START_HERE.md`。
 
 - **更新时间**：2026-12-18
-- **当前阶段**：BC 三轮 ❌（9.857 / 12.723 / 11.264s）；ADR-069 确认“covariate shift + prev-action idle 自锁”（smp_mean 22.78s 改善但 det 仍锁死）；待用户决定下一方向。
+- **当前阶段**：BC 三轮 ❌（9.857 / 12.723 / 11.264s）；用户选定「DAgger 人工纠正」；**ADR-070 草案待批准**，批准前不改 C#/Python 代码、不部署、不重跑。
 - **总目标**：先补采到 10 局 human teleop（不覆盖第一轮），再按 ADR-067 做 BC（LOO + EtgFeaturesExtractor；回放重建 obs；20 局 frozen det `det_median ≥ 30s` 过门）；不自动进入 DAgger/PPO/Stage C，不调 reward / `ent_coef`，不覆盖旧证据。
 - **最新路线（2026-12-18）**：ADR-063 human demo 方向 + ADR-064 四项人工决策 + **ADR-065 C# 侧采集真人输入（已批准，阶段 0 离线 ✅）**；详见 `docs/20-tasks/S3-human-demo.md` 与 `DECISIONS.md` ADR-064/065。
 
@@ -17,7 +17,7 @@
 
 1. ✅ **ADR-062 raw obs 形状修复（已完成）**：`_point_threat()` 已归一化 `projectiles` list / `{"items":[...]}` 与 `room.enemies` / 顶层 `enemies`；live-shape smoke 24/24（含 `bullets_near>0`、风险等价断言），旧证据未覆盖，未连 TCP / 未训练。
 2. ✅ **ADR-062 阶段 A′ / ❌ B′ 结果门**：A′ live-shape 重包回放 965 改写步，方向改变 17.82%、弹幕风险 0.1437→0.1060（-26.29%）、选入墙格 0；B′ 20 局冻结 eval 威胁语义已生效（540 步见弹幕、raw-shape 丢失 0/1187），`det_median=20.2065s`（+15.76%），但总命中 97→99、未达 +30% 门槛，`pass=false`；证据 `artifacts/adr062_threat_fix/adr062_stage_b_prime_verdict.json`。
-3. 🟡 **BC 三轮均未过门，待用户定方向**：ADR-067 `9.857s`（出生点 idle）/ ADR-068 `12.723s`（底墙 idle）/ ADR-069 `11.264s`（prev-action idle 自锁；smp_mean 22.78s）。根因均为 covariate shift：实机偏离人类轨迹后回落到 idle 吸引子。候选：DAgger 人工纠正 / BC 权重预热 PPO / 停止归档。未过门不调 reward/`ent_coef`，不自动进 PPO。
+3. 🟡 **ADR-070 DAgger 混合接管（草案待批准）**：C# `human=1 & takeover=1` 混合模式（BC 驱动，人类按 WASD 零帧接管、松开交还），`run_dagger.py` 采集纠偏样本；`--extra-dagger-root` 混入 15 局 human 重训（不加 prev-action、idle 权重 0.3），20 局冻结 eval 过门 `det_median ≥ 30s`。批准前不改代码、不部署 DLL、不重跑。
 
 ---
 

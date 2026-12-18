@@ -1874,3 +1874,41 @@
   - 但实机贴墙 idle 状态 `(274.25, 8.125)` 对人类底墙样本的**最小 grid L1 距离为 3.0**（`gridL1<1.0` 近邻数 0）→ 实机是 OOD 网格布局；该处人类 `prev=0` 子集 38/49 是 idle，模型在 OOD 贴墙状态回落到 idle（P(idle)=0.82–0.90）；
   - **prev-action 自锁**：一旦 argmax 输出 0，下一步 `prev=0` 继续强化 idle，确定性策略再也出不来（这是 ADR-069 det 从 12.72s 退到 11.26s 的机制）。采样模式能靠随机性偶尔选出 3/7 沿墙移动，因此 `smp_mean` 升到 22.78s（最高 39.96s）但仍全死亡。
 - **判定**：BC 三轮（ADR-067 9.857s / ADR-068 12.723s / ADR-069 11.264s）均未过门；仅靠数据清洗/权重/特征在离线教师强制指标（96–97%）上无法暴露自由 rollout 的分布偏移。不调 reward/`ent_coef`；下一方向（DAgger 人工纠正 / BC 权重预热 PPO / 停止）待用户批准。
+
+---
+
+## ADR-070 DAgger 混合接管（BC 驱动 + 人工按键覆盖，采集纠偏样本）（草案，待批准）
+
+- **日期**：2026-12-18　**状态**：草案，待批准；未改任何代码、未重跑、未部署。前置：ADR-067/068/069 BC 三轮均未过门（`det_median` 9.857 / 12.723 / 11.264s），根因是 covariate shift + idle 吸引子；用户选择「DAgger 人工纠正」方向。
+- **目标**：让 BC 策略在固定房驱动角色，人类在游戏窗口用 WASD 随时接管纠正（松开即交还 BC），把「BC 走到但人类会纠正的状态」的 `(obs, 人类动作)` 对加入训练集，直接修补分布偏移；然后重训 + 20 局冻结 eval，过门仍 `det_median ≥ 30s`。
+
+### 1. C# 混合接管模式（opt-in，`takeover=1`）
+- `TcpServer.TcpAction` 新增 `int Takeover`（JSON `"takeover"`, 0/1，缺省 0）；仅当 `human=1 && takeover=1` 才进入混合模式。
+- `Plugin` 新增 `_takeoverEnabled` / `_takeoverActive`；混合模式下每帧（沿用 `SampleHumanInput` 读 `BraveInput.ActiveActions.Move`，死区 0.20）：
+  - **人类按下**（向量模长 > 0.20）：`usingForcedInput=false; forcedInput=Vector2.zero`（原生键盘控制生效），`_takeoverActive=true`，`human.move` = 量化 Dir8。
+  - **人类没按**：走原 `ApplyTcpAction(player, action)`（BC 的 TCP 动作生效），`_takeoverActive=false`。
+- **人类优先、零帧延迟**：任何一帧检测到按键立即接管；松开后由下一个 TCP 动作继续。BC 动作仍每 15Hz 更新；混合模式沿用 1x timescale、不抢焦点，`ResetHumanTeleop` 一并清 `_takeover*`。
+- **obs additive**：`human` 字典新增 `"hybrid": 0/1` 与 `"takeover": 0/1`；纯 human teleop（`human=1, takeover=0`）行为与 ADR-065 逐字一致；训练/eval（`human=0`）完全不变。
+- **已知近似（写入证据）**：人类输入逐帧采样、标签取 15Hz 发布瞬间的 `human.move`；短于 1 tick（67ms）的点按可能漏记——手操时按住 >0.1s。纯 move-only：不按翻滚键，`human_roll` 必须全 0。
+
+### 2. Python 链路
+- `ipc.send_action(..., takeover=0)`；`EtgGymEnv.set_human_teleop(enabled, takeover=False)`；reset/step 发送 `human=1`（+ `takeover=1`）；`_info` 透传 `human_hybrid`/`human_takeover`；`telemetry.py` 白名单加 `human_hybrid`、`human_takeover`。
+- **回放动作语义修正**：`TelemetryWrapper.step` 仅在纯 human teleop（`human_active && !human_hybrid`）或混合模式下 `human_takeover=true` 时把记录 action 覆盖为 `[human_move, 0]`；混合模式下 BC 控制步保留策略动作本身。这样回放行 `action` 就是**实际执行动作**，`info.human_takeover` 区分来源。
+
+### 3. DAgger 采集脚本 `scripts/run_dagger.py`
+- 加载 BC checkpoint（默认 `artifacts/adr068_bc_relabel/bc_policy.pt`，scalar_dim 20、无 prev-action 特征——ADR-069 已证明 prev-action 会放大 idle 自锁；脚本按 ckpt meta 自动适配）。
+- 链路：`EtgGymEnv` + `DemoAActionWrapper(move_only=True)` + `TelemetryWrapper(recorder=SessionRecorder)`；`set_human_teleop(True, takeover=True)`。
+- 每步 BC 确定性地 argmax 出 move，发 `[move,0,0,0,0,0]`；人类在游戏窗口随时按 WASD 接管。每局死亡或 60s 自动 reset 进下一局；`--episodes` 默认 6；Ctrl+C 收尾写 summary。输出新根 `artifacts/adr070_dagger/sessions/round1/`、`summary_round1.json`。
+- 统计：每局 survival/reason、`takeover_steps`、`bc_steps`、动作分布、`human_roll` 计数、环境完整性（escape/fixed/NaN/重连）。
+
+### 4. 数据加载与重训
+- `bc_data.py` 新增 `load_dagger_corrections(root)`：只取 `info.human_takeover==true` 的行，重建 obs、标签 = `info.human_move`（不连号行不做 prev-action，不需要连续性）。
+- `bc_train.py` 新增 `--extra-dagger-root`：数据集 = 15 局原始 human 示范（`--relabel-warmup-idle` 只作用于 human 局）+ DAgger 纠偏行；LOO 覆盖所有 episode；**不加** `--prev-action-feature`；`--idle-weight 0.3` 保留；模型结构/超参不变（`EtgFeaturesExtractor(256)` + 9 类头、plain CE）。
+- 输出新根 `artifacts/adr070_dagger/`（`bc_policy.pt` / `bc_train_evidence.json`），不覆盖 ADR-067/068/069 旧证据；`adr067_bc_smoke.py` 增加 DAgger 加载/过滤/无泄漏断言。
+
+### 5. 评估与过门
+- `eval_bc.py --ckpt artifacts/adr070_dagger/bc_policy.pt --episodes 20`（10 det + 10 smp，冻结 split），**过门不变：`det_median ≥ 30s` + 环境完整性**（frozen_split、escape additive=0、all fixed、0 重连、0 NaN、roll=0）。
+- 同时报告 `smp_mean`、`det_move_entropy`、贴墙/命中、确定性动作分布；若仍不过门如实归档负结果，下一方向另行批准。
+
+### 6. 不做 / 硬约束
+- 不改 reward / `ent_coef` / 环境 obs 空间 / 动作空间 / 固定房 / 60s 截断 / S3 判据；不覆盖旧证据；不写 PPO、不自动进入 Stage C；训练/eval 路径（`human=0`）行为必须逐字不变。
