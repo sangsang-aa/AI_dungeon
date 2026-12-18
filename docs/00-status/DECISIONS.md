@@ -1665,7 +1665,7 @@
 - **日期**：2026-12-18　**状态**：用户已通过四项选择批准阶段 0；**仅 move-only / 5 局达标制 / 本轮只做记录器 / 跳过绕圈 bot**。离线阶段 0 ✅（9/9 smoke、18/18 unittest）；**实机采集 ❌ INVALID / FAILED**（双窗口焦点互斥 + TCP 强制输入覆盖 + 黑屏复现），两局全零动作数据作废、不得作为 BC 数据。修复方向由 ADR-065 接手。前置 ADR-063。
 - **用户人工指导的四项决策**：
   1. **动作空间仅 move-only**：human 数据采用 `[9,1]` 语义，动作记录为 `[move, 0]`，roll 恒为 0；不与 move+roll 数据混用。
-  2. **5 局达标制**：采集 5 局，至少含 **2 局失败**（死亡或主动放弃），且至少 **3 局成功**（60s timeout、`death_delta=0`、`fixed=true`、`escape_count=0`）；`interrupted` / `invalid_arena` 不计成功，且使门槛失败。
+  2. **5 局达标制**：采集 5 局，至少 **3 局成功**（60s timeout、`death_delta=0`、`fixed=true`、`escape_count=0`）、**至多 2 局失败**（死亡或主动放弃）；`interrupted` / `invalid_arena` 不计成功，且使门槛失败。**（原始草案误写为“至少含 2 局失败”，已由 ADR-066 按用户澄清修正为“至多 2 局失败”。）**
   3. **本轮只做记录器**：实现 15Hz teleop 记录器与离线 smoke，不写 BC / DAgger / PPO，不启动训练或正式 eval。
   4. **跳过绕圈 bot**：本轮不实跑 lower bound；ADR-063 中的定义保留，结果不混入 human 数据。
 - **决定**：
@@ -1709,7 +1709,7 @@
    - 记录 `seq` / `frame` / `time` 已有字段不动；`last_action_seq` 在该模式下语义为「最后一次观测客户端 ack」，需在 ADR 里写死而不是复用训练语义。
 4. **Python 侧只读记录器**：新增 `--human-observe`（或独立脚本），只连接 8765、接收 obs、把 `human_move` 作为**观测到的专家动作**写入 JSONL；**不调用 `send_action`**（或仅发空 ack 且 C# 侧在该模式下显式忽略）。`SessionRecorder` / P1 `pack_step` schema 不变，additive 字段经 `telemetry.py` 白名单透传。复用 ADR-064 的 `demo_*` additive 语义并补 `demo_move_origin=game_input`，避免与旧全零数据混淆（旧数据仍作废）。
 5. **模式边界与渲染**：游戏窗口保持焦点，不启动 `keep_etg_focus.ps1`；`TrainingEnabled` / watchdog / timescale 在 human 模式下的取值必须写死（建议 `TrainingEnabled=ON` 以保留 `FocusPausePatch` 与 ADR-031 入场复位，`_configuredTimescale=1` 保证 1x 真实手操）；日志显式打印 `[MODE] HumanTeleop=ON/OFF reason=...` 便于归因。
-6. **采集口径不变**：仍为**仅 move-only / 5 局达标制**（≥2 失败、≥3 局 60s 无 escape）/ 跳过绕圈 bot / 本轮不写 BC 骨架；`outcome` 四类分类与 `gate` 沿用 ADR-064 定义。新增一条硬门槛：**`human_roll` 全 0** 且 **`nonzero_action_steps>0`**，否则该局判 `invalid`、不得计入成功。
+6. **采集口径不变**：仍为**仅 move-only / 5 局达标制**（≥3 局 60s 无 escape、≤2 失败；见 ADR-066 修正）/ 跳过绕圈 bot / 本轮不写 BC 骨架；`outcome` 四类分类与 `gate` 沿用 ADR-064 定义。新增一条硬门槛：**`human_roll` 全 0** 且 **`nonzero_action_steps>0`**，否则该局判 `invalid`、不得计入成功。
 
 ### 预注册验收（批准后才执行）
 
@@ -1742,4 +1742,21 @@
 - **部署**：停止旧游戏进程后 `build_deploy.ps1` 部署成功，部署后 `EtgGym.dll` SHA256 `c4aff1f5a29dc1f8c0b71a283129e7bf0c16191eab68acf0a003fdb0d25c40cf`（与构建产物 `e19eba5f…` 差异来自编译时间戳/MVID 等非确定性元数据）。
 - **阶段 1 探针（2026-12-18，✅ 通过）**：用户重启游戏（PID 25532）进入 canonical 固定房后跑 `--episodes 1`，日志 `episode 1: success (timeout, 60.052s, steps=859, nonzero=594, roll=0)`；`human_move` 9 个方向全部出现（0:265/1:59/2:46/3:153/4:37/5:68/6:50/7:136/8:45）、`human_roll` 全 0；玩家 x 跨 15.31m、y 跨 13.81m（真实按键移动）；日志 `[pix:tick] fade=1.000 sat=1.000 paused=False focusField=True ts=1.00 overridePause=False`，`[MODE] HumanTeleop=ON` 生效、断开后自动 OFF。证据 `artifacts/adr065_human_teleop/stage1_probe_summary.json` + `sessions_probe/20261218_095602_065157/`。
 - **补充（F9 主动放弃）**：ADR-064 的 `Space` 主动放弃在新链路无按键入口，`record_human_teleop.py` 增 `GetAsyncKeyState(VK_F9)` 全局轮询（只读、不抢焦点、不拦截游戏输入）：按一下把当前局记 `aborted_failure`（outcome=failure）并自动 reset 进下一局；smoke 增至 14/14。
-- **阶段 2 正式 5 局（2026-12-18，❌ gate 未过：仅缺失败样本）**：`record_human_teleop.py --episodes 5` 完成 5m01s；5 局全部 `success (timeout, ~60.0s)`：ep1 60.044s/857 步/nonzero=546，ep2 60.016s/857/461，ep3 60.010s/858/515，ep4 60.021s/857/417，ep5 60.026s/857/475；`human_roll=0`（4286/4286）、`escape_count=0`、`fixed=True`、0 重连、0 NaN、9 方向覆盖、玩家每局真实大范围移动（x span 7.7–15.8m）、HP 最低 1.0。`gate` 明细：`episodes_eq_5 ✅ / successes_ge_3 ✅ / no_interrupted ✅ / no_invalid_arena ✅ / human_roll_all_zero ✅ / nonzero_action_steps_gt_0 ✅ / failures_ge_2 ❌（0<2）` → `pass=false`。证据 `artifacts/adr065_human_teleop/human_teleop_summary.json` + `sessions/20261218_095755_602130/`（旧证据未覆盖）。**下一步待用户定**：补一轮含 ≥2 失败（F9 主动放弃或自然死亡）的 5 局，或走 ADR 修改 gate。
+- **阶段 2 正式 5 局（2026-12-18，❌ gate 未过：仅缺失败样本）**：`record_human_teleop.py --episodes 5` 完成 5m01s；5 局全部 `success (timeout, ~60.0s)`：ep1 60.044s/857 步/nonzero=546，ep2 60.016s/857/461，ep3 60.010s/858/515，ep4 60.021s/857/417，ep5 60.026s/857/475；`human_roll=0`（4286/4286）、`escape_count=0`、`fixed=True`、0 重连、0 NaN、9 方向覆盖、玩家每局真实大范围移动（x span 7.7–15.8m）、HP 最低 1.0。`gate` 明细：`episodes_eq_5 ✅ / successes_ge_3 ✅ / no_interrupted ✅ / no_invalid_arena ✅ / human_roll_all_zero ✅ / nonzero_action_steps_gt_0 ✅ / failures_ge_2 ❌（0<2）` → `pass=false`。证据 `artifacts/adr065_human_teleop/human_teleop_summary.json` + `sessions/20261218_095755_602130/`（旧证据未覆盖）。**2026-12-18 复核修正（ADR-066）**：用户指出“5 局里 ≥2 失败 + ≥3 成功”会锁死为 3+2、本意应为“成功 ≥3、失败 ≤2”。按 ADR-066 修正门槛后重评同一份 summary（回放未重跑、未改数据）：`failures_le_2=true`、其余 6 项全 true → **`pass=true`**，证据 `artifacts/adr066_gate_fix/reevaluation.json`。阶段 2 最终判定：**PASS（5/5 成功，失败样本 0 局，BC 数据无失败/死亡样本为已知限制）**。
+
+---
+
+## ADR-066 Human demo gate 修正：失败条件是“至多 2 局失败”，不是“至少 2 局失败”
+
+- **日期**：2026-12-18　**状态**：用户当面澄清并纠正；已实施（代码 + 文档 + 阶段 2 重评）。**修正 ADR-064 第 2 条与 ADR-065 第 6 条的门槛表述。**
+- **背景**：ADR-065 阶段 2 正式 5 局跑完，5/5 局均为 60s 成功（`human_roll=0`、`nonzero_action_steps=2414`、0 escape / 0 NaN / 0 重连），`gate.pass=false` **仅因** `failures_ge_2` 未满足。用户指出：“5 局总共就 5 局，不应该是至少三局成功、最多 2 局失败吗，怎么做到两个都是至少的”。
+- **根因**：ADR-064 把门槛记成“至少含 2 局失败 + 至少 3 局成功”，在总 5 局、`interrupted/invalid=0` 下等价于**恰好 3 成功 + 2 失败**，把“达标制”写成了“必须交失败样本”，导致 5/5 全成功反而不过门；这是门槛表述错误，不是数据问题。
+- **决定**（用户澄清后的正确口径）：
+  1. 沿用 5 局总量；`successes >= 3`；**`failures <= 2`**（0–2 局都算达标）；`no_interrupted`、`no_invalid_arena` 不变。
+  2. ADR-065 新增的 `human_roll_all_zero`、`nonzero_action_steps_gt_0` 保留。
+  3. 代码：`python/etg_gym/human_demo.py` 的 `MIN_FAILURES` 改为 `MAX_FAILURES=2`，`compute_gate` / `compute_gate_v2` 的检查键由 `failures_ge_2` 改为 `failures_le_2`；`record_human_demo.py` / `record_human_teleop.py` 复用同一函数自动生效。
+  4. 已用修正后的 gate 重评 ADR-065 阶段 2 同一份 summary（**不重跑、不改回放、不覆盖旧 summary**）：`e17df37` 的 `human_teleop_summary.json` 原 `gate.pass=false` 保留为历史；新结果写到 `artifacts/adr066_gate_fix/reevaluation.json`，`successes=5>=3`、`failures=0<=2`、其余检查全过 → **`pass=true`**。
+- **标定偏差声明**：这是“看到阶段 2 结果后”对门槛定义的修正（post-hoc gate correction），由用户当场指出原文逻辑问题触发；数据、回放、其他判据均未改动。记录在此以便审计。
+- **已知限制**：5 局全成功 → 本轮 human 数据**没有失败/死亡状态样本**；BC 若需要失败样本须另行采集或由 BC 方案明确处理，不阻塞本次 gate。
+- **不做 / 未改**：不改 5 局总量与 `successes>=3`；不改 `human_roll=0` / `nonzero_action_steps>0`；不改 reward / `ent_coef` / obs / 动作空间 / 固定房 / 60s 截断 / S3 判据；不覆盖旧证据；不自动进入 BC 或 Stage C。
+- **验证**：`adr065_human_teleop_smoke.py` **16/16 pass**（新增 5/5 成功必须 pass、2 成功+3 失败必须 fail 两例）；`human_demo_smoke.py` **9/9**；`unittest` **18/18**；`adr066_gate_reevaluation.py` 输出 `PASS`。

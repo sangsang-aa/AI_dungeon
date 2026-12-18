@@ -1282,3 +1282,10 @@
 - **逐局**：5 局全 `success (timeout)`（60.044/60.016/60.010/60.021/60.026s；857/857/858/857/857 步；nonzero=546/461/515/417/475），`human_roll=0`（4286/4286）、`escape_count=0`、`fixed=True`、9 方向覆盖、x span 7.69–15.75m、HP 最低 1.0。
 - **gate**：`episodes_eq_5 ✅ / successes_ge_3 ✅ / no_interrupted ✅ / no_invalid_arena ✅ / human_roll_all_zero ✅ / nonzero_action_steps_gt_0 ✅ / failures_ge_2 ❌` → `pass=false`。
 - **说明**：数据本身有效且质量高，但按预注册 gate 缺 ≥2 失败样本；未覆盖旧证据；未训练/未写 BC。下一步待用户决定：补一轮含 ≥2 失败的 5 局（F9 主动放弃或自然死亡）或写 ADR 修改 gate。
+
+## 2026-12-18 ADR-066 gate 修正（至多 2 局失败）
+
+- **用户指正**：“5 局总共就 5 局，不应该是至少三局成功、最多 2 局失败吗，怎么做到两个都是至少的”。
+- **修正**：`human_demo.py` `MAX_FAILURES=2`，gate 键 `failures_le_2`（0–2 失败均可）；`compute_gate`/`compute_gate_v2` 同步；`adr065_human_teleop_smoke.py` 16/16（新增 5/5 成功 pass、2 成功+3 失败 fail），`human_demo_smoke.py` 9/9，`unittest` 18/18。
+- **重评**：`scripts/adr066_gate_reevaluation.py` 读原 `human_teleop_summary.json`（未改数据/未重跑）→ `artifacts/adr066_gate_fix/reevaluation.json`：`verdict=PASS`，`successes=5`、`failures=0<=2`、`human_roll_all_zero=true`、`nonzero=2414`。
+- **文档**：ADR-066 新增；ADR-064/065 gate 表述、STATE/NEXT/RUNBOOK/START_HERE/S3-human-demo 同步。旧 summary 保留原 `gate.pass=false` 不覆盖。已知限制：无失败/死亡样本。

@@ -888,7 +888,7 @@ B′ 诊断脚本同 §29，只把输出根换到 `artifacts/adr062_threat_fix/`
 
 ## 31. ADR-064 human demo 阶段 0（2026-12-18，✅ 离线 / ❌ 实机 INVALID）
 
-**人工决策**：仅 move-only `[move, 0]` / 5 局达标制（≥2 失败、≥3 局 60s 无 escape）/ 本轮只做 teleop 记录器 / 跳过绕圈 bot。详见 `DECISIONS.md` ADR-064 与 `docs/20-tasks/S3-human-demo.md`。
+**人工决策**：仅 move-only `[move, 0]` / 5 局达标制（≥3 局 60s 无 escape、≤2 失败；ADR-066 修正）/ 本轮只做 teleop 记录器 / 跳过绕圈 bot。详见 `DECISIONS.md` ADR-064、ADR-066 与 `docs/20-tasks/S3-human-demo.md`。
 
 **离线验收命令**：
 ```bash
@@ -946,8 +946,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_deploy.ps1
   --out-root ./artifacts/adr065_human_teleop/sessions \
   --summary ./artifacts/adr065_human_teleop/human_teleop_summary.json
 ```
-**操作**：运行命令后在**游戏窗口**里用 WASD/方向键移动；死亡或 60s 后脚本自动 `reset` 进入下一局（无需切窗口按键）。没有 roll 按键要求，若按了 roll 会记 `human_roll=1` 并使 gate 失败。**F9**（全局轮询、不抢焦点）= 主动放弃当前局，记 `aborted_failure`（failure）并自动进入下一局——gate 要求 5 局里至少 2 局失败，可用来补失败样本。
+**操作**：运行命令后在**游戏窗口**里用 WASD/方向键移动；死亡或 60s 后脚本自动 `reset` 进入下一局（无需切窗口按键）。没有 roll 按键要求，若按了 roll 会记 `human_roll=1` 并使 gate 失败。**F9**（全局轮询、不抢焦点）= 主动放弃当前局，记 `aborted_failure`（failure）并自动进入下一局；gate 为成功 ≥3、失败 ≤2（ADR-066），F9 仅在需要失败样本或想提前收局时使用。
 
-**验收**：阶段 0 离线 14/14（`artifacts/adr065_human_teleop/stage0_smoke.json`）；阶段 1 探针已 ✅（`stage1_probe_summary.json`：1 局 60.052s/859 步/nonzero=594/roll=0、`fade=1 paused=False focusField=True ts=1.00`）；阶段 2 正式 5 局（`human_teleop_summary.json`，`sessions/20261218_095755_602130/`）：5/5 成功 60s、`human_roll=0`、nonzero=2414、0 escape/0 NaN/0 重连，但 `failures_ge_2=false` → **gate ❌（仅缺失败样本）**；重跑须用新 `--summary`/`--out-root` 避免覆盖。
+**验收**：阶段 0 离线 14/14（`artifacts/adr065_human_teleop/stage0_smoke.json`）；阶段 1 探针已 ✅（`stage1_probe_summary.json`：1 局 60.052s/859 步/nonzero=594/roll=0、`fade=1 paused=False focusField=True ts=1.00`）；阶段 2 正式 5 局（`human_teleop_summary.json`，`sessions/20261218_095755_602130/`）：5/5 成功 60s、`human_roll=0`、nonzero=2414、0 escape/0 NaN/0 重连；ADR-066 把 gate 修正为“成功≥3、失败≤2”后重评 **`pass=true`**（`artifacts/adr066_gate_fix/reevaluation.json`）。重跑须用新 `--summary`/`--out-root` 避免覆盖。
 
 **禁止**：不覆盖 ADR-060~064 旧证据；不改 reward / `ent_coef` / 训练 obs 空间 / 动作空间 / 固定房 / 60s 截断 / S3 判据；不训练、不写 BC、不自动进入 Stage C。

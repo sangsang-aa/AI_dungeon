@@ -24,8 +24,11 @@ SUCCESS_SECONDS = 60.0
 # env truncation fires at game_time >= 60.0; allow a small float tolerance.
 SUCCESS_TOLERANCE = 0.5
 MIN_EPISODES = 5
-MIN_FAILURES = 2
 MIN_SUCCESSES = 3
+# ADR-066: gate is "at least 3/5 successes, at most 2/5 failures" (the original
+# ADR-064 wording "at least 2 failures" was a transcription error that forced
+# exactly 3+2 and rejected a 5/5-success run).
+MAX_FAILURES = 2
 # ADR-065: mirrors Plugin.cs HumanDeadzone / QuantizeDir8.
 HUMAN_DEADZONE = 0.20
 
@@ -161,7 +164,13 @@ def classify_episode(stats: dict[str, Any]) -> str:
 
 
 def compute_gate(episodes: list[dict[str, Any]]) -> dict[str, Any]:
-    """ADR-064 stage 0 gate: 5 eps, >=2 failures, >=3 clean 60s successes."""
+    """Human demo gate (ADR-064, corrected by ADR-066).
+
+    5 episodes, >=3 clean 60s successes, <=2 failures (0-2 allowed), no
+    interrupted/invalid episodes. The original ADR-064 wording said ">=2
+    failures"; that forced exactly 3+2 and rejected a 5/5-success run, so
+    ADR-066 corrected it to the intended "at most 2 failures".
+    """
     outcomes = [str(ep.get("outcome", classify_episode(ep))) for ep in episodes]
     successes = outcomes.count("success")
     failures = outcomes.count("failure")
@@ -169,7 +178,7 @@ def compute_gate(episodes: list[dict[str, Any]]) -> dict[str, Any]:
     invalid = outcomes.count("invalid_arena")
     checks = {
         "episodes_eq_5": len(episodes) == MIN_EPISODES,
-        "failures_ge_2": failures >= MIN_FAILURES,
+        "failures_le_2": failures <= MAX_FAILURES,
         "successes_ge_3": successes >= MIN_SUCCESSES,
         "no_interrupted": interrupted == 0,
         "no_invalid_arena": invalid == 0,

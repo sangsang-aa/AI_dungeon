@@ -216,6 +216,27 @@ def main() -> int:
     check("gate_v2_reject_all_zero_actions", not gate_zero["pass"],
           gate_zero["checks"])
 
+    # ADR-066: "at least 3/5 successes, at most 2/5 failures" — 5/5 successes
+    # must pass, 2 successes + 3 failures must fail.
+    episodes_all_success = [
+        dict(e, outcome="success", reason="timeout", survival_s=60.0, death_delta=0)
+        for e in episodes_pass
+    ]
+    gate_all_success = compute_gate_v2(episodes_all_success)
+    check("gate_v2_pass_5_successes_0_failures", gate_all_success["pass"],
+          gate_all_success)
+
+    episodes_three_failures = [
+        dict(e, outcome=("success" if i < 2 else "failure"),
+             reason=("timeout" if i < 2 else "death"),
+             survival_s=(60.0 if i < 2 else 10.0),
+             death_delta=(0 if i < 2 else 1))
+        for i, e in enumerate(episodes_pass)
+    ]
+    gate_three_failures = compute_gate_v2(episodes_three_failures)
+    check("gate_v2_reject_3_failures", not gate_three_failures["pass"],
+          gate_three_failures["checks"])
+
     client = EtgClient()
     fake_human = FakeSock()
     client.sock = fake_human  # type: ignore[assignment]

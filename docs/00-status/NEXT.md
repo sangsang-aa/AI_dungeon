@@ -5,8 +5,8 @@
 > 当前入口：`START_HERE.md`。
 
 - **更新时间**：2026-12-18
-- **当前阶段**：ADR-065 阶段 0/1 ✅；阶段 2 5 局完成但 gate ❌（5/5 成功、0 失败缺 `failures_ge_2`）；等待用户选择补 5 局含 ≥2 失败或改 gate。
-- **总目标**：部署 ADR-065 DLL → 阶段 1 探针（1 局）→ 阶段 2 5 局 move-only 达标采集（≥2 失败、≥3 局 60s 无 escape、`human_roll=0`、`nonzero_action_steps>0`）；过门后才讨论 BC；不调 reward / `ent_coef`，不覆盖旧证据。
+- **当前阶段**：ADR-065 阶段 0/1/2 ✅；ADR-066 修正 gate（成功≥3、失败≤2）→ 重评 `pass=true`（5/5 成功、roll=0、nonzero=2414）；下一步待用户决定是否进入 BC 方案讨论（失败样本 0 局为已知限制）。
+- **总目标**：阶段 2 5 局已过门（ADR-066 修正：成功≥3、失败≤2；`human_roll=0`、`nonzero_action_steps>0`）；下一步讨论并单独批准 BC 方案（无失败样本的限制需在方案中处理）；不调 reward / `ent_coef`，不覆盖旧证据。
 - **最新路线（2026-12-18）**：ADR-063 human demo 方向 + ADR-064 四项人工决策 + **ADR-065 C# 侧采集真人输入（已批准，阶段 0 离线 ✅）**；详见 `docs/20-tasks/S3-human-demo.md` 与 `DECISIONS.md` ADR-064/065。
 
 ---
@@ -17,7 +17,7 @@
 
 1. ✅ **ADR-062 raw obs 形状修复（已完成）**：`_point_threat()` 已归一化 `projectiles` list / `{"items":[...]}` 与 `room.enemies` / 顶层 `enemies`；live-shape smoke 24/24（含 `bullets_near>0`、风险等价断言），旧证据未覆盖，未连 TCP / 未训练。
 2. ✅ **ADR-062 阶段 A′ / ❌ B′ 结果门**：A′ live-shape 重包回放 965 改写步，方向改变 17.82%、弹幕风险 0.1437→0.1060（-26.29%）、选入墙格 0；B′ 20 局冻结 eval 威胁语义已生效（540 步见弹幕、raw-shape 丢失 0/1187），`det_median=20.2065s`（+15.76%），但总命中 97→99、未达 +30% 门槛，`pass=false`；证据 `artifacts/adr062_threat_fix/adr062_stage_b_prime_verdict.json`。
-3. 🟡 **ADR-065 阶段 2 gate ❌（仅缺 ≥2 失败）**：5/5 局均 60s 成功（`human_roll=0`、`nonzero=2414`、0 escape/0 NaN/0 重连）；`gate.pass=false` 仅因 `failures_ge_2`。待用户选择：补一轮 5 局含 ≥2 失败（F9 或自然死亡，新目录），或写 ADR 修改 gate；过门后才讨论 BC。不训练、不写 BC。
+3. 🟡 **ADR-065 阶段 2 ✅ + ADR-066 gate 修正**：5/5 局 60s 成功（`human_roll=0`、`nonzero=2414`、0 escape/0 NaN/0 重连）；ADR-066 将 gate 改为“成功≥3、失败≤2”后重评 `pass=true`（`artifacts/adr066_gate_fix/reevaluation.json`）；BC 讨论可开始但需单独批准（失败样本 0 局）。不训练、不写 BC。
 
 ---
 
