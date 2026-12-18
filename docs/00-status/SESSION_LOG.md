@@ -1267,3 +1267,11 @@
 - **阶段 0 离线验收**：`adr065_human_teleop_smoke.py` **13/13 pass** → `artifacts/adr065_human_teleop/stage0_smoke.json`；`unittest` **18/18 OK**；旧 smoke 回归（env/human_demo/threat_aware/wall_escape/move_only/anti_camp/antipace/coherence/p1/p2）全 exit 0；旧证据 SHA256 不变。
 - **构建**：`dotnet build -c Release` 成功；DLL SHA256 `e19eba5f871aed135bc4434918d0c62b662354ca575347cad101a4e13a224c1d`（81,408 bytes）。**部署失败（预期）**：运行中游戏锁定旧 DLL（`Copy-Item` 报“无法在使用用户映射区域打开的文件上执行”），需用户关闭游戏后再部署。
 - **未做**：未训练、未写 BC、未改 reward/`ent_coef`/obs 训练空间/动作空间/固定房/60s 截断/判据；未覆盖旧证据；`.workbuddy/` 未提交。
+
+## 2026-12-18 ADR-065 部署与阶段 1 探针（✅）
+
+- **部署**：停止旧游戏 PID 9548 后 `scripts/build_deploy.ps1` 成功；部署后 DLL SHA256 `c4aff1f5a29dc1f8c0b71a283129e7bf0c16191eab68acf0a003fdb0d25c40cf`。
+- **用户启动游戏**（PID 25532，AutoBoot 进固定房 `fixed=True escape=0 fallback=none` 3 敌 20×20）。
+- **阶段 1 探针**：`record_human_teleop.py --episodes 1` → `episode 1: success (timeout, 60.052s, steps=859, nonzero=594, roll=0)`。回放：`human_move` 9 方向全覆盖、`human_roll` 859/859=0、玩家 x 跨 15.31m/y 跨 13.81m、记录 action 与 human_move 对齐；日志 `[pix:tick] fade=1.000 sat=1.000 paused=False focusField=True ts=1.00`，`[MODE] HumanTeleop=ON` 生效、断开自动 OFF。证据 `artifacts/adr065_human_teleop/stage1_probe_summary.json`、`sessions_probe/20261218_095602_065157/`。
+- **补充**：`record_human_teleop.py` 增加 F9 全局轮询（`GetAsyncKeyState`，只读不抢焦点）主动放弃当前局记 `aborted_failure`；smoke 14/14；unittest 18/18。
+- **下一步**：阶段 2 正式 5 局（≥2 失败、≥3 成功、`human_roll=0`、`nonzero_action_steps>0`）。

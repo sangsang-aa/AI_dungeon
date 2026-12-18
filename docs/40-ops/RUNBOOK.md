@@ -946,8 +946,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_deploy.ps1
   --out-root ./artifacts/adr065_human_teleop/sessions \
   --summary ./artifacts/adr065_human_teleop/human_teleop_summary.json
 ```
-**操作**：运行命令后在**游戏窗口**里用 WASD/方向键移动；死亡或 60s 后脚本自动 `reset` 进入下一局（无需切窗口按键）。没有 roll 按键要求，若按了 roll 会记 `human_roll=1` 并使 gate 失败。
+**操作**：运行命令后在**游戏窗口**里用 WASD/方向键移动；死亡或 60s 后脚本自动 `reset` 进入下一局（无需切窗口按键）。没有 roll 按键要求，若按了 roll 会记 `human_roll=1` 并使 gate 失败。**F9**（全局轮询、不抢焦点）= 主动放弃当前局，记 `aborted_failure`（failure）并自动进入下一局——gate 要求 5 局里至少 2 局失败，可用来补失败样本。
 
-**验收**：阶段 0 离线 13/13（`artifacts/adr065_human_teleop/stage0_smoke.json`）；阶段 1 探针需 `fade=1 / paused=False / ts=1`、`human_move` 非全零、玩家坐标随按键移动、`human_roll=0`；阶段 2 gate = ADR-064 5 局达标制 + `human_roll_all_zero` + `nonzero_action_steps_gt_0`。
+**验收**：阶段 0 离线 14/14（`artifacts/adr065_human_teleop/stage0_smoke.json`）；阶段 1 探针已 ✅（`stage1_probe_summary.json`：1 局 60.052s/859 步/nonzero=594/roll=0、`fade=1 paused=False focusField=True ts=1.00`）；阶段 2 gate = ADR-064 5 局达标制 + `human_roll_all_zero` + `nonzero_action_steps_gt_0`。
 
 **禁止**：不覆盖 ADR-060~064 旧证据；不改 reward / `ent_coef` / 训练 obs 空间 / 动作空间 / 固定房 / 60s 截断 / S3 判据；不训练、不写 BC、不自动进入 Stage C。

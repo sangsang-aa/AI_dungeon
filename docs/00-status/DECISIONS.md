@@ -1739,4 +1739,7 @@
 - **新工具**：`scripts/record_human_teleop.py`（无 pygame 窗口；自动逐局 reset；死亡/60s 结束一局；输出 `artifacts/adr065_human_teleop/sessions/` 与 `human_teleop_summary.json`）；`scripts/adr065_human_teleop_smoke.py`（13/13）。
 - **构建**：`dotnet build -c Release` 成功，`EtgGym.dll` SHA256 `e19eba5f871aed135bc4434918d0c62b662354ca575347cad101a4e13a224c1d`（81,408 bytes）。
 - **回归**：`adr065_human_teleop_smoke` 13/13；`unittest` 18/18；`human_demo_smoke` 9/9、`threat_aware_smoke` 24/24、`wall_escape_smoke` 29/29、`env/human_demo/move_only/anti_camp/antipace/coherence/p1/p2` 全 exit 0。
-- **待办（实机）**：用户关闭游戏 → 部署新 DLL → 重启进入 canonical 固定房 → 阶段 1 探针（1 局）→ 阶段 2 5 局；部署失败已确认原因 = 运行中游戏锁住旧 DLL（`Copy-Item` 报“无法在使用用户映射区域打开的文件上执行”），不是构建问题。
+- **部署**：停止旧游戏进程后 `build_deploy.ps1` 部署成功，部署后 `EtgGym.dll` SHA256 `c4aff1f5a29dc1f8c0b71a283129e7bf0c16191eab68acf0a003fdb0d25c40cf`（与构建产物 `e19eba5f…` 差异来自编译时间戳/MVID 等非确定性元数据）。
+- **阶段 1 探针（2026-12-18，✅ 通过）**：用户重启游戏（PID 25532）进入 canonical 固定房后跑 `--episodes 1`，日志 `episode 1: success (timeout, 60.052s, steps=859, nonzero=594, roll=0)`；`human_move` 9 个方向全部出现（0:265/1:59/2:46/3:153/4:37/5:68/6:50/7:136/8:45）、`human_roll` 全 0；玩家 x 跨 15.31m、y 跨 13.81m（真实按键移动）；日志 `[pix:tick] fade=1.000 sat=1.000 paused=False focusField=True ts=1.00 overridePause=False`，`[MODE] HumanTeleop=ON` 生效、断开后自动 OFF。证据 `artifacts/adr065_human_teleop/stage1_probe_summary.json` + `sessions_probe/20261218_095602_065157/`。
+- **补充（F9 主动放弃）**：ADR-064 的 `Space` 主动放弃在新链路无按键入口，`record_human_teleop.py` 增 `GetAsyncKeyState(VK_F9)` 全局轮询（只读、不抢焦点、不拦截游戏输入）：按一下把当前局记 `aborted_failure`（outcome=failure）并自动 reset 进下一局；smoke 增至 14/14。
+- **待办（实机）**：阶段 2 正式 5 局（`--episodes 5`，gate=5 局 + ≥2 失败 + ≥3 成功 + `human_roll=0` + `nonzero_action_steps>0`）。

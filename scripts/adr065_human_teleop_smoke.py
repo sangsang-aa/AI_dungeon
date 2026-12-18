@@ -253,6 +253,16 @@ def main() -> int:
     }
     check("cs_source_contract", all(cs_checks.values()), cs_checks)
 
+    recorder_src = (ROOT / "scripts" / "record_human_teleop.py").read_text(encoding="utf-8")
+    check(
+        "recorder_abort_hotkey",
+        "GetAsyncKeyState" in recorder_src and "aborted_failure" in recorder_src,
+        {
+            "GetAsyncKeyState": "GetAsyncKeyState" in recorder_src,
+            "aborted_failure": "aborted_failure" in recorder_src,
+        },
+    )
+
     new_hashes = {str(p): sha256(p) for p in OLD_EVIDENCE if p.exists()}
     check("old_evidence_sha256_unchanged", old_hashes == new_hashes,
           {"count": len(old_hashes), "equal": old_hashes == new_hashes})

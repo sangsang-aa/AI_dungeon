@@ -12,7 +12,9 @@ No BC / PPO / training / reward / obs-space changes are made here.
 from __future__ import annotations
 
 import argparse
+import ctypes
 import json
+import os
 import sys
 import time
 from datetime import datetime
@@ -102,6 +104,21 @@ def write_summary(path: Path, payload: dict[str, Any]) -> Path:
     return actual
 
 
+# ADR-065: F9 aborts the current episode as an ADR-064-style "aborted_failure".
+# GetAsyncKeyState polls the global keyboard state; it never steals focus and
+# never intercepts the key from the game window.
+ABORT_VK = 0x78  # VK_F9
+
+
+def abort_key_down() -> bool:
+    if os.name != "nt":
+        return False
+    try:
+        return bool(ctypes.windll.user32.GetAsyncKeyState(ABORT_VK) & 0x8000)
+    except Exception:
+        return False
+
+
 def main() -> int:
     parser = make_parser()
     args = parser.parse_args()
@@ -160,6 +177,7 @@ def main() -> int:
             escape_count = int(info.get("escape_count", -1))
             fixed = bool(info.get("fixed", False))
             interrupted = False
+            prev_abort = abort_key_down()
             try:
                 while True:
                     obs, reward, terminated, truncated, info = env.step([0, 0, 0, 0, 0, 0])
@@ -168,6 +186,11 @@ def main() -> int:
                             "C# obs has no human_move field: ADR-065 DLL not deployed "
                             "or human teleop negotiation was not accepted"
                         )
+                    now_abort = abort_key_down()
+                    if now_abort and not prev_abort:
+                        reason = "aborted_failure"
+                        break  # current episode = failure; continue to next episode
+                    prev_abort = now_abort
                     hm = int(info.get("human_move", 0))
                     if hm:
                         nonzero_steps += 1
