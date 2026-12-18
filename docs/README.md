@@ -1,7 +1,7 @@
 # 文档导航
 
 > **先看根目录 `START_HERE.md`（当前唯一入口）**；本文件只做完整目录与旧路径映射。
-> 2026-12-18 更新：按**功能**分层；P3/P4、固定房（ADR-050）、S3 重训 100k（ADR-051）与启动快捷键（ADR-052）均为历史完成项；当前决策点为 **ADR-062 B′ 部分改善但未过结果门**（威胁语义生效，总命中 97→99、`det_median=20.2065s` 仅 +15.76% < +30%、`pass=false`），S3 未达标，Stage C 未批准。详见 `docs/00-status/STATE.md` / `NEXT.md` / `DECISIONS.md` ADR-055~062；RUNBOOK §28/29/30 已同步。
+> 2026-12-18 更新：按**功能**分层；P3/P4、固定房（ADR-050）、S3 重训 100k（ADR-051）与启动快捷键（ADR-052）均为历史完成项；ADR-062 B′ 部分改善但 `pass=false`；ADR-063 确定 human demonstration 方向；**ADR-064 阶段 0 ✅ 已实现并离线验收（9/9 + unittest 18/18）**，等待用户手操 5 局。Stage C 冻结。详见 `docs/20-tasks/S3-human-demo.md`、`STATE.md` / `NEXT.md` / `DECISIONS.md` ADR-055~064；RUNBOOK §28/29/30/31 已同步。
 > 历史记录里出现的旧路径，按本文末尾的映射表查找。
 
 ---
@@ -34,7 +34,8 @@ D:\AI_dungen\
    │  ├─ S3-C-recovery.md    # 历史（ADR-039/040）
    │  ├─ S3-C-reproduce.md   # 固定 seed 复现（失败）
    │  ├─ S3-fixed-arena.md   # 固定 runtime 房间（ADR-050 ✅）
-   │  └─ S3-retrain.md       # 历史：S3 重训四阶段（ADR-051）
+   │  ├─ S3-retrain.md       # 历史：S3 重训四阶段（ADR-051）
+   │  └─ S3-human-demo.md    # 当前路线：human teleop/BC/DAgger（ADR-063）
    ├─ 30-reports\            # 阶段报告（历史 + 失败分析）
    │  ├─ S0-report.md
    │  ├─ S3-report.md        # 历史/负结果
@@ -80,6 +81,7 @@ D:\AI_dungen\
 | `S3-C-reproduce.md` | 固定 seed 房间复现记录（已判定失败） |
 | `S3-fixed-arena.md` | 固定 runtime 战斗房间（ADR-050 ✅ 实机验收） |
 | `S3-retrain.md` | 历史任务：S3 重训四阶段（ADR-051；阶段 0/1/2 ✅，阶段 3 训练 ✅ + 20 局 eval ❌ 未达标） |
+| `S3-human-demo.md` | **当前路线**：human teleop → BC → DAgger → PPO（ADR-063） |
 
 ### 30-reports：阶段报告
 
@@ -110,7 +112,7 @@ D:\AI_dungen\
 
 **查游戏 API：** `docs/10-design/game-api-notes.md`
 
-**做当前任务：** 先看 `docs/00-status/NEXT.md`（当前决策点：ADR-062 B′ 未过结果门、Stage C 待用户决定）；ADR-062 结果见 `DECISIONS.md` ADR-062 与 `artifacts/adr062_threat_fix/adr062_stage_b_prime_verdict.json`；历史回顾：S3 重训 `docs/20-tasks/S3-retrain.md`（ADR-051）、固定房 `docs/20-tasks/S3-fixed-arena.md`（ADR-050）+ RUNBOOK §19、P4 `docs/20-tasks/S2.5-console.md` §7、P3 `artifacts/p3_smoke.json`
+**做当前任务：** 先看 `docs/00-status/NEXT.md`（当前路线：ADR-063 human demonstration；Stage C 冻结）；human teleop/BC/DAgger 方案见 `docs/20-tasks/S3-human-demo.md`；ADR-062 B′ 负结果见 `artifacts/adr062_threat_fix/adr062_stage_b_prime_verdict.json`；历史回顾：S3 重训 `docs/20-tasks/S3-retrain.md`（ADR-051）、固定房 `docs/20-tasks/S3-fixed-arena.md`（ADR-050）+ RUNBOOK §19、P4 `docs/20-tasks/S2.5-console.md` §7、P3 `artifacts/p3_smoke.json`
 
 **跑命令：** `docs/40-ops/RUNBOOK.md`
 

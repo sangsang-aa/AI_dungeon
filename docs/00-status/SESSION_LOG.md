@@ -1222,3 +1222,29 @@
 - **问题**：ADR-060/061/062 头部仍写草案/待批；`STATE.md` / `NEXT.md` 顶部仍停在 ADR-051/100k 重训；`START_HERE.md` 与 `docs/README.md` 入口过时；RUNBOOK §28/29/30 残留“待执行 / 草案待批”。
 - **改动**：只改状态表述与入口摘要，不改 ADR 结论、证据口径或生产代码。ADR-060 标“已批准 Stage 0/1、Stage 2/3 未授权”；ADR-061 标“已批准、Stage A ✅ / Stage B INVALID”；ADR-062 标“已批准、Stage 0/A′ ✅ / B′ 未过门”；`STATE.md` 当前阶段改为 ADR-062 B′ 部分改善但未过门、等待用户决策；`NEXT.md` 任务 3 明确 Stage C 未批准、不自动执行；`START_HERE.md` / `docs/README.md` 同步到 ADR-062；RUNBOOK 清掉同类状态残留。
 - **保留**：`SESSION_LOG.md` 历史条目（当时确为草案/待批）不改写；`.workbuddy/` 不提交。
+
+---
+
+## 2026-12-18 ADR-063：训练路线转向 human demonstration（文档）
+
+- **用户澄清**：
+  - 采用 move-only 是因为之前 roll 没学会用无敌帧躲子弹，反而被当作转向/加速位移；move-only 是合理消融。
+  - 绕圈是“最差期望通过策略”；以它为范式会有问题（会教出固定周期运动），最多做 feasibility lower bound。
+  - 应以用户本人手操为核心；但一次手操只够做可行性/参考，不能直接当完整 BC 数据集。
+- **ADR-063**：已采纳方向；不把绕圈当专家；以 human teleop 为核心；先定 move-only / move+roll；采集 5–10 局、15Hz、raw obs+action；路线为 human baseline → BC → DAgger → PPO；PPO reward 先保持 ADR-057 anti-camping，不叠 coherence/wall/threat；课程 1→2→3 敌；Stage C 冻结。
+- **新增任务文档**：`docs/20-tasks/S3-human-demo.md`（数据格式、采集规模、BC/DAgger、验收、风险）。
+- **同步文档**：`DECISIONS.md` ADR-063；`NEXT.md` 当前任务改为 human demo；`STATE.md` 当前阶段/看板加 ADR-063；`START_HERE.md` / `docs/README.md` / `GLOSSARY.md` 更新到 ADR-063。
+- **边界**：只写文档；未改代码；未启动训练/评估；未动 C#/DLL/固定房/判据；Stage C 仍冻结。
+
+## 2026-12-18 ADR-064 人工指导：阶段 0 记录器已批准
+
+- **用户四项选择**：① 仅 move-only（human 动作记录 `[move, 0]`，roll 恒 0，不与 move+roll 混）；② 5 局达标制（≥2 局失败，≥3 局 60s 且无 escape，interrupted/invalid_arena 不计成功）；③ 本轮只做 teleop 记录器，不写 BC/DAgger/PPO、不训练；④ 跳过绕圈 bot lower bound。
+- **ADR**：已写入 `DECISIONS.md` ADR-064；同步 `STATE.md` / `NEXT.md` / `START_HERE.md` / `docs/README.md` / RUNBOOK §31。
+- **边界**：本轮仅实现记录器 + 离线 smoke；不改 reward / `ent_coef` / obs / 动作空间 / C# / DLL / 判据，不启动训练或正式 eval。
+
+## 2026-12-18 ADR-064 阶段 0 实现与验收（✅）
+
+- **新增**：`python/etg_gym/human_demo.py`（键位→Dir8、outcome 分类、gate、additive info、`HumanInfoWrapper`）、`scripts/record_human_demo.py`（pygame 15Hz 手操窗口、move-only `[move,0]`、Enter/Space/Esc 控制）、`scripts/human_demo_smoke.py`；`telemetry.py` 白名单透传 ADR-064 字段。
+- **链路**：`EtgGymEnv → DemoAActionWrapper(move_only=True) → HumanInfoWrapper → TelemetryWrapper(SessionRecorder)`；策略动作 `[move,0]` 原样记录，C# roll 恒 0；新根 `artifacts/adr064_human_demo/`，旧证据未覆盖。
+- **验收**：`human_demo_smoke.py` **9/9**（13 项键位映射、9/9 动作无 roll、gate 正反例、四类 outcome、JSONL schema、旧证据 SHA256 不变），证据 `stage0_smoke.json`；`unittest` **18/18**；无 TCP / 游戏控制 / 训练。
+- **状态**：阶段 0 ✅；等待用户按 RUNBOOK §31 在固定房手操 5 局。只有 `episodes==5 && failures>=2 && successes>=3 && no_interrupted && no_invalid_arena` 才进入 BC 方案讨论；Stage C 仍冻结。

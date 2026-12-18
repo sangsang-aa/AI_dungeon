@@ -17,7 +17,9 @@ P3 ✅ 完成（ADR-045~048）
   -> ADR-060 Stage 0 ✅ / Stage 1 ❌ 未过门（几何脱离减少贴墙，但伤害搬入场内）
   -> ADR-061 Stage A ✅ / Stage B INVALID / INCONCLUSIVE（威胁评分实机恒为零，raw obs 形状不匹配）
   -> ADR-062 Stage 0/A′ ✅ / Stage B′ ❌ 未过结果门（威胁语义生效，总命中 97→99、det_median +15.76% < +30%）
-  -> 当前决策点：等待用户决定下一步；Stage C 未批准，不自动执行
+  -> ADR-063 human demonstration 路线（绕圈只作下界；先收 human teleop -> BC -> DAgger -> PPO）
+  -> ADR-064 阶段 0 ✅：move-only teleop 记录器已实现并离线验收（9/9 + unittest 18/18）
+  -> 当前：等待用户手操 5 局；Stage C 冻结，不自动进入 BC
 ```
 
 关键事实：
@@ -29,8 +31,8 @@ P3 ✅ 完成（ADR-045~048）
 - 固定房（ADR-050）：✅ **实机验收通过**（2026-12-17 11:45）——3 次独立启动（PID 13460/9232/11128）base/dims/玩家/3 敌 local 全一致，截图 + TCP 45s smoke（1155 obs/0 重连/0 `arena_escape`）通过，无 fallback；DLL SHA256 `8898197B…D4B5303`。证据 `artifacts/fixed_arena_live/20261217_1145_final/acceptance_summary.json`。C# Debug/Release 0 错 0 警。
 - S3 重训（ADR-051）：✅ 阶段 0/1/2 全完成；阶段 3 从零 100k 训练 ✅（end_step=100352、曲线健康、escape=0/fallback=0/NaN=0，`artifacts/ppo_retrain/train_100k_evidence.json`），20 局 eval ❌ **未达标**（环境判据全过、性能判据全败：smp=19.5s/det=13.7s/ratio=0.70/s3c_pass=false/death_rate=1.0，干净的能力失败非卡门假阳性；`artifacts/ppo_retrain/s3_eval_20ep_acceptance.json`），续训到 500k 待用户决策。发现 escape/camping 从未进 Python 评估链，已补 C# additive `fixed`/`escape_count` + Python eval 硬判据；`artifacts/s3_retrain_smoke.json` 8/8、回归全绿、Debug/Release 0 错 0 警。阶段 2 实机 PASS（12:19，PID 7288）：只读 TCP 抓真实 raw obs 含 `fixed=True escape_count=0 base=(263,6) dims=(20,20)`，383 obs/0 重连/0 NaN/0 fallback；证据 `artifacts/fixed_arena_live/20261217_1219_phase2_verify/acceptance_summary.json`。方案见 `docs/20-tasks/S3-retrain.md` + RUNBOOK §21。
 - 启动快捷键（ADR-052）：✅ 已实现，`scripts/launch_console.bat`（Ctrl+Alt+C）/ `launch_train.bat`（Ctrl+Alt+T，固化从零 100k）/ `create_shortcuts.ps1`，`artifacts/launcher_smoke.json` 7/7。桌面 `.lnk` 需用户本地跑 `powershell -File .\scripts\create_shortcuts.ps1` 生成（沙箱禁 COM）。见 RUNBOOK §20。
-- 当前决策点（ADR-062）：Stage B′ 威胁语义生效、存活中位数改善，但总命中 97→99、`det_median=20.2065s` 仅 +15.76%（< +30% 门槛），`pass=false`；S3 未达标，Stage C 未批准。证据 `artifacts/adr062_threat_fix/adr062_stage_b_prime_verdict.json`。
-- 当前限制：Stage C 不自动执行；不调 reward / `ent_coef` 重跑 1000 局；不覆盖 ADR-060/061 旧证据。
+- 当前状态（ADR-063/064）：**仅 move-only human demonstration**；ADR-064 阶段 0 记录器 ✅ 已实现并离线验收（9/9 + unittest 18/18）；等待用户手操 5 局（≥2 失败、≥3 局 60s 无 escape），过门后才讨论 BC → DAgger → PPO。Stage C 冻结，不自动执行。运行命令见 RUNBOOK §31。
+- 当前限制：Stage C 不自动执行；不调 reward / `ent_coef` 重跑 1000 局；不覆盖 ADR-060/061/062 旧证据；一次手操只作可行性/参考，不直接当完整 BC 数据集。
 
 ---
 
@@ -39,9 +41,10 @@ P3 ✅ 完成（ADR-045~048）
 1. `AGENTS.md` — 工作协议
 2. `docs/00-status/STATE.md` — 现在在哪
 3. `docs/00-status/NEXT.md` — 下一步做什么
-4. `docs/00-status/DECISIONS.md` — 最近 ADR（P3：ADR-045~048；P4：ADR-049；固定房方向：ADR-044；固定房实现/验收：ADR-050；S3 重训：ADR-051；启动快捷键：ADR-052；真禁翻滚/反作弊：ADR-055~059；墙边脱离：ADR-060；威胁感知：ADR-061/062）
+4. `docs/00-status/DECISIONS.md` — 最近 ADR（P3：ADR-045~048；P4：ADR-049；固定房：ADR-044/050；S3 重训：ADR-051；启动快捷键：ADR-052；真禁翻滚/反作弊：ADR-055~059；墙边脱离：ADR-060；威胁感知：ADR-061/062；human demo：ADR-063）
 5. 当前任务文档：
-   - 当前决策点：`docs/00-status/NEXT.md` + `DECISIONS.md` ADR-062（B′ 部分改善但未过门，Stage C 待用户决定）
+   - 当前路线：`docs/20-tasks/S3-human-demo.md`（ADR-063：human teleop → BC → DAgger → PPO）
+   - 当前决策点：`docs/00-status/NEXT.md`（human demo 待开始；Stage C 冻结）
    - S3 重训（历史）：`docs/20-tasks/S3-retrain.md`（ADR-051 四阶段 + 验收）
    - 固定房：`docs/20-tasks/S3-fixed-arena.md`；实机验收步骤 `docs/40-ops/RUNBOOK.md` §19
    - P4（已完成）：`docs/20-tasks/S2.5-console.md` §7
@@ -59,7 +62,8 @@ P3 ✅ 完成（ADR-045~048）
 | 我想知道 | 看哪里 |
 |---|---|
 | 现在做到哪了 | `docs/00-status/STATE.md` |
-| 下一个任务是什么 | `docs/00-status/NEXT.md`（当前：ADR-062 B′ 部分改善但未过门，Stage C 未批准、等待用户新决策） |
+| 下一个任务是什么 | `docs/00-status/NEXT.md`（当前：ADR-063 human demonstration，待开始；Stage C 冻结） |
+| human demo 怎么做 | `docs/20-tasks/S3-human-demo.md`；ADR-063 |
 | S3 重训做了什么、四阶段与验收 | `docs/20-tasks/S3-retrain.md`；ADR-051；`artifacts/s3_retrain_smoke.json` |
 | 怎么一键开控制台/训练、快捷键 | RUNBOOK §20；ADR-052；`scripts/launch_console.bat` / `launch_train.bat` / `create_shortcuts.ps1`；`artifacts/launcher_smoke.json` |
 | 固定房做了什么、怎么实机验收 | `docs/20-tasks/S3-fixed-arena.md`；ADR-044/050；`docs/40-ops/RUNBOOK.md` §19 |
@@ -116,13 +120,11 @@ P3 ✅ 完成（ADR-045~048）
 
 ## 6. 当前不要做
 
-- ❌ 不要在固定房间**实机验收通过**前启动训练或 20 局正式 eval。
-- ❌ 不要把"DLL 已部署/编译通过"当成固定房验收通过——必须实机确认 20×20 房间 + `arena_escape=0`。
-- ❌ 不要把旧 S3 的 53.5/59.9 当通过。
-- ❌ 不要用 1-1 `Entrance` 房继续训练；先做固定 runtime 房间。
-- ❌ S3 重训阶段 2 已实机验收通过（12:19），不再动 DLL；阶段 3 训练前先确认 8765 空闲。
-- ❌ 按 Ctrl+Alt+T 训练快捷键前须确认 8765 空闲 + 阶段 2 实机验证通过；该快捷键不带 `--stop-file`，不受控制台 Stop 控制。
-- ❌ 阶段 3 不续用旧 `ckpt_1501789`（学了卡门）、不覆盖旧 eval JSON；新输出走 `artifacts/ppo_retrain/`。
-- ❌ 不要运行时换角色、`QuickRestart` 重置、写存档。
-- ❌ 不要在 ADR-062 B′ 未过门的情况下自动进入 Stage C；Stage C 必须单独批准。
-- ❌ 不要调 reward 权重 / `ent_coef` 重跑 1000 局，也不要覆盖 ADR-060/061 旧证据。
+- ❌ 不要把旧 S3 的 53.5/59.9 当通过；固定房不是旧卡门房。
+- ❌ 不要在 human baseline / BC 方案未批准前启动 BC/PPO 训练或 20 局正式 eval。
+- ❌ 不要在 ADR-062 B′ 未过门的情况下自动进入 Stage C；Stage C 必须单独批准并冻结。
+- ❌ 不要调 reward 权重 / `ent_coef` 重跑 1000 局，也不要覆盖 ADR-060/061/062 旧证据。
+- ❌ 不要把绕圈当 BC 专家/训练范式；绕圈只作 worst-case lower bound。
+- ❌ 不要把一次 human 手操直接当完整 BC 数据集；先做可行性/参考，建议 5–10 局。
+- ❌ 不要把 move-only 与 move+roll 数据混在一起；先定 action 空间，human 数据必须与训练同语义。
+- ❌ 不要改 C# / DLL / 固定房 / 60s 截断 / 判据；不要运行时换角色、`QuickRestart` 重置、写存档。

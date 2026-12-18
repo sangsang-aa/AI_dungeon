@@ -141,6 +141,19 @@ def pack_step(
     ):
         if info is not None and key in info:
             payload["info"][key] = info[key]
+    # ADR-064: additive human-demo fields. Absent on policy/gym runs, so old
+    # payloads and replays remain byte-compatible.
+    for key in (
+        "demo_source",
+        "demo_move",
+        "demo_roll_forced",
+        "demo_timestamp_wall",
+        "demo_timestamp_unix",
+        "demo_episode",
+        "demo_outcome_hint",
+    ):
+        if info is not None and key in info:
+            payload["info"][key] = info[key]
     # ADR-045: additive only. Existing consumers (and receiver.validate) keep
     # working when this field is absent, so no schema version bump is needed.
     if policy is not None:

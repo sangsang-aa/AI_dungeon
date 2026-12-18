@@ -1628,3 +1628,56 @@
 - **威胁语义确实生效**：B′ 回放 5642 步中 `threat_aware_enabled=5642`、`wall_escape_applied=1287`，`steps_with_bullets_near=540`、`steps_with_nearest_bullet=1097`；`raw_shape_probe` 1187 行原本有弹幕风险的行在 raw 形状下丢失 **0** 行（ADR-061 是 1015/1015 丢失）。证据 `artifacts/adr062_threat_fix/adr062_stage_b_prime_threat_diagnosis.json`。
 - **同口径回放**：det pinned 67.01%→39.88%、贴墙命中 42→24；但**总命中 97→99**（det 47→49、smp 50→50），相对几何版总命中 99→99。伤害搬场几何→B′：非 pinned 命中 56→54（det 28→25、smp 28→29），改写后 3 步命中率 8.40%→6.63%。DET 单动作比 0.6449→0.5326、方向变化 8.9→41.6、有效单动作比 0.3489。证据 `adr062_stage_b_prime_ab_diagnosis.json` + `adr062_stage_b_prime_damage_vs_geometry.json`。
 - **结论**：`scripts/adr062_stage_b_gate.py` → `artifacts/adr062_threat_fix/adr062_stage_b_prime_verdict.json`：`threat_semantics_active ✅`、`total_hits_down_vs_baseline ❌`（97→99）、`det_median_gain_ge_30pct_vs_baseline ❌`（+15.76% < +30%），整体 `pass=false`。这是**真实威胁感知下的部分改善**（存活中位数与伤害搬场均好于零威胁的 ADR-061 Stage B），但没有达到预注册结果门槛；**不得宣称成功，不得进入 Stage C，不得调 reward / `ent_coef`**。后续方向需用户基于本负/部分结果另行决策。
+
+---
+
+## ADR-063 训练路线转向 human demonstration：绕圈只作下界，不做范式
+
+- **日期**：2026-12-18　**状态**：已采纳方向（用户确认“以本人手操一次为核心”；实现另行批准）；**本轮只写文档，不写代码**；**前置**：ADR-055（move-only）、ADR-059（方向一致性）、ADR-060~062（墙/威胁 wrapper 未过门）。
+- **背景 / 用户澄清**：
+  1. 采用 move-only 的原因：之前训练中 roll 没有学会“用无敌帧躲子弹”，更多被当作转向/加速位移；所以先移除 roll 是合理的消融。
+  2. 绕圈是“最差的期望通过策略”，但把它当范式会教出固定周期运动，不是目标策略；它最多用作 worst-case 可行下界。
+  3. 用户本人手操是更可靠的专家信号；需要以 human demo 为核心。
+  4. ADR-062 B′ 仅部分改善，`pass=false`，Stage C 未获授权；继续加 reward/wrapper 没有证据支持。
+- **决定**：
+  1. **绕圈只做 lower bound，不做 BC 专家/PPO 目标**；绕圈 bot 结果只标记为可行性探针，不混入 human 数据。
+  2. **Human demonstration 为核心**：采集用户手操的 `raw obs + action + timestamp + episode + terminal`，15Hz 对齐；建议 5–10 局，成功与失败都保留。
+  3. **一次手操只作可行性/参考**，不单独做完整 BC；需要多局覆盖墙边/中央/受击/失败状态。
+  4. **先定 action 空间**：若 Demo A 仍为 move+roll，human 数据允许 roll；若永久 move-only，human 禁止 roll；两套数据不混。
+  5. **训练路线**：human baseline → BC 预热 → DAgger/human corrections → PPO 微调；PPO reward 先保持 ADR-057 anti-camping，不叠 coherence/wall/threat 额外惩罚。
+  6. **课程**：1 敌 → 2 敌 → 3 敌（或 20–30s → 60s）；多 checkpoint 用 20det+10smp 护栏，按 `det_median` 选择，不以单局 60s 判断。
+  7. **先不启动**：Stage C、1000 局 shaped run、reward/ent_coef 调整均不自动执行；human 数据采集/BC 方案另行批准。
+- **理由**：现有数据表明 PPO 的探索/策略先验不足（SMP 近随机、DET argmax 反复锁动作），而人手操能直接提供“躲弹/脱离墙/使用 roll”的状态—动作先验；BC+DAgger 比继续堆奖励/几何 wrapper 更直接。
+- **后果**：
+  - 新增 `docs/20-tasks/S3-human-demo.md`（数据采集、BC/DAgger、课程、验收）；
+  - `NEXT.md` 当前任务改为 human demo 路线；Stage C 明确冻结；
+  - `STATE.md` / `SESSION_LOG.md` / `GLOSSARY.md` / `README.md` 同步。
+- **否决的替代**：
+  - 绕圈当 BC 专家/训练范式（用户明确反对：会教出固定周期，不是好躲避）；
+  - 一次手操直接当完整 BC 数据集（覆盖窄、过拟合）；
+  - 继续 Stage C 或继续加 reward/wrapper（ADR-060~062 未过门，缺少依据）；
+  - 混用 move-only 与 move+roll 数据（动作语义不一致）。
+
+---
+
+## ADR-064 Human demo 阶段 0：move-only teleop 记录器（已批准；阶段 0 ✅ 已验收）
+
+- **日期**：2026-12-18　**状态**：用户已通过四项选择批准阶段 0；**仅 move-only / 5 局达标制 / 本轮只做记录器 / 跳过绕圈 bot**。阶段 0 已实现并通过离线验收，**等待用户手操采集**；不自动进入 BC / DAgger / PPO。前置 ADR-063。
+- **用户人工指导的四项决策**：
+  1. **动作空间仅 move-only**：human 数据采用 `[9,1]` 语义，动作记录为 `[move, 0]`，roll 恒为 0；不与 move+roll 数据混用。
+  2. **5 局达标制**：采集 5 局，至少含 **2 局失败**（死亡或主动放弃），且至少 **3 局成功**（60s timeout、`death_delta=0`、`fixed=true`、`escape_count=0`）；`interrupted` / `invalid_arena` 不计成功，且使门槛失败。
+  3. **本轮只做记录器**：实现 15Hz teleop 记录器与离线 smoke，不写 BC / DAgger / PPO，不启动训练或正式 eval。
+  4. **跳过绕圈 bot**：本轮不实跑 lower bound；ADR-063 中的定义保留，结果不混入 human 数据。
+- **决定**：
+  1. 用 `EtgGymEnv → DemoAActionWrapper(move_only=True) → HumanInfoWrapper → TelemetryWrapper(SessionRecorder)` 链路；策略侧动作始终是 `[move, 0]`，C# 侧控制向量中 roll 恒 0。
+  2. 每个决策步记录 `episode / step / timestamp / seq / raw obs 等价数据 / action / reward / damage / hp / done / reason / outcome`；additive 字段为 `demo_source=human`、`demo_move`、`demo_roll_forced=0`、`demo_timestamp_wall`、`demo_outcome_hint`。raw obs 等价数据沿用 P1 `pack_step` 的 `player/room.walls/enemies/projectiles`，与回放/BC 读取路径一致。
+  3. 输出新根 `artifacts/adr064_human_demo/sessions/<stamp>/`，汇总 `artifacts/adr064_human_demo/human_demo_summary.json`；不覆盖 ADR-059~063 任何证据。
+  4. `human_demo_summary.json` 必须显式给出 5 局逐局 outcome 与 `gate.pass`；只有 `episodes==5 && failures>=2 && successes>=3 && no_interrupted && no_invalid_arena` 才允许进入下一步 BC 方案讨论。
+- **不做**：不改 reward / `ent_coef` / obs / 动作空间 / C# / DLL / 固定房 / 60s 截断 / S3 判据；不把一次手操当完整 BC 数据；不自动进入 Stage C；不覆盖旧证据。
+- **验收（阶段 0）**：`scripts/human_demo_smoke.py` 需覆盖键位→Dir8 映射、move-only 动作永远 roll=0、局分类（success/failure/interrupted/invalid_arena）、gate 计算、JSONL schema 与 additive 字段、旧证据 SHA256 不变；`unittest` 与既有 smoke 不回归。
+
+**阶段 0 实施记录（2026-12-18，✅ 完成）**：
+- **代码**：新增 `python/etg_gym/human_demo.py`（纯键位映射、局分类、gate、additive info、`HumanInfoWrapper`）、`scripts/record_human_demo.py`（pygame 15Hz 手操窗口、move-only `[move,0]`、Enter/Space/Esc 控制）、`scripts/human_demo_smoke.py`；`telemetry.py` 白名单 additive 透传 ADR-064 字段。未改 reward / `ent_coef` / obs / 动作空间 / C# / DLL / 判据。
+- **实机记录协议**：`EtgGymEnv → DemoAActionWrapper(move_only=True) → HumanInfoWrapper → TelemetryWrapper(SessionRecorder)`；策略动作 `[move,0]` 被原样记录，C# 控制向量 roll 恒 0。输出新根 `artifacts/adr064_human_demo/sessions/<stamp>/`，汇总 `human_demo_summary.json`（不覆盖旧证据）。
+- **离线验收**：`scripts/human_demo_smoke.py` **9/9 pass**（13 项键位映射、9/9 动作无 roll、gate 正反例、四类 outcome、JSONL schema、旧证据哈希不变），证据 `artifacts/adr064_human_demo/stage0_smoke.json`；`unittest` **18/18**；无 TCP / 无游戏控制 / 无训练。
+- **下一步**：等待用户在 canonical 固定房手操 5 局；只有 `episodes==5 && failures>=2 && successes>=3 && no_interrupted && no_invalid_arena` 才允许讨论 BC 方案。

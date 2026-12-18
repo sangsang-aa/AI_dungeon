@@ -885,3 +885,24 @@ B′ 诊断脚本同 §29，只把输出根换到 `artifacts/adr062_threat_fix/`
 - `adr062_stage_b_gate.py` → `adr062_stage_b_prime_verdict.json`
 
 **实测**：20 局 frozen/all_fixed/escape=0/0 重连/0 NaN/0 roll，`death_rate=1.0`。`det_median=20.2065s`（基线 +15.76% / 几何版 +15.37%）、`det_mean=20.4557s`、`smp_mean=20.5392s`、`det_max=24.723s`、`det_move_entropy=1.1479`、`det_smp_ratio=0.9959`。威胁语义生效：`steps_with_bullets_near=540`、`steps_with_nearest_bullet=1097`、`raw_shape_rows_lost=0/1187`。总命中 97→99；几何→B′ 非 pinned 命中 56→54、改写后 3 步命中率 8.40%→6.63%。显式 verdict：`threat_semantics_active ✅`、`total_hits_down ❌`、`det_median_gain_ge_30pct ❌`，`pass=false`。**部分改善但未过门；不进 Stage C，不改 reward / `ent_coef`，不覆盖旧证据。**
+
+## 31. ADR-064 human demo 阶段 0（2026-12-18，已批准，✅ 离线验收通过）
+
+**人工决策**：仅 move-only `[move, 0]` / 5 局达标制（≥2 失败、≥3 局 60s 无 escape）/ 本轮只做 teleop 记录器 / 跳过绕圈 bot。详见 `DECISIONS.md` ADR-064 与 `docs/20-tasks/S3-human-demo.md`。
+
+**离线验收命令**：
+```bash
+./.venv/Scripts/python.exe ./scripts/human_demo_smoke.py
+./.venv/Scripts/python.exe -m unittest discover -s tests -v
+```
+
+**实机采集命令（记录器验收后再由用户手动执行）**：
+```bash
+./.venv/Scripts/python.exe ./scripts/record_human_demo.py \
+  --episodes 5 --hz 15 \
+  --out-root ./artifacts/adr064_human_demo/sessions \
+  --summary ./artifacts/adr064_human_demo/human_demo_summary.json
+```
+键位：`Enter` 开始/下一局；`WASD`/方向键移动（含对角），无 roll；`Space` 主动放弃并标记 failure；`Esc` 标记 interrupted 并停止。判定：`episodes==5 && failures>=2 && successes>=3 && no_interrupted && no_invalid_arena` 才过门，才允许讨论 BC；不训练、不改 reward / `ent_coef`，不覆盖旧证据。
+
+**实测（2026-12-18）**：`scripts/human_demo_smoke.py` **9/9 pass** → `artifacts/adr064_human_demo/stage0_smoke.json`（键位 13 项、9/9 `[move,0,0,0,0,0]`、gate 正反例、四类 outcome、JSONL schema、旧证据 SHA256 不变）；`unittest` **18/18**；无 TCP / 无游戏控制 / 无训练。记录器 CLI 可用 `--help` 验证；实机采集需用户在固定房 `Enter` 开始 5 局。
