@@ -350,8 +350,8 @@ def main() -> int:
     if history_k:
         episodes = apply_history(episodes, history_k)
         print(f"[bc_train] ADR-079 history windows applied: k={history_k}, "
-              f"scalars={int(episodes[0]['scalars'].shape[1])}, "
-              f"rays={int(episodes[0]['rays'].shape[1])}")
+              f"scalars={int(episodes[0]['obs']['scalars'].shape[1])}, "
+              f"rays={int(episodes[0]['obs']['rays'].shape[1])}")
     scalar_dim = (base_scalar_dim + N_ACTIONS) if prev_action_feature else base_scalar_dim
     idle_weight = float(args.idle_weight)
     class_weight = None

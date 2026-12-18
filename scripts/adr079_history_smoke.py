@@ -109,6 +109,8 @@ def main() -> int:
     src_checks = {
         "train_flag": '"--history-k"' in train_src and '"history_k"' in train_src,
         "train_apply": "apply_history(episodes, history_k)" in train_src,
+        "train_obs_access": "episodes[0]['obs']['scalars']" in train_src
+                            and "episodes[0]['scalars']" not in train_src,
         "eval_buffer": "HistoryBuffer(history_k)" in eval_src,
         "eval_reset": "history.reset()" in eval_src,
         "eval_meta": '"history_k"' in eval_src and "history_k" in eval_src,
