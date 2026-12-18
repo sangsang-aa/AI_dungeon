@@ -1426,3 +1426,7 @@
 - 评估 `we4Pc1`：`det_median=24.4625s`（ADR-077 23.4355s，+4.4%；门 ≥30s ❌ 差 5.54s）、`det_mean=26.8318s`（+12.5%）、`det_max=39.249s`、`det_move_entropy=2.0387`、`smp_mean=19.3648s`、`smp_max=31.081s`、`det_smp_ratio=1.3856`、`death_rate=1.0`、env 完整性全过（6,117 步/0 重连/0 NaN/roll 0）→ `bc_pass=false`；回放 `sessions/eval_20ep/`。
 - 结论：三轮 DAgger 增益递减（+32.2% → +20.9% → +4.4%），LOO 始终 ≤ copy_prev，20/20 全死亡；不建议原配方再迭代；未改 reward/`ent_coef`/动作空间/C#/判据；未写 PPO。
 
+## 2026-12-18 ADR-079 obs v3h 历史窗口（草案，待批准）
+- 用户指示「加历史窗口」；写 ADR-079 草案：训练/推理共用 `HistoryBuffer(K)`，grid 保持当前帧、scalars/rays 拼接最近 K 帧；不含历史动作与历史 grid；`--history-k` 默认 0，ckpt meta 记录；建议 K=8。未改任何代码。
+- 阶段 0 smoke → 训练（新根 `artifacts/adr079_history_v3/`）→ 20 局冻结 eval，均待用户批准 ADR 后执行。
+

@@ -2142,3 +2142,22 @@
 - **对比与结论**：BC/蒸馏系列 9.857 → 12.723 → 11.264 → 12.162 → 14.384 → 14.658 → 19.376 → 23.436 → **24.463s**（连续三轮 DAgger 各 +20.9% → +4.4%，增益明显递减）；离线 LOO 始终 ≤ copy_prev，单帧 obs 难以复现 RuleBot 的避弹边界；仍全死亡，离 30s 门差 5.54s。**不建议原配方再迭代**；规则 bot（ADR-071，20/20 局 60s）仍是唯一过门交付。下一步（改架构/时序特征/收尾归档）待用户定。
 - **不做**：未改 reward / `ent_coef` / 动作空间 / C# / 固定房 / 60s 截断 / S3 判据；未覆盖旧证据；未写 PPO；未进入 Stage C。
 
+---
+
+## ADR-079 obs v3h：历史窗口（草案，待用户批准；未改代码）
+
+- **日期**：2026-12-18　**状态**：**草案，待用户批准**。用户指示「加历史窗口」。前置：ADR-078（三轮 DAgger 已到 `det_median=24.4625s`，+4.4% 但 ❌ 未过 30s；LOO 0.4268 ≤ copy_prev 0.4362；20/20 全死）。
+- **问题**：单帧 v3 obs 虽有弹幕 dx/dy/vx/vy，但 RuleBot 的避弹依赖弹幕轨迹外推（0.9s）与自身走位趋势；BC 学到的仍是“每帧独立分类”，三轮 DAgger 后离线 LOO 已不再增长且不超过 copy_prev。历史窗口可补足轨迹曲率、加速度与自身位移连续性。
+- **提案（最小改动、训练/推理共用同一逻辑）**：
+  1. 新增 `python/etg_gym/history.py`：`HistoryBuffer(K)`，`reset()` 清空、`push(obs)` 返回 `{"grid": 当前帧 grid, "scalars": 最近 K 帧 scalars 顺序拼接, "rays": 最近 K 帧 rays 顺序拼接}`；episode 开头不足 K 帧时用首帧重复填充（不跨 episode 泄漏）。
+  2. 训练侧：`bc_data` 增加逐 episode 的 `apply_history(episodes, K)`（每个时间步用 `HistoryBuffer` 构造窗口，标签仍是当前帧 RuleBot 动作）。
+  3. 评估侧：`eval_bc.py` 从 ckpt meta 读 `history_k`，每局 reset 时新建 `HistoryBuffer(K)`，每步 `push(obs)` 后再 `act()`；不包裹 env，不改 ReconnectWrapper / TelemetryWrapper / 回合重置逻辑。
+  4. obs 空间：`grid` 仍为 (4,64,64) 当前帧；`scalars` 扩为 (16K,)，`rays` 扩为 (80K,)。`EtgFeaturesExtractor` 已从声明空间推导 `vector_dim`，无需改网络结构（MLP 首层随之变宽）。
+  5. `bc_train.py` 新增 `--history-k`（默认 0 = 关闭），仅允许 v3；ckpt meta 与 evidence 记 `history_k`。推荐 **K=8**（每步约 0.076s，约 0.6s 历史；K=12 约 0.9s 对齐 RuleBot 外推窗口，参数更多）。
+  6. **不含历史动作**：ADR-069 的 prev-action 曾导致 idle 自锁，历史动作先排除；历史 grid 也先排除（4×64×64×K 会让 CNN 参数/显存暴涨），若 K=8 仍不过门再单独评估。
+- **验收标准（必须先于代码）**：
+  - 阶段 0 离线 smoke `scripts/adr079_history_smoke.py`：窗口顺序/首尾 pad/不跨 episode、训练 `apply_history` 与在线 `HistoryBuffer` 对同一回放逐帧逐元素相等、obs 空间维度 (4,64,64)/(16K,)/(80K,)、`--history-k` 契约、旧证据 SHA256 不变；全通过才能训练。
+  - 阶段 1：复用 ADR-078 的 80 eps / 27,926 步数据（bot + 三 roots 重标），K 值以用户批准为准，80 折 LOO + final，新根 `artifacts/adr079_history_v3/`。
+  - 阶段 2：20 局冻结 eval，`frozen_split + det_median ≥ 30s + escape additive=0 + all_fixed + 0 重连 + 0 nonfinite`；对照 ADR-078 24.4625s。
+- **不做 / 硬约束**：不改 reward / `ent_coef` / 动作空间 / C# / 固定房 / 60s 截断 / S3 判据；不覆盖旧证据；不写 PPO；不自动进入 Stage C。
+
