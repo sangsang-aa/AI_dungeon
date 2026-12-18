@@ -1160,3 +1160,29 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_deploy.ps1
   --record --record-root ./artifacts/adr075_obs_v3/sessions/eval_20ep --device cuda
 ```
 **禁止**：不改 reward / `ent_coef` / 动作空间 / C# / 固定房 / 60s 截断 / S3 判据；不覆盖旧证据；不写 PPO；不自动进入 Stage C。
+
+---
+
+## 40. ADR-076 obs v3 + 离线 DAgger（2026-12-18，训练中）
+
+**阶段 0 smoke**：
+```bash
+./.venv/Scripts/python.exe ./scripts/adr076_dagger_v3_smoke.py
+```
+→ 7/7，`artifacts/adr076_dagger_v3/stage0_smoke.json`（v3 回放 20 局 3909 步由 RuleBot 重标）。
+
+**训练（v3 bot 示范 + 重标 on-policy 状态）**：
+```bash
+./.venv/Scripts/python.exe ./scripts/bc_train.py --bot-only \
+  --bot-root ./artifacts/adr071_rule_bot/sessions/eval_20ep \
+  --bot-relabel-root ./artifacts/adr075_obs_v3/sessions/eval_20ep \
+  --obs-version v3 --out-dir ./artifacts/adr076_dagger_v3 --device auto
+```
+
+**20 局冻结 eval（obs_version 自动读自 ckpt）**：
+```bash
+./.venv/Scripts/python.exe ./scripts/eval_bc.py \
+  --ckpt ./artifacts/adr076_dagger_v3/bc_policy.pt --episodes 20 \
+  --out ./artifacts/adr076_dagger_v3/bc_eval_20ep.json \
+  --record --record-root ./artifacts/adr076_dagger_v3/sessions/eval_20ep --device cuda
+```

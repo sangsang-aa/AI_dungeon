@@ -1396,3 +1396,7 @@
 - 训练 `SYrTgH`（4m12s）：v3 输入 grid(4,64,64)/scalars(16)/rays(80)，bot 20 局 14352 步；LOO 0.3025 / macro-F1 0.2566；final 14 epochs、train-fit 0.4262 → `artifacts/adr075_obs_v3/bc_policy.pt`。
 - 评估 `Dic2Nj`（2m38s）：`det_median=14.658s`、`det_mean=15.2543s`、`det_max=20.937s`、`det_move_entropy=1.6626`、`smp_mean=13.3606s`、`det_smp_ratio=1.1417`、`death_rate=1.0`、env 完整性全过 → `bc_pass=false`；回放 `sessions/eval_20ep/20261218_161720_419135/`。
 - 结论：v3 去掉玩家速度、显式相对位置后在线略优于既往 BC（14.658s vs 14.384/12.162），但离 30s 门仍远；未改 reward/`ent_coef`/动作空间/C#/判据；未写 PPO。
+
+## 2026-12-18 ADR-076 v3 + 离线 DAgger 重标（训练中）
+- 用户选择「v3 + 离线 DAgger 迭代」；v3 回放 20 局 3909 步 → RuleBot 重标（`load_bot_relabel_dataset(..., obs_version="v3")`）；`adr076_dagger_v3_smoke.py` 7/7（`artifacts/adr076_dagger_v3/stage0_smoke.json`）。
+- 启动训练 `ocxasU`：bot 20 局 + 重标 20 局（合计 18261 步，40 折 LOO + final，`--obs-version v3`），新根 `artifacts/adr076_dagger_v3/`。

@@ -2074,3 +2074,22 @@
 - **20 局冻结 eval**（`Dic2Nj`，2m38s，`artifacts/adr075_obs_v3/bc_eval_20ep.json`，回放 `sessions/eval_20ep/20261218_161720_419135/`）：`det_median=14.658s`（vs ADR-073 14.384s / ADR-072 12.162s；**BC 系列最佳**，门 ≥30s ❌）、`det_mean=15.2543s`、`det_min=9.394s`、`det_max=20.937s`、`det_move_entropy=1.6626`；`smp_mean=13.3606s`、`smp_median=13.2155s`、`smp_max=16.794s`、`smp_move_entropy=1.9073`；`death_rate=1.0`；`det_smp_ratio=1.1417`（首次 det 优于 smp）；环境完整性全过（frozen_split、escape=0 additive、fixed、0 重连、0 NaN、roll=0）→ `bc_pass=false`。
 - **形态**：无 idle 步（20 局 0 idle）、8 方向使用；但仍会撞弹死亡（9–21s），离线 LOO 0.30 说明单帧 obs（即便显式相对位置/墙净空/敌人相对速度）下网络仍难复现 bot 的细粒度避弹边界。
 - **下一步待用户定**：继续 v3 路线（离线 DAgger 重标 / 增强拟合 / 更多示范）或归档（规则 bot 仍为唯一过门交付）。
+
+---
+
+## ADR-076 obs v3 + 离线 DAgger 迭代（RuleBot 重标 v3 策略回放）（已批准方向，实施中）
+
+- **日期**：2026-12-18　**状态**：用户选定「v3 + 离线 DAgger 迭代」；实施中。前置：ADR-075（v3 蒸馏 `det_median=14.658s`，LOO 0.3025，且 v3 训练 4m12s/20 折）。
+- **目标**：在 obs v3（相对位置、无玩家速度）下，把 ADR-075 蒸馏策略自己访问的状态（20 局冻结 eval 回放）由 RuleBot 重新打标签，与 20 局 bot 示范合并重训；v3 训练快（约 9 分钟/40 折），先跑第 1 轮，若仍不过门再评估是否迭代第 2 轮或收尾。
+- **数据与实现（阶段 0）**：
+  - bot 示范：`artifacts/adr071_rule_bot/sessions/eval_20ep`（20 局 / 14,352 步）。
+  - DAgger 重标：`artifacts/adr075_obs_v3/sessions/eval_20ep`（20 局 v3 策略 on-policy 回放）；`bc_data.load_bot_relabel_dataset(root, obs_version="v3")` 已支持 v3（逐局新建 RuleBot、`reconstruct_raw` → 标签 → `pack_obs(..., "v3")`）；原回放不改。
+  - 新增 `scripts/adr076_dagger_v3_smoke.py` 离线验收（重标数据集 20 局、obs v3 形状 `(4,64,64)/(16,)/(80,)`、标签 0..8 且与策略动作一致率低、速度列不存在、脚本/旧证据不变）。
+- **训练（阶段 1）**：`bc_train.py --bot-only --bot-root ./artifacts/adr071_rule_bot/sessions/eval_20ep --bot-relabel-root ./artifacts/adr075_obs_v3/sessions/eval_20ep --obs-version v3 --out-dir ./artifacts/adr076_dagger_v3 --device auto`（约 40 eps / 17.5k 步；不加 `--mask-velocity`/`--prev-action-feature`；LOO 全 40 折 + final；新根 `artifacts/adr076_dagger_v3/`）。
+- **评估与过门（阶段 2）**：`eval_bc.py --ckpt artifacts/adr076_dagger_v3/bc_policy.pt --episodes 20`（obs_version 自动读自 ckpt meta），过门不变：`frozen_split + det_median ≥ 30s + 环境完整性`；对照 v3 基线 14.658s / v2 DAgger 14.384s。
+- **不做 / 硬约束**：不改 reward / `ent_coef` / 动作空间 / C# / 固定房 / 60s 截断 / S3 判据；不覆盖旧证据；不写 PPO；不自动进入 Stage C。
+
+**ADR-076 实施记录（2026-12-18，训练中）**：
+- **数据**：v3 bot 示范 20 局 14,352 步 + v3 策略 on-policy 回放重标 20 局 **3,909 步**（`artifacts/adr075_obs_v3/sessions/eval_20ep`），合计 40 eps / 18,261 步。
+- **代码**：无新增生产逻辑（复用 `load_bot_relabel_dataset(obs_version="v3")` + `bc_train --obs-version v3 --bot-relabel-root`）；新增 `scripts/adr076_dagger_v3_smoke.py` → **7/7 pass**（`artifacts/adr076_dagger_v3/stage0_smoke.json`：重标 20 局/3909 步、obs v3 形状 (4,64,64)/(16,)/(80,)、标签 0..8、首行与 RuleBot 重算一致、与原策略动作一致率 <0.35、改行内 player vx/vy 不改变 v3 obs、train 契约、旧证据 SHA256 不变）。
+- **训练**：`bc_train.py --bot-only --bot-root ./artifacts/adr071_rule_bot/sessions/eval_20ep --bot-relabel-root ./artifacts/adr075_obs_v3/sessions/eval_20ep --obs-version v3 --out-dir ./artifacts/adr076_dagger_v3 --device auto` 运行中（40 折 LOO + final）；结果待落盘。
