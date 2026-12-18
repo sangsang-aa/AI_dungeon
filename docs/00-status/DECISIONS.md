@@ -2195,7 +2195,7 @@
 
 ---
 
-## ADR-081 obs v4：借鉴 AiTerra 的威胁前置计算，决策仍由学习策略产出（阶段 0 ✅，训练待启动）
+## ADR-081 obs v4：借鉴 AiTerra 的威胁前置计算，决策仍由学习策略产出（阶段 0 ✅ / 训练 ✅ / 20 局 eval ✅ 过门）
 
 - **日期**：2026-12-18　**状态**：用户已批准（训练方式=BC 蒸馏先行；特征范围=ETA+挨打热点；伤害占比用 `0.5/hp` 代理、不改 C#）。用户方向：「可以学它这个计算的逻辑，但最终还是要以 RL 来呈现；AiTerra 能实时有效躲避，但战斗中的额外逻辑很难有接口做」。前置：ADR-079（`det_median=28.8825s`，距 30s 门 1.12s ❌；诊断：BC 与 RuleBot 同状态一致率 0.1659、不随威胁变化）。参考项目：`https://github.com/NekoNja/AiTerra`（tModLoader 模组，本机 HTTP API 让 LLM 操控泰拉瑞亚；`Jev/Fight/ThreatScan.cs`、`Jev/Tactic/TacticBrain.cs`）。
 - **问题**：ADR-079 已证明单帧+8 帧历史的 obs 能让 BC 首次超过 copy_prev，但仍全死。诊断显示 BC 缺的不是路径多样性（RuleBot 更固化却 60s 过门），而是**逐帧重算避弹判断**：当前 `ray_obs_v3` 只给弹幕 `(dx,dy,vx,vy,dist)`，接近时间/威胁强度要靠网络自己从速度里学；而 AiTerra 的 `ThreatScan` 直接把 `frames_until_it_hits_me`、`damage_percent_of_my_hp` 算好再交给上层。
@@ -2219,4 +2219,12 @@
 - **关键设计**：训练侧 `apply_threat` 与推理侧 `ThreatTracker.push` 是同一个类、逐帧一致；挨打热点不跨 episode（reset）；碎片化威胁只用当前帧 raw，无未来信息。
 - **离线验收**：`scripts/adr081_threat_features_smoke.py` → **10/10 pass**（`artifacts/adr081_threat_obs_v4/stage0_smoke.json`）：v4 维度 (4,64,64)/(19)/(104)、ETA 逼近/背离/重叠语义、致命弹幕即使更远也排 slot 0（urgency 0.545）、伤害占比 0.167(hp3)→1.0(hp0.5)、回放 v4 重建、offline==online 逐帧一致、真实回放检测到 5 次掉血、episode reset、接线契约、旧证据 SHA256 不变。既有 4 组 smoke（adr079/078/077/obs_v3）全绿回归。
 - **训练/评估**：复用 ADR-079 的 80 eps / 27,926 步数据 + `--obs-version v4 --history-k 8`（scalars 23×8=184、rays 104×8=832），新根 `artifacts/adr081_threat_obs_v4/`；阶段 2 20 局冻结 eval，门禁不变，对照 ADR-079 28.8825s。
+
+**ADR-081 阶段 1 实施故障与修复（2026-12-18）**：
+- **故障 1（训练）**：首轮 `U8CdM0` 在 `EtgFeaturesExtractor.mlp` 报 `mat1 128x4152 vs 3991x256`。根因：v4 分支把 `base_scalar_dim` 重置为单帧 23，覆盖了 ADR-079 K=8 的乘数；数据实际 184 维、obs_space 按 23 维建。失败日志保留为 `artifacts/adr081_threat_obs_v4/train_failed_dim_mismatch.log`。
+- **故障 2（训练）**：修复后自检把 stacked grid 的 `shape[0]=steps`（718）误当通道数，报 `grid channels mismatch`；改用 `shape[1]=4`。失败日志保留为 `train_failed_grid_check.log`。
+- **故障 3（评估）**：`eval_bc.py` 沿用 `train_ppo.resolve_device()`（返回原始字符串），`--device auto` 使 `torch.load` 报 `UntypedStorage tagged with auto`；改用 `bc_train.resolve_device()` 返回 `torch.device`。失败日志保留为 `eval_smoke_2ep_auto_failed.log`。
+- **修复**：`bc_train.py` 在历史窗口处理后从真实 episode 重推 scalars/rays 维度，并对 grid/rays/scalars 三类形状加一致性断言；`eval_bc.py` 的 `history_k` 校验放宽为 v3/v4，修正 device 解析；smoke 增 `history_obs_space_alignment`（端到端 forward）项，支持 `--out` 避免覆盖旧报告。修复后 smoke **11/11**（`stage0_smoke_dimfix2.json`），unittest 18/18、ADR-079 smoke 7/7 回归；旧证据 SHA256 不变。未改 reward / `ent_coef` / 动作空间 / 固定房 / 60s 截断 / S3 判据 / C#。
+- **重训结果**：`TvW4Md` 完成（2h17m37s），80 折 LOO acc mean **0.5321** / median 0.5365 / macroF1 0.4072（ADR-079 v3h 对照 0.5213），baseline majority 0.153、copy_prev 0.4362；final 13 epochs，数据形状 grid `(27926,4,64,64)`、scalars `(27926,184)`、rays `(27926,832)`，证据 `bc_train_evidence.json` / `bc_policy.pt`。2 局在线探针（`bc_eval_smoke_2ep.json`）det 20.852s / smp 28.152s，推理链路正常（v4 → ThreatTracker → HistoryBuffer → BC）。
+- **阶段 2 正式 20 局 eval ✅ 过门**：`xjG2yr`（5m20s），`artifacts/adr081_threat_obs_v4/bc_eval_20ep.json`：`det_median=37.4195s`（ADR-079 28.8825s，+29.6%；门 ≥30s ✅）、`det_mean=37.1431s`、`det_move_entropy=2.0592`、`smp_mean=23.6202s`、`smp_median=25.0355s`、`death_rate=1.0`；`bc_gate_checks` 六项全 true（frozen_split / det_median≥30s / escape additive=0 / all_fixed / 0 reconnect / 0 nonfinite），`flow.steps=7903`、`reconnects=0`、`nonfinite_obs_fields=0` → **`bc_pass=true`，学习策略路线首次过门**。结论：v4 威胁前置 + K=8 历史上 80 eps / 27,926 步蒸馏使确定性存活从 28.8825s 提升到 37.4195s；但死亡仍 20/20、采样均值 23.62s，不能外推为「稳定 60s」，也不代表 RuleBot 60s 下界被取代。Stage C / PPO 微调不在本 ADR 承诺内，不自动执行；下一步待用户决定。
 

@@ -11,11 +11,13 @@ Verifies (headless, no TCP / game / training):
   and offline apply_threat() == online per-frame push() exactly;
 - hurt hotspots never cross episode boundaries (reset between episodes);
 - bc_train / eval_bc / env wiring for v4 is present;
+- the K=8 v4 window actually fits the extractor (train dim mismatch regression);
 - old evidence SHA256 unchanged.
 """
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import io as _io
 import json
@@ -67,6 +69,10 @@ def base_raw() -> dict[str, Any]:
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, default=OUT,
+                        help="smoke report path (pass a fresh path to avoid overwriting evidence)")
+    out_path = parser.parse_args().out
     checks: list[dict[str, Any]] = []
 
     def check(name: str, ok: bool, detail: Any) -> None:
@@ -168,16 +174,49 @@ def main() -> int:
            "eval_bc": all(x in eval_src for x in ("ThreatTracker", "threat_features")),
            "env": 'obs_version == "v4"' in env_src})
 
-    # 9) old evidence unchanged
+    # 9) regression for the ADR-081 train crash: v4 + K=8 must produce an
+    # obs_space whose vector dims equal the flattened dataset dims, and the
+    # extractor must actually forward that batch.
+    import torch
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from bc_train import make_obs_space  # noqa: E402
+    from etg_gym.bc_data import flatten_episodes  # noqa: E402
+    from etg_gym.history import apply_history  # noqa: E402
+    from etg_gym.policies import EtgFeaturesExtractor  # noqa: E402
+
+    windowed = apply_history(apply_threat([ep0]), 8)[0]
+    window_ds = flatten_episodes([windowed])
+    scalar_dim = int(windowed["obs"]["scalars"].shape[1])
+    rays_dim = int(windowed["obs"]["rays"].shape[1])
+    space = make_obs_space(scalar_dim, grid_channels=4, rays_dim=rays_dim)
+    extractor = EtgFeaturesExtractor(space, features_dim=256)
+    with torch.no_grad():
+        features = extractor({
+            k: torch.as_tensor(window_ds[k][:2], dtype=torch.float32)
+            for k in ("grid", "scalars", "rays")
+        })
+    check("history_obs_space_alignment",
+          scalar_dim == 184 and rays_dim == 832
+          and tuple(features.shape) == (2, 256)
+          and scalar_dim == int(window_ds["scalars"].shape[1])
+          and rays_dim == int(window_ds["rays"].shape[1])
+          and tuple(window_ds["grid"].shape[1:]) == (4, 64, 64),
+          {"dataset_scalars": int(window_ds["scalars"].shape[1]),
+           "space_scalars": int(space.spaces["scalars"].shape[0]),
+           "dataset_rays": int(window_ds["rays"].shape[1]),
+           "space_rays": int(space.spaces["rays"].shape[0]),
+           "features": list(features.shape)})
+
+    # 10) old evidence unchanged
     now_hashes = {str(p): sha256(p) for p in OLD_EVIDENCE if p.exists()}
     check("old_evidence_unchanged", now_hashes == old_hashes,
           {"files": len(old_hashes)})
 
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps({"checks": checks,
-                               "all_pass": all(c["pass"] for c in checks)},
-                              ensure_ascii=False, indent=2) + "\n",
-                   encoding="utf-8")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps({"checks": checks,
+                                    "all_pass": all(c["pass"] for c in checks)},
+                                   ensure_ascii=False, indent=2) + "\n",
+                        encoding="utf-8")
     for c in checks:
         print(("PASS" if c["pass"] else "FAIL"), c["name"],
               "" if c["pass"] else c["detail"])

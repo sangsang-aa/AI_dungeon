@@ -40,8 +40,9 @@ from etg_gym.telemetry import Telemetry  # noqa: E402
 from etg_gym.wrappers import DemoAActionWrapper, TelemetryWrapper  # noqa: E402
 
 from bc_train import BCPolicy, make_obs_space  # noqa: E402
+from bc_train import resolve_device as resolve_bc_device  # noqa: E402
 from eval_ppo import probe_game  # noqa: E402
-from train_ppo import MAX_EVAL_STEPS, ReconnectWrapper, resolve_device  # noqa: E402
+from train_ppo import MAX_EVAL_STEPS, ReconnectWrapper  # noqa: E402
 
 
 def load_policy(ckpt: Path, device: torch.device) -> tuple[BCPolicy, dict[str, Any]]:
@@ -138,7 +139,9 @@ def main() -> int:
     if not probe_game(args):
         return 2
 
-    device = resolve_device(args.device)
+    # ADR-081 fix: train_ppo.resolve_device() returns the raw string (so
+    # "--device auto" crashed torch.load); BC uses the torch.device variant.
+    device = resolve_bc_device(args.device)
     model, meta = load_policy(ckpt, device)
     obs_version = str(meta.get("obs_version", "v2"))
     if obs_version == "v3" and bool(meta.get("mask_velocity", False)):
@@ -148,8 +151,8 @@ def main() -> int:
     prev_action_feature = bool(meta.get("prev_action_feature", False))
     mask_velocity = bool(meta.get("mask_velocity", False))
     history_k = int(meta.get("history_k", 0))
-    if history_k and obs_version != "v3":
-        raise SystemExit("[eval_bc] ADR-079: history_k requires obs_version v3")
+    if history_k and obs_version not in ("v3", "v4"):
+        raise SystemExit("[eval_bc] ADR-079/081: history_k requires obs_version v3/v4")
     if history_k and (mask_velocity or prev_action_feature):
         raise SystemExit("[eval_bc] ADR-079: history_k incompatible with "
                          "mask_velocity/prev_action_feature")

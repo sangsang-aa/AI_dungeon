@@ -5,7 +5,7 @@
 > 当前入口：`START_HERE.md`。
 
 - **更新时间**：2026-12-18
-- **当前阶段**：ADR-079 历史窗口（K=8）已评估 ❌（`det_median=28.8825s`，+18.1% vs ADR-078，BC 系列新高；门 ≥30s 差 1.12s；`death_rate=1.0`；LOO 0.5213 首次显著 > copy_prev 0.4362）；无进行中任务，下一步待用户定。
+- **当前阶段**：**ADR-081 obs v4 威胁前置 ✅ 过门**（BC 20 局冻结 eval `det_median=37.4195s`、六项门禁全 true、`bc_pass=true`；前序 ADR-079 28.8825s）；训练 ✅ LOO 0.5321；无进行中任务，Stage C / PPO 微调未批准、不自动执行，下一步待用户定。
 - **总目标**：无（本轮 S3 固定房 move-only 收口；若未来重启学习路线需新 ADR 并重定验收）。
 - **最新路线（归档）**：规则 bot 交付（ADR-071）；BC/DAgger/蒸馏（ADR-066~073）与 PPO（ADR-057~062）负结果归档；详见 `DECISIONS.md` ADR-074。
 
@@ -13,8 +13,9 @@
 
 ## 当前任务 / 决策点（全空：已收尾）
 
-> **当前待办 = ADR-081 训练 + 评估**（用户已批准：obs v4 威胁前置，决策仍由学习策略产出；阶段 0 smoke ✅ 10/10）：训练 `--obs-version v4 --history-k 8`（80 eps / 27,926 步，新根 `artifacts/adr081_threat_obs_v4/`）→ 20 局冻结 eval。前情：ADR-079 `det_median=28.8825s` 距门 1.12s ❌。Stage C 冻结，不会自动执行。以下为归档索引。
+> **ADR-081 已完成**：阶段 0 smoke 11/11、训练 `--obs-version v4 --history-k 8`（80 eps / 27,926 步）✅、20 局冻结 eval ✅（`bc_pass=true`，`det_median=37.4195s`），证据 `artifacts/adr081_threat_obs_v4/`。Stage C 冻结，不会自动执行。以下为归档索引。
 
+0. ✅ **ADR-081 obs v4 威胁前置（学习策略首次过门）**：`bc_eval_20ep.json` `det_median=37.4195s`、六项门禁全 true、`bc_pass=true`；LOO 0.5321，证据 `artifacts/adr081_threat_obs_v4/`；20/20 仍死亡，不代表 60s 稳定。
 1. ✅ **ADR-062 raw obs 形状修复（已完成）**：`_point_threat()` 已归一化 `projectiles` list / `{"items":[...]}` 与 `room.enemies` / 顶层 `enemies`；live-shape smoke 24/24（含 `bullets_near>0`、风险等价断言），旧证据未覆盖，未连 TCP / 未训练。
 2. ✅ **ADR-062 阶段 A′ / ❌ B′ 结果门**：A′ live-shape 重包回放 965 改写步，方向改变 17.82%、弹幕风险 0.1437→0.1060（-26.29%）、选入墙格 0；B′ 20 局冻结 eval 威胁语义已生效（540 步见弹幕、raw-shape 丢失 0/1187），`det_median=20.2065s`（+15.76%），但总命中 97→99、未达 +30% 门槛，`pass=false`；证据 `artifacts/adr062_threat_fix/adr062_stage_b_prime_verdict.json`。
 3. ✅ **ADR-071 规则 bot（最终交付）**：20/20 局 60.0s、`death_rate=0.0`、`mean_damage=0.725`、`det_median=60.0`、roll/escape/NaN/重连 0、`bot_pass=true`；`artifacts/adr071_rule_bot/bot_eval_20ep.json`。

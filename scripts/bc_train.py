@@ -363,10 +363,29 @@ def main() -> int:
         base_scalar_dim = V4_MODEL_SCALAR_DIM
     if history_k:
         episodes = apply_history(episodes, history_k)
+        # ADR-081 fix: v4 resets base_scalar_dim to the *single-frame* 23 after
+        # the history dims were computed above. Re-derive both vector widths
+        # from the actual episodes so obs_space matches the tensors we train on.
+        base_scalar_dim = int(episodes[0]["obs"]["scalars"].shape[1])
+        rays_dim = int(episodes[0]["obs"]["rays"].shape[1])
         print(f"[bc_train] ADR-079 history windows applied: k={history_k}, "
               f"scalars={int(episodes[0]['obs']['scalars'].shape[1])}, "
               f"rays={int(episodes[0]['obs']['rays'].shape[1])}")
+    actual_rays = int(episodes[0]["obs"]["rays"].shape[1])
+    if actual_rays != rays_dim:
+        raise RuntimeError(
+            f"[bc_train] rays dim mismatch: dataset={actual_rays} obs_space={rays_dim}")
+    actual_grid_channels = int(episodes[0]["obs"]["grid"].shape[1])
+    if actual_grid_channels != grid_channels:
+        raise RuntimeError(
+            f"[bc_train] grid channels mismatch: dataset={actual_grid_channels} "
+            f"obs_space={grid_channels}")
     scalar_dim = (base_scalar_dim + N_ACTIONS) if prev_action_feature else base_scalar_dim
+    actual_scalar_dim = int(episodes[0]["obs"]["scalars"].shape[1])
+    if actual_scalar_dim != scalar_dim:
+        raise RuntimeError(
+            f"[bc_train] scalars dim mismatch: dataset={actual_scalar_dim} "
+            f"obs_space={scalar_dim}")
     idle_weight = float(args.idle_weight)
     class_weight = None
     if abs(idle_weight - 1.0) > 1e-9:

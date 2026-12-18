@@ -1462,3 +1462,15 @@
 - smoke `scripts/adr081_threat_features_smoke.py` 10/10：致命弹幕排 slot 0、伤害占比 0.167→1.0、offline==online、真实回放 5 次掉血、旧证据不变；既有 4 组 smoke 回归全绿。
 - 阶段 1 训练待启动（80 eps / 27,926 步，`--obs-version v4 --history-k 8`，新根 `artifacts/adr081_threat_obs_v4/`）。
 
+## 2026-12-18 ADR-081 训练接线故障修复（后台事件触发，未改策略）
+- `U8CdM0` 训练失败：obs_space scalars 23 维 vs 数据 184 维（v4 分支重置 `base_scalar_dim` 覆盖 K=8 乘数），`mat1 128x4152 vs 3991x256`；日志另存 `train_failed_dim_mismatch.log`。
+- 修复后 `mNoPwo` 自检把 stacked grid `shape[0]=steps` 误当通道（718 vs 4），日志另存 `train_failed_grid_check.log`；改读 `shape[1]` 并加 grid/rays/scalars 形状一致性断言。
+- `eval_bc.py` 三处修正：history_k 允许 v4；device 改用 `bc_train.resolve_device()`（原 `train_ppo` 版本返回字符串，`--device auto` 使 `torch.load` 报 `UntypedStorage tagged with auto`）；失败日志 `eval_smoke_2ep_auto_failed.log`。
+- smoke 增 `history_obs_space_alignment` 端到端前向断言并支持 `--out` → 11/11（`stage0_smoke_dimfix2.json`）；unittest 18/18、ADR-079 smoke 7/7 回归；旧证据 SHA256 不变。
+
+## 2026-12-18 ADR-081 训练 ✅ / 20 局 eval ✅ 过门（学习策略首次）
+- 训练 `TvW4Md`（2h17m37s）：80 eps / 27,926 步 + v4 + K=8，LOO acc mean 0.5321 / median 0.5365 / macro-F1 0.4072（ADR-079 0.5213），final 13 epochs；证据 `artifacts/adr081_threat_obs_v4/bc_train_evidence.json` + `bc_policy.pt`。2 局探针 det 20.852s / smp 28.152s，推理链路（v4 → ThreatTracker → HistoryBuffer → BC）正常。
+- 20 局冻结 eval `xjG2yr`（5m20s）：`det_median=37.4195s`（vs ADR-079 28.8825s，+29.6%）、`det_mean=37.1431s`、`det_move_entropy=2.0592`、`smp_mean=23.6202s`、`death_rate=1.0`；`bc_gate_checks` 六项全 true（frozen_split / det≥30 / escape additive=0 / all_fixed / 0 reconnect / 0 nonfinite），7903 步、`bc_pass=true`。证据 `artifacts/adr081_threat_obs_v4/bc_eval_20ep.json`。
+- 判定：obs 层把 ETA/伤害占比/挨打热点前置后，BC 首次过冻结门，符合用户「学计算逻辑、以学习策略呈现」方向；仍 20/20 死亡、采样均值 23.6s，不能称稳定 60s，RuleBot 60s 下界保留。Stage C / PPO 微调未批准、不自动执行。
+- 文档同步：`DECISIONS.md` ADR-081 状态与实施/评估记录；`STATE.md` / `NEXT.md` / `RUNBOOK.md` §43 更新。
+

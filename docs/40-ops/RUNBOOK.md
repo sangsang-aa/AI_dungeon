@@ -1304,3 +1304,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_deploy.ps1
   --record --record-root ./artifacts/adr081_threat_obs_v4/sessions/eval_20ep --device cuda
 ```
 
+**结果（2026-12-18，✅ 学习策略首次过门）**：训练 `TvW4Md` 2h17m37s（LOO 80 折 acc mean 0.5321 / median 0.5365 / macro-F1 0.4072，> copy_prev 0.4362）→ 20 局冻结 eval `xjG2yr` 5m20s：`det_median=37.4195s`（vs ADR-079 28.8825s，+29.6%）、`det_mean=37.1431s`、`det_move_entropy=2.0592`、`smp_mean=23.6202s`、`death_rate=1.0`，六项门禁全 true（frozen_split / det≥30 / escape additive=0 / all_fixed / 0 重连 / 0 NaN）→ `bc_pass=true`。仍 20/20 死亡，不能外推为稳定 60s；RuleBot 20/20 60s 仍是更强下界。证据 `artifacts/adr081_threat_obs_v4/{bc_train_evidence.json,bc_eval_20ep.json}`。
+
+**实施故障（均已修复，失败日志保留不覆盖）**：首训 `U8CdM0` 因 v4 分支重置 `base_scalar_dim` 覆盖 K=8 乘数，obs_space 23 维 vs 数据 184 维（`mat1 128x4152 vs 3991x256`）；第二次自检把 stacked grid `shape[0]=steps` 误当通道；评估端 `--device auto` 经 `train_ppo.resolve_device()` 返回字符串使 `torch.load` 失败，已改用 `bc_train.resolve_device()`。修复后 smoke 11/11（`stage0_smoke_dimfix2.json`）、`eval_bc.py` 允许 v3/v4 历史窗口、维度一致性断言；unittest 18/18 回归。失败日志 `train_failed_dim_mismatch.log` / `train_failed_grid_check.log` / `eval_smoke_2ep_auto_failed.log`。
+
