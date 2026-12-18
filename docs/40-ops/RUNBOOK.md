@@ -1034,3 +1034,25 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_deploy.ps1
   --record --record-root ./artifacts/adr070_dagger/sessions/eval_20ep --device cuda
 ```
 **禁止**：不改 reward / `ent_coef` / obs 空间 / 动作空间 / 固定房 / 60s 截断 / S3 判据；不覆盖旧证据；不写 PPO；不自动进入 Stage C。
+
+---
+
+## 35. ADR-071 规则/启发式 bot（2026-12-18，已实施，20 局冻结 eval 运行中）
+
+**代码**：`python/etg_gym/rule_bot.py`（`RuleBot.select(raw)`，纯函数、确定性、move-only 无 roll；弹幕外推 0.9s/危险半径 0.8m、敌人避让 1.3m、墙净空 1.6m、权重 W_BULLET 2.5 / W_ENEMY 1.2 / W_WALL 1.8 / W_IDLE 0.12 / W_CENTER 0.15 / W_KEEP_DIR 0.04）。
+
+**阶段 0 离线验收**：
+```bash
+./.venv/Scripts/python.exe ./scripts/rule_bot_smoke.py
+```
+→ **9/9 pass**，`artifacts/adr071_rule_bot/stage0_smoke.json`（不连 TCP）。
+
+**20 局冻结 eval（与 BC 同口径/同门）**：
+```bash
+./.venv/Scripts/python.exe ./scripts/eval_rule_bot.py --episodes 20 \
+  --out ./artifacts/adr071_rule_bot/bot_eval_20ep.json \
+  --record --record-root ./artifacts/adr071_rule_bot/sessions/eval_20ep
+```
+（bot 确定性；“smp” 槽位跑同一确定性策略，payload 已声明。）单局探针 `--episodes 1` 已 60.0s / 受 0.5 伤害 / 8 方向。
+
+**禁止**：不改 reward / `ent_coef` / obs 空间 / 动作空间 / C# / 固定房 / 60s 截断 / S3 判据；不覆盖旧证据；不做蒸馏/BC 重训；不自动进入 Stage C。

@@ -1934,3 +1934,21 @@
 - **根因（捷径）**：frozen obs 的 scalars[11:14] = `vx/10, vy/10, speed/10`；人类回放里 label（同帧 human_move）与速度方向 100% 同向（按构造如此）。**基线“action = quantize(velocity)”在 15 局人类数据上就有 95.98% 准确率**；ADR-068 模型全 obs 93.9%，但**把 vx/vy/speed 清零后掉到 31.8%**（macro-F1 0.056，几乎全预测 idle）——BC 的 96% LOO 实质是学会了照抄速度向量，不是学会躲弹。
 - **对 DAgger 的影响**：纠偏行同样满足 label≈速度方向，`--extra-dagger-root` 重训只会强化该捷径；round1 的 6/6 60s 是人工点按操纵的结果，不代表 BC 能力。证据 `artifacts/adr070_dagger/diagnosis_velocity_shortcut.json`。
 - **结论**：BC/DAgger 路线在**当前 obs（含速度）+ 单帧输入**下存在结构性捷径；继续重训/补采无法修复。下一步方向待用户决定（如 BC 输入遮蔽速度/帧堆叠、规则 bot/启发式、或回退其它路线）。
+
+---
+
+## ADR-071 规则/启发式避弹 bot（move-only 固定房下界，ADR-070 速度捷径后的方向切换）
+
+- **日期**：2026-12-18　**状态**：用户选定「转规则/启发式 bot」方向并实施；阶段 0 离线 smoke **9/9**、单局探针 **60.0s / 受 0.5 伤害 / 8 方向**；20 局冻结正式 eval 运行中。前置：ADR-070 第 1 轮诊断（BC 速度照抄捷径，清零 vx/vy/speed 后 93.9%→31.8%）。
+- **目标**：不依赖学习，用纯几何/弹幕预测规则在 canonical 固定房撑满 60s，作为 S3 的规则下界、后续可能的示范/蒸馏来源；本轮**不做蒸馏、不做 BC 重训**。
+- **设计（`python/etg_gym/rule_bot.py`，纯函数、无 TCP/torch）**：
+  - 候选：Dir8 + 原地（0），候选目的点 = 玩家中心 + 方向 × `STEP_LOOKAHEAD=0.6m`；
+  - 硬约束：目的点所在 1m 格或 1m look-ahead 命中墙（复用 `_wall_cells`/`_move_hits_wall`）→ 剔除；无可用方向则原地；
+  - 弹幕风险：每条敌弹按 `vx/vy` 线性外推 `BULLET_HORIZON=0.9s`（0.1s 步长），候选点在 `DANGER_RADIUS=0.8m` 内的峰值接近度 × 时间折扣求和；
+  - 敌人风险：当前位置 + 0.4s 外推，`ENEMY_AVOID=1.3m` 内线性惩罚（权重 0.6）；
+  - 墙风险：候选点对最近墙边的净空低于 `WALL_SAFE_DIST=1.6m` 时二次惩罚；
+  - 小项：向心偏置 `W_CENTER=0.15`、原地惩罚 `W_IDLE=0.12`、与上一步同向 hysteresis `W_KEEP_DIR=0.04`；权重 `W_BULLET=2.5 / W_ENEMY=1.2 / W_WALL=1.8`；
+  - 完全确定性：同 raw obs + 同 prev_move 必得同一 Dir8；只输出 move ∈ 0..8，无 roll 概念（仍走 `DemoAActionWrapper(move_only=True)` `[9,1]`）。
+- **评估（`scripts/eval_rule_bot.py`）**：与 `eval_bc.py` 同口径 20 局冻结（10“det” + 10“smp” 槽位；bot 确定性，两槽同一策略并在 payload 声明）；包装链 `TelemetryWrapper(DemoAActionWrapper(EtgGymEnv, move_only=True))`；过门复用 `compute_bc_verdict`：`frozen_split + det_median ≥ 30s + additive escape=0 + all_fixed + 0 reconnects + 0 nonfinite`；落盘 `artifacts/adr071_rule_bot/`（不覆盖旧证据）。
+- **验收**：`scripts/rule_bot_smoke.py` 9/9（方向范围/确定性、单弹与八方向来袭弹规避优于 idle、贴右墙不入墙、角落内向、贴敌远离、wrapper 一致、无 roll、旧证据 SHA256 不变）→ `artifacts/adr071_rule_bot/stage0_smoke.json`；单局探针 `probe_1ep.json`：`timeout 60.0s / damage 0.5 / moves 8`。
+- **不做 / 硬约束**：不改 reward / `ent_coef` / 环境 obs 空间 / 动作空间 / C# / 固定房 / 60s 截断 / S3 判据；不覆盖旧证据；不写 PPO/BC 蒸馏；不自动进入 Stage C。若 20 局通过，再另行批准是否作为示范源/蒸馏教师。
