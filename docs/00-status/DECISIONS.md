@@ -2030,3 +2030,31 @@
   3. 单帧 obs + 遮蔽速度 + 14k–17k 步示范不足以学出 bot 的精细避弹规则（LOO ≤0.43、det_median ≤14.4s）；离线 DAgger 有提升但收敛慢（~+2s/35min）。
   4. reward shaping（ADR-057/058/059）消除了蹲坑/踱步等 reward hack，但未把 PPO 性能推到 S3 门槛。
 - **不做 / 冻结**：不改 reward / `ent_coef` / obs 空间 / 动作空间 / C# / 固定房 / 60s 截断 / S3 判据；不覆盖任何旧证据；不继续训练/评估；不进入 Stage C。若未来重启学习路线，需新 ADR（如帧堆叠/新 obs/蒸馏改进）并重新预注册门槛。
+
+---
+
+## ADR-075 新 obs（v3）：去玩家自身速度，显式相对位置/相对速度（草案，待批准）
+
+- **日期**：2026-12-18　**状态**：**草案，待用户批准**；未改任何代码。用户方向：「建立新 obs，速度感觉不怎么需要，需要的是相对位置」。前置：ADR-070 速度快捷径诊断、ADR-071 规则 bot（`bot_pass=true`）、ADR-072/073 蒸馏失败（单帧 v2 obs 拟合差）。
+- **问题**：v2 obs = grid(7,64,64)（ch0 walls / ch1 enemies / ch2 projectiles / ch6 player，ch3–5 恒 0）+ scalars(20)（含 `vx/vy/speed`）+ rays(32)（最近 8 弹幕 dx,dy,vx,vy）。
+  1. 玩家自身速度是强捷径（ADR-070：`action=quantize(velocity)` 基线 95.98%；清零后 93.9%→31.8%）；
+  2. 相对位置表达不足：只有最近 8 弹幕向量；敌人只有网格位置（无相对向量/速度）；墙净空/房间中心相对向量未显式给；grid 3 个通道恒 0 浪费。
+- **提案：obs v3（仍为 Dict，键名保持 `grid`/`scalars`/`rays`，旧 C#/JSON 协议不变）**：
+  - **`grid` (4, 64, 64) float32 [0,1]**：ch0 walls（1m 墙格扩 4×4，同 v2）、ch1 enemies、ch2 projectiles、ch3 player 中心（常量 1）。玩家居中，天然相对位置。
+  - **`scalars` (16,) float32 [-1,1]**（无任何玩家速度）：
+    `0 hp/max_hp, 1 armor/6, 2 blanks/5, 3 dodge_cd, 4 invuln, 5 room.all/10, 6 room.clear/10, 7 time/60, 8 sealed, 9 is_firing, 10 (cx-px)/10, 11 (cy-py)/10, 12 clearance_left/10, 13 clearance_right/10, 14 clearance_down/10, 15 clearance_up/10`
+    （10–11 为玩家相对房间中心向量；12–15 为到左/右/下/上墙边的净空，按墙格边算、clamp 到 0..1）。
+  - **`rays` (80,) float32 [-1,1]**：
+    - 弹幕 12 槽 × 5（按距玩家欧氏距离升序取最近 12）：`[dx/8, dy/8, vx/20, vy/20, dist/8]`（dx,dy = 弹幕相对玩家位置；vx,vy 为弹幕世界速度）；
+    - 敌人 4 槽 × 5（最近 4）：`[dx/8, dy/8, vx/10, vy/10, dist/8]`；
+    - 缺失槽位全 0；排序稳定（距离相同时按原始顺序）。
+- **兼容与切换**：
+  - `obs.py` 保留 v2 打包为 `pack_obs_v2`（旧证据/旧脚本可复现），新增 `pack_obs_v3`；`pack_obs(raw, version=...)` 默认仍 v2；`EtgGymEnv` 加 `obs_version`（默认 v2，可 `--obs-version v3` / `set_obs_version("v3")`）。
+  - `EtgFeaturesExtractor` 改为按 observation_space 动态推导网格通道数与向量维度（兼容 v2/v3；不需要固定 7 通道）。
+  - `bc_train.py` / `eval_bc.py` 增 `--obs-version {v2,v3}`（默认 v2 保持旧脚本可复现）；v3 下不再使用 `--mask-velocity`（新 obs 无玩家速度，防误清零几何列 11–13，传参会直接报错）；`bc_data.reconstruct_obs` 支持 version 参数。
+  - 旧 v2 checkpoint（PPO/BC）与 v3 不兼容（网格通道/向量维度变化），明确声明；不覆盖旧模型/证据。
+- **验证计划（批准后）**：
+  1. 阶段 0 离线 smoke：`scripts/obs_v3_smoke.py`（v3 形状/范围/有限性、相对位置符号与数值手算校验、槽位排序与缺失补 0、无玩家速度字段、v2 输出逐字节不变、extractor 对 v2/v3 前向可跑、旧证据 SHA256 不变）；
+  2. 规则 bot 示范（沿用 ADR-071 20 局回放）在 v3 下 `bc_train.py --bot-only --obs-version v3` 从零重训（不加 mask-velocity/prev-action；LOO 20 折 + final，新根 `artifacts/adr075_obs_v3/`）；
+  3. 20 局冻结 eval `eval_bc.py --obs-version v3 --episodes 20`，过门不变：`frozen_split + det_median ≥ 30s + 环境完整性`；与 ADR-072（v2+遮蔽 12.162s）直接对比，判断“相对位置 obs”是否更可学。
+- **不做 / 硬约束**：不改 reward / `ent_coef` / 动作空间 / C# / 固定房 / 60s 截断 / S3 判据；不写 PPO；不覆盖旧证据；不自动进入 Stage C。若 v3 蒸馏仍不过门，如实归档并另行讨论（如帧堆叠/更多示范）。
