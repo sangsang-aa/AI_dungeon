@@ -1583,3 +1583,9 @@
   2. 阶段 B（A/B）：在当前 `ckpt_214760.zip` 上跑 20 局冻结 eval，wrapper on vs ADR-060 几何版 / ADR-059 基线；门槛必须包含**总命中下降**与 `det_median` 提升，不能只看 pinned 或贴墙命中。
   3. 阶段 C（结构训练，仅过门后）：新根从零 1000 局 move-only，obs 加 `wall+threat`，reward / ent_coef 冻结；多 checkpoint 20det + 10smp 选择，最终 20 局验收。
 - **不做**：不加 reward 权重或 `ent_coef`；不在未批准前改生产代码 / 训练；不覆盖 ADR-059/060 证据；不改 C# / DLL / 固定房 / 60s 截断 / 判据。
+
+**阶段 A 实施记录（2026-12-18，已批准并完成）**：
+- 代码：`WallEscapeActionWrapper` 增 `threat_aware=False` 开关；开启后用几何安全候选 + 弹幕/敌人风险评分选方向（`THREAT_LOOKAHEAD=0.75m`、`BULLET_REF=2.0m`、`BULLET_WEIGHT=1.5`、`ENEMY_REF=3.0m`、`ENEMY_WEIGHT=0.25`、`TTI_HORIZON=0.75s`）。默认关闭时 ADR-060 几何行为逐项不变；`--threat-aware` 需搭配 `--wall-escape`，train/eval 均默认 off。additive 增 `threat_aware_enabled/threat_score_original/threat_score_selected/threat_bullets_near/threat_nearest_bullet`，telemetry 白名单同步。obs / reward / ent_coef / 动作空间 `[9,1]` / C# / DLL / 判据未动。
+- 离线标定：ADR-060 Stage 1 回放中 965 个改写步，威胁感知方向与几何方向有 **17.82%** 不同；选定方向的平均弹幕风险 **0.1437→0.1060（-26.29%）**；**16.89%** 步严格更低风险；选定方向进入墙格 **0** 次。证据 `artifacts/threat_aware_smoke.json`。
+- 离线验收：`threat_aware_smoke` **21/21**；既有 anti_camp/antipace/coherence/move_only/roll_ablation/s3_retrain/wall_escape/P2/P3/P4 全绿，unittest 18/18；旧证据 SHA256 不变；无 TCP、无训练、无游戏控制。
+- 阶段 B 就绪：在当前 `ckpt_214760.zip` 上跑 `--wall-escape --threat-aware` 20 局冻结 eval，与 ADR-059 基线及 ADR-060 几何版同口径对比；门槛必须看**总命中下降**与 `det_median` 提升，不只看 pinned。

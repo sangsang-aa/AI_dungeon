@@ -1185,3 +1185,9 @@
 - **证据**：`scripts/damage_relocation_diagnosis.py` → `artifacts/adr060_wall_escape/damage_relocation_diagnosis.json`；只读两轮 eval 的 40 份回放，不连 TCP / 不训练。
 - **发现**：非 pinned 命中 det 5→28、smp 9→28；47/56 在 local x≥12 的右半场，平均 x 7.34→15.59。wrapper 改写 952 步，其中 80 步后 3 步内命中（8.4% vs 全程 2.0%，4.24×）；右半场非墙命中 35/47 发生在改写后 3 步内；命中前一行最近弹幕约 0.8m。
 - **结论**：纯几何脱离把伤害从右墙搬到弹幕通道；「安全方向」必须看见弹幕/敌人威胁。已写 ADR-061 草案（威胁感知 wrapper A/B → 威胁+墙 obs 从零重训），待用户拍板；未改代码、未训练、未加 reward 权重。
+
+## 2026-12-18 ADR-061 Stage A 完成（离线威胁标定）
+
+- **代码**：`WallEscapeActionWrapper(threat_aware=False)` 默认关闭；开启后按几何安全 + 弹幕/敌人风险评分选方向；`--threat-aware` 需 `--wall-escape`；additive 5 个威胁字段 + telemetry 透传。reward/ent_coef/obs/动作空间/C#/DLL/判据未动。
+- **标定**：ADR-060 Stage 1 回放 965 个改写步，方向改变 17.82%，平均弹幕风险 0.1437→0.1060（-26.29%），严格更低风险 16.89%，选入墙格 0 次。证据 `artifacts/threat_aware_smoke.json`。
+- **验收**：threat_aware_smoke 21/21；既有 10 项 smoke + unittest 18/18 全绿；旧证据哈希不变；无 TCP / 训练 / 游戏控制。下一步 Stage B：当前 ckpt 上 20 局 `--wall-escape --threat-aware` A/B，门槛必须看总命中下降与 det_median。

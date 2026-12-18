@@ -83,8 +83,9 @@ def build_env(args: argparse.Namespace) -> tuple[ReconnectWrapper, PolicyProbe]:
             "wrapper_semantics": "v2",
             "roll_disabled": bool(getattr(args, "no_roll", False)),
             "move_only": bool(getattr(args, "move_only", False)),  # ADR-055
-            # ADR-060: stage 1 action-semantics A/B only.
+            # ADR-060/061: stage 1 action-semantics A/B only.
             "wall_escape": bool(getattr(args, "wall_escape", False)),
+            "threat_aware": bool(getattr(args, "threat_aware", False)),
         },
     )
     # ADR-045: same additive P3 probe as training. Inert unless telemetry is
@@ -102,6 +103,7 @@ def build_env(args: argparse.Namespace) -> tuple[ReconnectWrapper, PolicyProbe]:
                 move_only=bool(getattr(args, "move_only", False)),  # ADR-055
             ),
             wall_escape=bool(getattr(args, "wall_escape", False)),  # ADR-060
+            threat_aware=bool(getattr(args, "threat_aware", False)),  # ADR-061
         ),
         telemetry=telemetry, recorder=recorder,
         policy_probe=probe,
@@ -139,6 +141,9 @@ def make_parser() -> argparse.ArgumentParser:
     ap.add_argument("--wall-escape", action="store_true",
                     help="ADR-060: stage 1 action-semantics A/B; geometry-only "
                          "wall-push remap, default off, reward/action space unchanged")
+    ap.add_argument("--threat-aware", action="store_true",
+                    help="ADR-061: rank escape directions by bullet/enemy risk; "
+                         "requires --wall-escape, default off")
     ap.add_argument("--move-only", action="store_true",
                     help="ADR-055: load a structural [9,1] policy "
                          "(no roll dimension at all)")
@@ -154,6 +159,8 @@ def main() -> int:
     args = make_parser().parse_args()
     if args.episodes <= 0:
         raise SystemExit("[eval_ppo] --episodes must be positive")
+    if getattr(args, "threat_aware", False) and not getattr(args, "wall_escape", False):
+        raise SystemExit("[eval_ppo] ADR-061: --threat-aware requires --wall-escape")
     ckpt = Path(args.ckpt).expanduser()
     if not ckpt.is_file():
         raise SystemExit(f"[eval_ppo] checkpoint not found: {ckpt}")
@@ -227,6 +234,7 @@ def main() -> int:
         "effective_roll_count": result["effective_roll_count"],
         "move_only": bool(getattr(args, "move_only", False)),  # ADR-055
         "wall_escape": bool(getattr(args, "wall_escape", False)),  # ADR-060
+        "threat_aware": bool(getattr(args, "threat_aware", False)),  # ADR-061
         "diagnostic_only": bool(
             args.no_roll or getattr(args, "wall_escape", False)
         ),

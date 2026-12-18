@@ -789,4 +789,17 @@ echo "EVAL_EXIT=$?"
 
 **伤害搬场诊断 + ADR-061 草案（2026-12-18）**：`damage_relocation_diagnosis.json` 显示非 pinned 命中 det 5→28 / smp 9→28，47/56 在 local x≥12，改写步后 3 步命中 80/952=8.4%（全程 2.0%，4.24×），命中前弹幕≈0.8m。纯几何脱离不够；ADR-061 草案建议先做威胁感知 wrapper 20 局 A/B 过门，再考虑 `wall+threat` obs 从零重训，reward/ent_coef 不动。
 
+**ADR-061 Stage A 实测（2026-12-18）**：`--threat-aware` 默认关闭；965 改写步中方向改变 17.82%、平均弹幕风险 0.1437→0.1060（-26.29%）、严格更低风险 16.89%、选入墙格 0；`artifacts/threat_aware_smoke.json` 21/21 + 全量回归绿，无 TCP/训练。
+
+**Stage B 命令（待执行）**：
+```bash
+./.venv/Scripts/python.exe ./scripts/eval_ppo.py \
+  --ckpt ./artifacts/ppo_no_roll_1000ep_coherence/ckpt_214760.zip \
+  --move-only --wall-escape --threat-aware --episodes 20 \
+  --out ./artifacts/adr061_threat_aware/s3_eval_threat_aware_20ep.json \
+  --record --record-root ./artifacts/adr061_threat_aware/sessions/eval_threat_aware_20ep \
+  --device cuda
+```
+门槛：相对 ADR-059 基线与 ADR-060 几何版，**总命中下降**且 `det_median` 提升；不能只看 pinned/贴墙命中。
+
 **禁止**：墙边停留终止/强惩罚进 reward 或 termination（只做 additive 诊断）、覆盖旧证据、用末次 ckpt 或单次 quick eval 宣称 DET 恢复。

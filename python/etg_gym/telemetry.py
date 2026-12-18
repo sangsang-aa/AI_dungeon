@@ -133,6 +133,11 @@ def pack_step(
         "wall_escape_applied",
         "wall_escape_original_move",
         "wall_escape_effective_move",
+        "threat_aware_enabled",
+        "threat_score_original",
+        "threat_score_selected",
+        "threat_bullets_near",
+        "threat_nearest_bullet",
     ):
         if info is not None and key in info:
             payload["info"][key] = info[key]

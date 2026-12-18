@@ -170,8 +170,9 @@ def build_env(args: argparse.Namespace, out: Path) -> tuple[ReconnectWrapper, Po
             "no_udp": bool(args.no_udp),
             "move_only": bool(getattr(args, "move_only", False)),  # ADR-055
             "episodes_target": int(getattr(args, "episodes", 0)),  # ADR-055
-            # ADR-060: stage 0/1 only; training keeps this off by default.
+            # ADR-060/061: diagnostics only; training keeps both off by default.
             "wall_escape": bool(getattr(args, "wall_escape", False)),
+            "threat_aware": bool(getattr(args, "threat_aware", False)),
         },
     )
     probe = PolicyProbe(
@@ -183,6 +184,7 @@ def build_env(args: argparse.Namespace, out: Path) -> tuple[ReconnectWrapper, Po
         WallEscapeActionWrapper(
             DemoAActionWrapper(base, move_only=args.move_only),
             wall_escape=bool(getattr(args, "wall_escape", False)),  # ADR-060
+            threat_aware=bool(getattr(args, "threat_aware", False)),  # ADR-061
         ),
         telemetry=telemetry,
         recorder=recorder,
@@ -534,6 +536,9 @@ def make_parser() -> argparse.ArgumentParser:
     ap.add_argument("--wall-escape", action="store_true",
                     help="ADR-060: diagnostic wall-push remap; default off, "
                          "action space and reward unchanged")
+    ap.add_argument("--threat-aware", action="store_true",
+                    help="ADR-061: use bullet/enemy risk in wall-escape remap; "
+                         "requires --wall-escape, default off")
     ap.add_argument("--out", type=Path, default=ROOT / "artifacts" / "ppo",
                     help="checkpoint / eval / TensorBoard root")
     ap.add_argument("--seed", type=int, default=20261108)
@@ -593,6 +598,8 @@ def main() -> int:
         raise SystemExit("[train_ppo] --chunk-size must be positive")
     if args.timescale <= 0:
         raise SystemExit("[train_ppo] --timescale must be positive")
+    if getattr(args, "threat_aware", False) and not getattr(args, "wall_escape", False):
+        raise SystemExit("[train_ppo] ADR-061: --threat-aware requires --wall-escape")
     if args.resume is not None and not Path(args.resume).expanduser().is_file():
         raise SystemExit(f"[train_ppo] --resume checkpoint not found: {args.resume}")
 

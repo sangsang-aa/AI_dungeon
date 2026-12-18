@@ -70,6 +70,14 @@ _WALL_MARGIN = 1.0  # metres; look one C# wall cell ahead when checking a roll
 # ADR-060 stage 0 diagnostics. Stage 2 will reuse wall_dist normalized to
 # [0,1] inside the new `wall` obs branch; here it stays in metres.
 NEAR_WALL_DIST = 0.75  # metres from the nearest wall-cell boundary
+# ADR-061: threat-aware escape scoring. Constants are diagnostics/A-B only;
+# they do not enter reward, obs, action space or the C# plugin.
+THREAT_LOOKAHEAD = 0.75  # metres ahead of the candidate move direction
+BULLET_REF = 2.0  # metres; linear risk falloff
+BULLET_WEIGHT = 1.5
+ENEMY_REF = 3.0  # metres; small penalty, Stage 1 showed no enemy contacts
+ENEMY_WEIGHT = 0.25
+TTI_HORIZON = 0.75  # seconds; bullets arriving sooner count as full risk
 
 
 def _dominant_dir8(dx: float, dy: float) -> int:
@@ -246,6 +254,126 @@ def _safe_wall_escape_dir8(raw: dict[str, Any] | None, original_move: int) -> in
     return scored[0][2]
 
 
+# ---------------------------------------------------------------------------
+# ADR-061: threat-aware escape candidate scoring (pure, no TCP)
+# ---------------------------------------------------------------------------
+
+def _point_threat(raw: dict[str, Any] | None, tx: float, ty: float) -> dict[str, float]:
+    """Bullet/enemy risk at a candidate destination point.
+
+    Bullet risk combines proximity with time-to-impact: a bullet closing within
+    ``TTI_HORIZON`` counts fully, while a receding/far bullet is discounted.
+    Enemy risk is kept small because Stage 1 showed zero enemy-contact hits.
+    """
+    result = {"bullet_risk": 0.0, "enemy_risk": 0.0, "nearest_bullet": 99.0,
+              "bullets_near": 0.0}
+    if not raw:
+        return result
+    for bullet in raw.get("projectiles") or []:
+        try:
+            bx, by = float(bullet["x"]), float(bullet["y"])
+            bvx, bvy = float(bullet.get("vx", 0.0)), float(bullet.get("vy", 0.0))
+            radius = float(bullet.get("radius", 0.188))
+        except (KeyError, TypeError, ValueError):
+            continue
+        dist = math.hypot(tx - bx, ty - by)
+        result["nearest_bullet"] = min(result["nearest_bullet"], dist)
+        if dist > BULLET_REF:
+            continue
+        result["bullets_near"] += 1.0
+        proximity = 1.0 - dist / BULLET_REF
+        closing = (bvx * (tx - bx) + bvy * (ty - by)) / max(dist, 1e-6)
+        if closing <= 0.0:
+            temporal = 0.3
+        else:
+            tti = max(0.0, dist - (0.5 + radius)) / closing
+            temporal = 1.0 if tti <= TTI_HORIZON else 0.3
+        result["bullet_risk"] += proximity * temporal
+    for enemy in raw.get("enemies") or []:
+        try:
+            ex, ey = float(enemy["x"]), float(enemy["y"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        dist = math.hypot(tx - ex, ty - ey)
+        if dist < ENEMY_REF:
+            result["enemy_risk"] += 1.0 - dist / ENEMY_REF
+    return result
+
+
+def _threat_escape_dir8(
+    raw: dict[str, Any] | None, original_move: int
+) -> tuple[int, dict[str, Any]]:
+    """ADR-061: geometry-safe + threat-lowest escape direction.
+
+    Returns the chosen Dir8 and a diagnostic dict with the geometry inward
+    score, threat components, and final score for both the original and the
+    selected move. Falls back to the geometry-only chooser when raw geometry
+    is unavailable.
+    """
+    empty = {
+        "original_score": 0.0, "selected_score": 0.0,
+        "nearest_bullet": None, "bullets_near": 0,
+    }
+    if not raw or original_move not in DIR8_VECTORS:
+        return original_move, empty
+    pos = _player_xy(raw)
+    center = _room_center(raw)
+    cells = _wall_cells(raw)
+    if pos is None or center is None or not cells:
+        return original_move, empty
+    ix, iy = center[0] - pos[0], center[1] - pos[1]
+    norm = math.hypot(ix, iy)
+    if norm < _CENTER_EPS:
+        return original_move, empty
+
+    candidates: list[dict[str, Any]] = []
+    for direction, (vx, vy) in DIR8_VECTORS.items():
+        cell = (int(pos[0] + vx * _WALL_MARGIN), int(pos[1] + vy * _WALL_MARGIN))
+        if cell in cells:
+            continue
+        tx = pos[0] + vx * THREAT_LOOKAHEAD
+        ty = pos[1] + vy * THREAT_LOOKAHEAD
+        threat = _point_threat(raw, tx, ty)
+        inward = (vx * ix + vy * iy) / norm
+        score = (
+            inward
+            - BULLET_WEIGHT * min(threat["bullet_risk"], 2.0)
+            - ENEMY_WEIGHT * min(threat["enemy_risk"], 1.0)
+        )
+        order = (_DIR8_CANDIDATES.index(direction)
+                 if direction in _DIR8_CANDIDATES else 99)
+        candidates.append({
+            "direction": direction, "score": score, "inward": inward,
+            "bullet_risk": threat["bullet_risk"], "enemy_risk": threat["enemy_risk"],
+            "nearest_bullet": threat["nearest_bullet"],
+            "bullets_near": threat["bullets_near"], "order": order,
+        })
+    if not candidates:
+        return original_move, empty
+
+    ovx, ovy = DIR8_VECTORS[original_move]
+    orig_threat = _point_threat(
+        raw, pos[0] + ovx * THREAT_LOOKAHEAD, pos[1] + ovy * THREAT_LOOKAHEAD
+    )
+    orig_inward = (ovx * ix + ovy * iy) / norm
+    original_score = (
+        orig_inward
+        - BULLET_WEIGHT * min(orig_threat["bullet_risk"], 2.0)
+        - ENEMY_WEIGHT * min(orig_threat["enemy_risk"], 1.0)
+    )
+    best = max(candidates, key=lambda c: (c["score"], -c["order"]))
+    return best["direction"], {
+        "original_score": round(original_score, 4),
+        "selected_score": round(best["score"], 4),
+        "selected_bullet_risk": round(best["bullet_risk"], 4),
+        "selected_enemy_risk": round(best["enemy_risk"], 4),
+        "nearest_bullet": (None if best["nearest_bullet"] >= 99.0
+                           else round(best["nearest_bullet"], 4)),
+        "bullets_near": int(best["bullets_near"]),
+        "selected_inward": round(best["inward"], 4),
+    }
+
+
 class DemoAActionWrapper(gym.ActionWrapper):
     """S3-A 2D action space ``[move, roll]`` -> the 6D C# control vector.
 
@@ -338,28 +466,35 @@ class DemoAActionWrapper(gym.ActionWrapper):
 
 
 class WallEscapeActionWrapper(gym.ActionWrapper):
-    """ADR-060 stage 0/1: optional, geometry-only wall-push remap.
+    """ADR-060/061: optional wall-push remap, geometry-only or threat-aware.
 
     Construction order is ``TelemetryWrapper(WallEscapeActionWrapper(
     DemoAActionWrapper(base)))``. The policy action still has the DemoA shape
     ``[move, roll]``; only ``move`` may be replaced when ``wall_escape=True``
     and the original move points into a wall while the player is near one.
 
-    ``pushing_wall`` in info always describes the *effective* (executed) move,
-    so a successful remap reports ``pushing_wall=False`` and
-    ``wall_escape_applied=True`` with the original/effective moves recorded.
-    Training keeps ``wall_escape=False``; stage 1 uses it only as an A/B.
+    ``threat_aware=True`` switches the candidate ranking from pure geometry
+    (ADR-060, which relocated damage into the right-side bullet lane) to
+    geometry-safe + bullet/enemy risk (ADR-061). Both are A/B diagnostics;
+    training keeps ``wall_escape=False`` unless explicitly approved.
     """
 
-    def __init__(self, env: gym.Env, wall_escape: bool = False) -> None:
+    def __init__(
+        self,
+        env: gym.Env,
+        wall_escape: bool = False,
+        threat_aware: bool = False,
+    ) -> None:
         super().__init__(env)
         self.wall_escape = bool(wall_escape)
+        self.threat_aware = bool(threat_aware)
         self._last_original_move = 0
         self._last_effective_move = 0
         self._last_near_wall = False
         self._last_wall_dist: float | None = None
         self._last_pushing_wall = False
         self._last_applied = False
+        self._last_threat: dict[str, Any] = {}
 
     def reset(self, **kwargs: Any):
         result = self.env.reset(**kwargs)
@@ -369,6 +504,7 @@ class WallEscapeActionWrapper(gym.ActionWrapper):
         self._last_wall_dist = None
         self._last_pushing_wall = False
         self._last_applied = False
+        self._last_threat = {}
         return result
 
     def action(self, act: Any) -> np.ndarray:
@@ -381,8 +517,13 @@ class WallEscapeActionWrapper(gym.ActionWrapper):
 
         effective = move
         applied = False
+        self._last_threat = {}
         if self.wall_escape and near and original_pushing:
-            candidate = _safe_wall_escape_dir8(raw, move)
+            if self.threat_aware:
+                candidate, threat = _threat_escape_dir8(raw, move)
+                self._last_threat = threat
+            else:
+                candidate = _safe_wall_escape_dir8(raw, move)
             if candidate != move:
                 effective = candidate
                 applied = True
@@ -417,6 +558,21 @@ class WallEscapeActionWrapper(gym.ActionWrapper):
             info["wall_escape_applied"] = bool(self._last_applied)
             info["wall_escape_original_move"] = int(self._last_original_move)
             info["wall_escape_effective_move"] = int(self._last_effective_move)
+            # ADR-061: additive threat diagnostics, only meaningful when
+            # threat_aware=True and a remap was considered.
+            info["threat_aware_enabled"] = bool(self.threat_aware)
+            info["threat_score_original"] = float(
+                self._last_threat.get("original_score", 0.0)
+            )
+            info["threat_score_selected"] = float(
+                self._last_threat.get("selected_score", 0.0)
+            )
+            info["threat_bullets_near"] = int(
+                self._last_threat.get("bullets_near", 0)
+            )
+            info["threat_nearest_bullet"] = float(
+                self._last_threat.get("nearest_bullet") or -1.0
+            )
             result = (obs, reward, terminated, truncated, info)
         return result
 
