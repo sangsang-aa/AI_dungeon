@@ -104,7 +104,8 @@ def main() -> int:
     train_src = (ROOT / "scripts" / "bc_train.py").read_text(encoding="utf-8")
     src_checks = {
         "train_passes_obs_version_to_relabel":
-            "load_bot_relabel_dataset(args.bot_relabel_root, obs_version=obs_version)" in train_src,
+            "for relabel_root in args.bot_relabel_root:" in train_src
+            and "load_bot_relabel_dataset(relabel_root, obs_version=obs_version)" in train_src,
         "train_relabel_flag": "--bot-relabel-root" in train_src,
         "train_obs_version_flag": "--obs-version" in train_src,
     }

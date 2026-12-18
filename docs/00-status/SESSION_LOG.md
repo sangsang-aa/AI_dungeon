@@ -1405,3 +1405,8 @@
 - 训练 `ocxasU`（27m29s）：40 eps/18,261 步（bot 14352 + 重标 3909）、`--obs-version v3`；LOO 0.4092 / macro-F1 0.2773；final 12 epochs、train-fit 0.4791 → `artifacts/adr076_dagger_v3/bc_policy.pt`。
 - 评估 `KfFKvF`（3m33s）：`det_median=19.3755s`（v3 14.658s，+32.2%）、`det_mean=20.133s`、`det_max=25.364s`、`det_move_entropy=1.9525`、`smp_mean=19.0834s`、`smp_max=27.582s`、`det_smp_ratio=1.055`、`death_rate=1.0`、env 完整性全过 → `bc_pass=false`。
 - 结论：v3+离线 DAgger 提升明显但未达 30s；未改 reward/`ent_coef`/动作空间/C#/判据；未写 PPO。
+
+## 2026-12-18 ADR-077 v3 离线 DAgger 第 2 轮（训练中）
+- 用户选择「再来一轮 v3 离线 DAgger」；`bc_train --bot-relabel-root` 可重复（append），加入 ADR-076 eval 回放 20 局 4648 步重标；数据合计 60 eps / 22,909 步。
+- `adr077_dagger_round2_smoke.py` 7/7（`artifacts/adr077_dagger_v3_round2/stage0_smoke.json`）；`adr076` smoke 复跑 7/7。
+- 启动训练 `vb4ZxR`（v3，60 折 LOO + final，新根 `artifacts/adr077_dagger_v3_round2/`）。

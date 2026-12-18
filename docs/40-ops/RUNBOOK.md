@@ -1186,3 +1186,30 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_deploy.ps1
   --out ./artifacts/adr076_dagger_v3/bc_eval_20ep.json \
   --record --record-root ./artifacts/adr076_dagger_v3/sessions/eval_20ep --device cuda
 ```
+
+---
+
+## 41. ADR-077 obs v3 + 离线 DAgger 第 2 轮（2026-12-18，训练中）
+
+**阶段 0 smoke**：
+```bash
+./.venv/Scripts/python.exe ./scripts/adr077_dagger_round2_smoke.py
+```
+→ 7/7，`artifacts/adr077_dagger_v3_round2/stage0_smoke.json`。
+
+**训练（可重复 `--bot-relabel-root`，60 eps / 22,909 步）**：
+```bash
+./.venv/Scripts/python.exe ./scripts/bc_train.py --bot-only \
+  --bot-root ./artifacts/adr071_rule_bot/sessions/eval_20ep \
+  --bot-relabel-root ./artifacts/adr075_obs_v3/sessions/eval_20ep \
+  --bot-relabel-root ./artifacts/adr076_dagger_v3/sessions/eval_20ep \
+  --obs-version v3 --out-dir ./artifacts/adr077_dagger_v3_round2 --device auto
+```
+
+**20 局冻结 eval**：
+```bash
+./.venv/Scripts/python.exe ./scripts/eval_bc.py \
+  --ckpt ./artifacts/adr077_dagger_v3_round2/bc_policy.pt --episodes 20 \
+  --out ./artifacts/adr077_dagger_v3_round2/bc_eval_20ep.json \
+  --record --record-root ./artifacts/adr077_dagger_v3_round2/sessions/eval_20ep --device cuda
+```

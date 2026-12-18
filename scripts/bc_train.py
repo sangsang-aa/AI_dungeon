@@ -249,9 +249,9 @@ def main() -> int:
                     help="ADR-072: distill from bot demos only (skip human sessions)")
     ap.add_argument("--mask-velocity", action="store_true",
                     help="ADR-072: zero player velocity scalars (vx, vy, speed) in BC inputs")
-    ap.add_argument("--bot-relabel-root", type=Path, default=None,
-                    help="ADR-073: on-policy replay root relabelled by RuleBot "
-                         "(DAgger aggregate states); only with --bot-only")
+    ap.add_argument("--bot-relabel-root", type=Path, action="append", default=None,
+                    help="ADR-073/077: on-policy replay root relabelled by RuleBot "
+                         "(repeatable; DAgger aggregate states); only with --bot-only")
     ap.add_argument("--obs-version", choices=["v2", "v3"], default="v2",
                     help="ADR-075: observation schema (v2 archived default, v3 relative-position)")
     args = ap.parse_args()
@@ -290,13 +290,16 @@ def main() -> int:
         bot_steps = sum(int(ep["steps"]) for ep in episodes)
         print(f"[bc_train] ADR-072 bot-only dataset: {bot_episodes} episodes "
               f"{bot_steps} steps from {args.bot_root}")
-        if args.bot_relabel_root is not None:
-            relabeled = load_bot_relabel_dataset(args.bot_relabel_root, obs_version=obs_version)
-            relabel_episodes = len(relabeled)
-            relabel_steps = sum(int(ep["steps"]) for ep in relabeled)
-            episodes = episodes + relabeled
-            print(f"[bc_train] ADR-073 DAgger relabel: {relabel_episodes} episodes "
-                  f"{relabel_steps} steps from {args.bot_relabel_root}")
+        if args.bot_relabel_root:
+            for relabel_root in args.bot_relabel_root:
+                relabeled = load_bot_relabel_dataset(relabel_root, obs_version=obs_version)
+                n = len(relabeled)
+                s = sum(int(ep["steps"]) for ep in relabeled)
+                episodes = episodes + relabeled
+                relabel_episodes += n
+                relabel_steps += s
+                print(f"[bc_train] ADR-073/077 DAgger relabel: {n} episodes "
+                      f"{s} steps from {relabel_root}")
     else:
         episodes = load_dataset(args.sessions_root, obs_version=obs_version)
         if len(episodes) < 3:
@@ -490,8 +493,8 @@ def main() -> int:
             "bot_only": bool(args.bot_only),
             "bot_episodes": int(bot_episodes),
             "bot_steps": int(bot_steps),
-            "bot_relabel_root": (str(args.bot_relabel_root)
-                                 if args.bot_relabel_root is not None else None),
+            "bot_relabel_roots": ([str(r) for r in args.bot_relabel_root]
+                                  if args.bot_relabel_root else []),
             "bot_relabel_episodes": int(relabel_episodes),
             "bot_relabel_steps": int(relabel_steps),
             "mask_velocity": bool(args.mask_velocity),
