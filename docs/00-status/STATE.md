@@ -4,7 +4,7 @@
 > 每次会话结束更新；新会话先读它，不要靠聊天记录回忆。
 
 - **更新时间**：2026-12-18
-- **当前阶段**：ADR-065 阶段 0 ✅ / 阶段 1 ✅ / 阶段 2 5 局采集 ✅；ADR-066 更正 gate 为“成功 ≥3、失败 ≤2”，重评 `pass=true`（5/5 成功、`human_roll=0`、nonzero=2414、0 escape/0 NaN/0 重连；失败样本 0 局为已知限制）。下一步待用户决定是否/如何进入 BC 方案讨论；Stage C 冻结。
+- **当前阶段**：ADR-065 阶段 2 ✅（ADR-066 gate 修正后 `pass=true`）；**ADR-067 BC 方案已批准**（补采到 10 局 / 回放重建 obs / LOO + `EtgFeaturesExtractor(256)` / 过门 `det_median ≥ 30s`）；当前正在补采第 2 轮 5 局（合计 10 局）。Stage C 冻结；不调 reward/ent_coef。
 - **一句话**：P3/P4/固定房 ✅；S3 重训与 ADR-060~062 均未达标；ADR-063 human demo 方向，ADR-064 离线 ✅ / 实机 ❌ INVALID；ADR-065 C# 侧采集真人输入已批准、阶段 0 离线 ✅、待部署与实机；Stage C 冻结，训练/评估暂停。
 
 - **ADR-061 Stage B 重跑（2026-12-18）**：环境正常，20 局 eval 完整落盘；表面指标 `det_median=17.535s`（基线 +0.46% / 几何版 +0.11%）、总命中 97→99，`det_mean=17.3148s`、`death_rate=1.0`。同口径回放发现**威胁评分在实机恒为零**：raw obs 的 `projectiles={"items":[...]}` / `room.enemies` 与 `_point_threat()` 的 list 假设不符，1015 行原本可见弹幕风险全部丢失；因此本轮 **INVALID / INCONCLUSIVE**，不能解释为“威胁策略失败”，也不启动 Stage C。已写 ADR-062 Stage 0/A′ ✅、Stage B′ ❌ 未过门（威胁语义生效但总命中未降、det_median +15.76%<+30%）；未改生产代码 / reward / obs / C# / DLL / 训练。证据 `artifacts/adr061_threat_aware/adr061_stage_b_threat_diagnosis.json`。

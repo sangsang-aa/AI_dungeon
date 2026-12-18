@@ -951,3 +951,18 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_deploy.ps1
 **验收**：阶段 0 离线 14/14（`artifacts/adr065_human_teleop/stage0_smoke.json`）；阶段 1 探针已 ✅（`stage1_probe_summary.json`：1 局 60.052s/859 步/nonzero=594/roll=0、`fade=1 paused=False focusField=True ts=1.00`）；阶段 2 正式 5 局（`human_teleop_summary.json`，`sessions/20261218_095755_602130/`）：5/5 成功 60s、`human_roll=0`、nonzero=2414、0 escape/0 NaN/0 重连；ADR-066 把 gate 修正为“成功≥3、失败≤2”后重评 **`pass=true`**（`artifacts/adr066_gate_fix/reevaluation.json`）。重跑须用新 `--summary`/`--out-root` 避免覆盖。
 
 **禁止**：不覆盖 ADR-060~064 旧证据；不改 reward / `ent_coef` / 训练 obs 空间 / 动作空间 / 固定房 / 60s 截断 / S3 判据；不训练、不写 BC、不自动进入 Stage C。
+
+---
+
+## 33. ADR-067 BC 预热（2026-12-18，已批准，阶段 0 补采中）
+
+**4 项人工选择**：先补采到 10 局 / obs 由回放重建（补齐 live 常量，一次对拍）/ LOO 10 折 + `EtgFeaturesExtractor(256)` + 9 类头 / BC 过门 `det_median ≥ 30s`（20 局 frozen det）。详见 `DECISIONS.md` ADR-067。
+
+**补采命令（第 2 轮 5 局，不覆盖第一轮）**：
+```bash
+./.venv/Scripts/python.exe ./scripts/record_human_teleop.py \
+  --episodes 5 --hz 15 \
+  --out-root ./artifacts/adr065_human_teleop/sessions \
+  --summary ./artifacts/adr065_human_teleop/human_teleop_summary_round2.json
+```
+**注意**：同上操作（游戏窗口 WASD；F9 放弃当前局；不要按 roll）；建议覆盖上下墙/中央走位。合计 10 局后再进入 BC 训练脚本（待实现）。

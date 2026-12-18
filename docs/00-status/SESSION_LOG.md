@@ -1289,3 +1289,9 @@
 - **修正**：`human_demo.py` `MAX_FAILURES=2`，gate 键 `failures_le_2`（0–2 失败均可）；`compute_gate`/`compute_gate_v2` 同步；`adr065_human_teleop_smoke.py` 16/16（新增 5/5 成功 pass、2 成功+3 失败 fail），`human_demo_smoke.py` 9/9，`unittest` 18/18。
 - **重评**：`scripts/adr066_gate_reevaluation.py` 读原 `human_teleop_summary.json`（未改数据/未重跑）→ `artifacts/adr066_gate_fix/reevaluation.json`：`verdict=PASS`，`successes=5`、`failures=0<=2`、`human_roll_all_zero=true`、`nonzero=2414`。
 - **文档**：ADR-066 新增；ADR-064/065 gate 表述、STATE/NEXT/RUNBOOK/START_HERE/S3-human-demo 同步。旧 summary 保留原 `gate.pass=false` 不覆盖。已知限制：无失败/死亡样本。
+
+## 2026-12-18 ADR-067 BC 方案讨论与批准（4 项人工选择）
+
+- **用户选择**：① 先补采到 10 局；② obs 由回放重建（补 live 常量 + 对拍校验）；③ LOO 10 折 + `EtgFeaturesExtractor(256)` + 9 类头；④ BC 过门 `det_median ≥ 30s`（20 局 frozen det）。
+- **数据事实**：第一轮 5 局 4286 步，空闲 43.7%，左/右 19–20%，ep4/5 仅水平往返（y 跨度 2.6–3.8m）；敌人全程 3/3 未死；回放缺部分 raw obs 标量；live probe 得到 gun_id=89/blanks=2/keys=1/ammo≈0/speed=hypot(vx,vy)/room.all=clear=3/sealed=True。
+- **落盘**：新增 ADR-067（补采、重建映射、BC 训练/评估/过门、不做项）；同步 STATE/NEXT/RUNBOOK §33/SESSION_LOG。未改代码、未训练。下一步：补采第 2 轮 5 局。

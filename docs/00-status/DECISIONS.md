@@ -1760,3 +1760,43 @@
 - **已知限制**：5 局全成功 → 本轮 human 数据**没有失败/死亡状态样本**；BC 若需要失败样本须另行采集或由 BC 方案明确处理，不阻塞本次 gate。
 - **不做 / 未改**：不改 5 局总量与 `successes>=3`；不改 `human_roll=0` / `nonzero_action_steps>0`；不改 reward / `ent_coef` / obs / 动作空间 / 固定房 / 60s 截断 / S3 判据；不覆盖旧证据；不自动进入 BC 或 Stage C。
 - **验证**：`adr065_human_teleop_smoke.py` **16/16 pass**（新增 5/5 成功必须 pass、2 成功+3 失败必须 fail 两例）；`human_demo_smoke.py` **9/9**；`unittest` **18/18**；`adr066_gate_reevaluation.py` 输出 `PASS`。
+
+---
+
+## ADR-067 BC 预热方案与数据补采（已批准：4 项人工选择）
+
+- **日期**：2026-12-18　**状态**：用户已通过 4 项选择确认：① **先补采到 10 局**；② **obs 由回放重建**（补齐 live 常量，一次性对拍校验）；③ **LOO 10 折 + 复用 `EtgFeaturesExtractor(256)` + 9 类头**；④ **BC 过门：20 局 frozen det `det_median ≥ 30s`**。前置 ADR-063~066（human demo 方向；阶段 2 5/5 成功，ADR-066 修正 gate 后 PASS）。
+- **目标**：在 move-only / 固定房 / 现有 obs 空间与动作空间 `[9,1]` 完全不变的前提下，用 human teleop 示范做 BC 预热，20 局冻结 eval 判断是否过门；不启动 PPO。
+
+### 1. 数据补采（阶段 0，用户手操）
+- 再采 5 局：`record_human_teleop.py --episodes 5 --summary ./artifacts/adr065_human_teleop/human_teleop_summary_round2.json`，session 落 `sessions/` 下新时间戳目录；**不覆盖**第一轮 `human_teleop_summary.json` 与 `sessions/20261218_095755_602130/`。
+- 合计 10 局（第一轮 5 + 本轮 5）；新 5 局同样按 ADR-066 gate（成功 ≥3、失败 ≤2、`human_roll=0`、`nonzero_action_steps>0`）。建议分散走位（覆盖上下墙/中央），不要只水平往返；不要按 roll；需要失败样本可按 F9（≤2 局）。
+- 仍不改 C# / DLL / 固定房 / 60s 截断；不训练。
+
+### 2. 数据加载与 obs 重建（阶段 1）
+- 输入：`artifacts/adr065_human_teleop/sessions/*/episode_*.jsonl` 全部 10 局（约 8600 步）。
+- 回放是 P1 紧凑 `pack_step` 格式（缺部分 raw obs 标量）；BC 加载时确定性重建 `raw_recon` → `obs_pack.pack_obs(raw_recon)`（与验证/训练一致的 Dict 观测）：
+  - `time = row.t`；`player`：`x,y,vx,vy,hp,max_hp,rolling,invuln` 取回放；`speed = hypot(vx,vy)`；常量 `armor=0, blanks=2, coins=0, keys=1, curse=0, ammo=0, max_ammo=1, gun_id=89, reloading=False, dodge_cd=0, is_firing=False`。
+  - `room`：`base_x/base_y/dims_x/dims_y/walls` 取回放；`all = clear = len(enemies)`、`floor=1`、`sealed = len(enemies)>0`、`cleared = len(enemies)==0`、`enemies = row.enemies`。
+  - `projectiles = {"items": row.projectiles}`；`events.death_count=0`。
+  - 常量来自 2026-12-18 实机 raw obs 探针（`gun_id=89 / blanks=2 / keys=1 / ammo=350 / max_ammo=2147483647`）；实现时再抓一次战斗态 raw obs 对拍，差异写证据。
+- 已知近似：回放数值仅 3 位小数（grid 0.25m 边界可能 1 cell 差）；`is_firing` 不可恢复填 0；`room.all/clear` 以存活敌人数计（本房战斗中=3，第一轮 5 局敌人始终 3/3）。
+- 不改记录器格式、不重录；不改 obs 空间 / C#。
+
+### 3. BC 训练（阶段 1-2）
+- 模型：`EtgFeaturesExtractor(features_dim=256)`（`python/etg_gym/policies.py`）+ `nn.Linear(256, 9)`；输出 move 0..8（move-only `[9,1]`）。保存 `bc_policy.pt` + meta。
+- 损失：plain cross-entropy（不先加 class weight；若离线塌缩到 idle，另行记录再决定）。
+- 切分：**LOO 10 折**（train 9 局 / val 1 局）做离线评估；最终模型用全部 10 局训练（epoch 由 LOO 折选定的中位数/众数确定）。
+- 超参初值：Adam `lr=3e-4`、`batch=128`、`max_epochs=60`、early-stop patience=10（按 val acc/loss）、固定 seed；全部写入 evidence。
+- 离线指标：overall acc、non-idle acc/recall、macro-F1、per-class recall、confusion matrix；对照多数类基线（10 局重算）与“复制上一动作”基线。
+- 新根 `artifacts/adr067_bc/`（不覆盖旧证据）；脚本 `scripts/bc_train.py`（数据集/重建/训练/LOO）；smoke `scripts/adr067_bc_smoke.py`（重建字段、obs shape/有限性、LOO 无泄漏、小样本过拟合、旧证据 SHA256 不变；离线不连 TCP）。
+
+### 4. 在线评估（阶段 3）
+- 新脚本 `scripts/eval_bc.py`：复用 `EtgGymEnv` + `DemoAActionWrapper(move_only=True)` + `TelemetryWrapper`；argmax 确定性；跑 **20 局 frozen det + 10 局 smp**（同 ADR-059/062 口径，冻结 split），`--record-root` 落回放。
+- 指标：`det_median`（主）、`det_mean`、`smp_mean`、`death_rate`、`escape_count`、贴墙/命中（可选）、环境完整性（`frozen_split/all_fixed/escape=0/0 重连/0 NaN/roll=0`）。
+- **预注册过门**：环境完整性全过 且 **`det_median ≥ 30s`**；smp 仅报告不设门。未过不调 reward/`ent_coef`，按结果讨论补采/DAgger。
+
+### 5. 不做 / 硬约束
+- 不改 reward / `ent_coef` / obs 空间 / 动作空间 / C# / 固定房 / 60s 截断 / S3 判据；不覆盖 ADR-059~066 旧证据。
+- 不自动写 DAgger / PPO 训练；BC 过门后是否进入 DAgger/PPO 另行批准；不自动进入 Stage C。
+- `scripts/adr065_human_teleop_smoke.py` 仍须保持全绿（数据集改动不动已有契约）。
