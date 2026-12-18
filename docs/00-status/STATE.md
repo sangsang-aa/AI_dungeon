@@ -4,8 +4,8 @@
 > 每次会话结束更新；新会话先读它，不要靠聊天记录回忆。
 
 - **更新时间**：2026-12-18
-- **当前阶段**：ADR-067 BC ❌（9.857s）/ ADR-068 ❌（12.723s，底墙 idle）；**ADR-069 已批准并实施**：第 3 轮补采成功（合计 15 局/12976 步，贴墙覆盖 16.4%），prev-action 特征（20→29）+ idle 权重 0.3 重训完成（LOO 0.9624，新根 `adr069_bc_improved/`）；20 局冻结 eval 运行中（过门 `det_median ≥ 30s`）。Stage C 冻结；不调 reward/ent_coef。
-- **一句话**：P3/P4/固定房 ✅；S3 重训与 ADR-060~062 均未达标；ADR-063 human demo 方向，ADR-064 离线 ✅ / 实机 ❌ INVALID；ADR-065 C# 侧采集真人输入已批准、阶段 0 离线 ✅、待部署与实机；Stage C 冻结，训练/评估暂停。
+- **当前阶段**：BC 三轮均 ❌——ADR-067 `det_median=9.857s` / ADR-068 `12.723s` / **ADR-069 `11.264s`**（prev-action 放大 idle 自锁；`smp_mean` 升到 22.78s、最高 39.96s 但仍全死亡）。ADR-069 已归档负结果；待用户决定下一方向（DAgger 人工纠正 / BC 权重预热 PPO / 停止）。Stage C 冻结；不调 reward/ent_coef。
+- **一句话**：P3/P4/固定房 ✅；S3 重训与 ADR-060~062 均未达标；ADR-063 human demo → ADR-064 ❌ INVALID → ADR-065 C# 采集 ✅ 3 轮共 15 局 → ADR-066 gate 修正 → ADR-067/068/069 BC 三轮均未过门（det_median 9.857 / 12.723 / 11.264s）；Stage C 冻结，不调 reward/ent_coef。
 
 - **ADR-061 Stage B 重跑（2026-12-18）**：环境正常，20 局 eval 完整落盘；表面指标 `det_median=17.535s`（基线 +0.46% / 几何版 +0.11%）、总命中 97→99，`det_mean=17.3148s`、`death_rate=1.0`。同口径回放发现**威胁评分在实机恒为零**：raw obs 的 `projectiles={"items":[...]}` / `room.enemies` 与 `_point_threat()` 的 list 假设不符，1015 行原本可见弹幕风险全部丢失；因此本轮 **INVALID / INCONCLUSIVE**，不能解释为“威胁策略失败”，也不启动 Stage C。已写 ADR-062 Stage 0/A′ ✅、Stage B′ ❌ 未过门（威胁语义生效但总命中未降、det_median +15.76%<+30%）；未改生产代码 / reward / obs / C# / DLL / 训练。证据 `artifacts/adr061_threat_aware/adr061_stage_b_threat_diagnosis.json`。
 

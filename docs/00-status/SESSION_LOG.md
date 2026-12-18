@@ -1330,3 +1330,9 @@
 - **代码**：`add_prev_action_feature()`（20→29）、`--prev-action-feature`、`--idle-weight 0.3`、eval_bc prev-onehot 同步、smoke 13/13。
 - **训练**：LOO 15 折 acc mean 0.9624 / median 0.968、macro-F1 0.932、final 19 epochs → `artifacts/adr069_bc_improved/bc_policy.pt`；出生点 `move=5`（P=0.986）。
 - **评估**：启动 20 局冻结 eval（`artifacts/adr069_bc_improved/bc_eval_20ep.json`），结果待落盘。
+
+## 2026-12-18 ADR-069 评估 ❌（det_median 11.264s；prev-action 放大 idle 自锁，smp_mean 22.78s）
+- **结果**：20 局冻结（10 det + 10 smp）3m07s；`det_median=11.264s`、`det_mean=11.4057s`、`det_max=14.826s`、`det_move_entropy=0.3722`；`smp_mean=22.7793s`、`smp_median=22.941s`、`smp_max=39.957s`、`smp_move_entropy=1.4776`；`death_rate=1.0`；env 完整性全过；`bc_pass=false`（det 门 ≥30s 未过）。证据 `artifacts/adr069_bc_improved/bc_eval_20ep.json`、回放 `sessions/eval_20ep/20261218_111301_488436/`。
+- **形态**：10/10 det 开局 5 走 16–18 步到 y=8.1 底墙 → 全 idle 到死；`bullet<1.5m` 步 100% idle；每局仅 moves {0,5}。
+- **根因**：人类底墙 1357 行、教师强制 acc 0.89–1.00 且 P(idle)=0.249；实机贴墙 idle 状态对人类底墙样本最小 gridL1=3.0（无 <1.0 近邻）→ OOD 回落 idle，prev=0 自锁（det 比 ADR-068 更差）；smp 可随机逃出，`smp_mean` +27.9%。
+- **结论**：BC 三轮均 ❌（9.857 / 12.723 / 11.264s）；下一步待用户定（DAgger / BC 预热 PPO / 停止）。

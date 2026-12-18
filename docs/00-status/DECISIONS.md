@@ -1864,3 +1864,13 @@
 - **训练（新根 `artifacts/adr069_bc_improved/`）**：`--relabel-warmup-idle --prev-action-feature --idle-weight 0.3`；重标 220 步；LOO 15 折 acc **0.9624**（median 0.968）／macro-F1 0.932／baseline majority 0.3157、copy_prev 0.7884；final 19 epochs → `bc_policy.pt`（meta: scalar_dim 29 / prev_action_feature true / idle_weight 0.3）。
 - **出生点预测**：`prev=0` → `move=5`（P=0.986）；`prev=5` → `move=5`（P=0.996）。
 - **在线评估**：`eval_bc.py --ckpt artifacts/adr069_bc_improved/bc_policy.pt --episodes 20` 运行中（`bc_eval_20ep.json`）；过门仍 `det_median ≥ 30s` + 环境完整性；结果待落盘。
+
+**ADR-069 评估结果（2026-12-18，❌ 仍不过门；det 退化、smp 明显改善）**：
+- `eval_bc.py --ckpt artifacts/adr069_bc_improved/bc_policy.pt --episodes 20`（`artifacts/adr069_bc_improved/bc_eval_20ep.json`，回放 `sessions/eval_20ep/20261218_111301_488436/`，3m07s；env 完整性全过：`frozen_split`、escape=0 additive、fixed、0 reconnect、0 NaN、roll=0）。
+- **指标**：`det_median=11.264s`（ADR-067 9.857s / ADR-068 12.723s；门 ≥30s ❌）、`det_mean=11.4057s`、`det_max=14.826s`、`det_move_entropy=0.3722`；**`smp_mean=22.7793s`**（ADR-068 17.81s，+27.9%）、`smp_median=22.941s`、`smp_max=39.957s`、`smp_move_entropy=1.4776`；`death_rate=1.0`；`det_smp_ratio=0.5007` → `bc_pass=false`。
+- **失败形态（unanimous）**：10/10 det 局开局 `move=5` 连续 16–18 步走到 y=8.1 底墙 → 之后 90–161 步全 `move=0` idle 到死；`bullet<1.5m` 的所有步（每局 25–42 步）**100% idle**。
+- **根因（仍是 covariate shift，且 prev-action 放大了 idle 吸引子）**：
+  - 人类底墙数据充足（y<9.0 共 1357 行，动作 3/7/0 混合；模型在人类底墙序列上教师强制 acc **0.89–1.00**、平均 P(idle)=0.249）；
+  - 但实机贴墙 idle 状态 `(274.25, 8.125)` 对人类底墙样本的**最小 grid L1 距离为 3.0**（`gridL1<1.0` 近邻数 0）→ 实机是 OOD 网格布局；该处人类 `prev=0` 子集 38/49 是 idle，模型在 OOD 贴墙状态回落到 idle（P(idle)=0.82–0.90）；
+  - **prev-action 自锁**：一旦 argmax 输出 0，下一步 `prev=0` 继续强化 idle，确定性策略再也出不来（这是 ADR-069 det 从 12.72s 退到 11.26s 的机制）。采样模式能靠随机性偶尔选出 3/7 沿墙移动，因此 `smp_mean` 升到 22.78s（最高 39.96s）但仍全死亡。
+- **判定**：BC 三轮（ADR-067 9.857s / ADR-068 12.723s / ADR-069 11.264s）均未过门；仅靠数据清洗/权重/特征在离线教师强制指标（96–97%）上无法暴露自由 rollout 的分布偏移。不调 reward/`ent_coef`；下一方向（DAgger 人工纠正 / BC 权重预热 PPO / 停止）待用户批准。
