@@ -1443,3 +1443,8 @@
 - 训练 `BvqJQb`（1h14m37s）✅：80 eps / 27,926 步，`--history-k 8`；LOO 80 折 acc mean **0.5213** / median 0.5206（ADR-078 0.4268/0.4343）、macro-F1 **0.3982**（0.3167）、copy_prev 0.4362 → **首次超过 copy_prev**；final 14 epochs → `artifacts/adr079_history_v3/bc_policy.pt` + `bc_train_evidence.json`。
 - 评估 `7sJHH1`（8s 即退出）：游戏 TCP 127.0.0.1:8765 不可连接（`probe_game` 失败），未执行任何 episode、未写 `bc_eval_20ep.json`、未覆盖旧证据；需用户启动游戏（选 Pilot、进 1-1、按 F4）后从零重跑 20 局冻结 eval。
 
+## 2026-12-18 ADR-079 评估 ❌（det_median 28.883s，BC 系列新高、距门 1.12s）
+- 训练 `BvqJQb`（1h14m37s）：LOO 0.5213 > copy_prev 0.4362（**首次显著超过**），macro-F1 0.3982；final 14 epochs → `artifacts/adr079_history_v3/bc_policy.pt`。
+- 评估 `0Bql3A`：`det_median=28.8825s`（ADR-078 24.4625s，+18.1%；门 ≥30s ❌ 差 1.12s）、`det_mean=31.1057s`、`det_max=50.898s`、`smp_mean=26.3315s`、`det_smp_ratio=1.1813`、`death_rate=1.0`、env 完整性全过（7,854 步/0 重连/0 NaN）→ `bc_pass=false`。任务 exit=1 为未过门信号，文件已正常写入。
+- 结论：历史窗口 K=8 有效（离线 +0.0945 acc、在线 +4.42s），但仍全死、差门 1.12s；未改 reward/`ent_coef`/动作空间/C#/判据；未写 PPO。
+

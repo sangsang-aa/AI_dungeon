@@ -2144,9 +2144,9 @@
 
 ---
 
-## ADR-079 obs v3h：历史窗口（用户批准 K=8、不含动作历史；阶段 0 ✅）
+## ADR-079 obs v3h：历史窗口（已评估：❌ 未过门，但 det_median 28.8825s 为 BC 系列新高、距门 1.12s）
 
-- **日期**：2026-12-18　**状态**：用户批准实施（K=8、不含动作历史）；阶段 0 ✅ 7/7，训练待启动。用户指示「加历史窗口」。前置：ADR-078（三轮 DAgger 已到 `det_median=24.4625s`，+4.4% 但 ❌ 未过 30s；LOO 0.4268 ≤ copy_prev 0.4362；20/20 全死）。
+- **日期**：2026-12-18　**状态**：已评估 ❌ 未过门（`det_median=28.8825s`，`bc_pass=false`，BC 系列新高、距 30s 门仅 1.12s）；用户批准实施 K=8、不含动作历史。用户指示「加历史窗口」。前置：ADR-078（三轮 DAgger 已到 `det_median=24.4625s`，+4.4% 但 ❌ 未过 30s；LOO 0.4268 ≤ copy_prev 0.4362；20/20 全死）。
 - **问题**：单帧 v3 obs 虽有弹幕 dx/dy/vx/vy，但 RuleBot 的避弹依赖弹幕轨迹外推（0.9s）与自身走位趋势；BC 学到的仍是“每帧独立分类”，三轮 DAgger 后离线 LOO 已不再增长且不超过 copy_prev。历史窗口可补足轨迹曲率、加速度与自身位移连续性。
 - **提案（最小改动、训练/推理共用同一逻辑）**：
   1. 新增 `python/etg_gym/history.py`：`HistoryBuffer(K)`，`reset()` 清空、`push(obs)` 返回 `{"grid": 当前帧 grid, "scalars": 最近 K 帧 scalars 顺序拼接, "rays": 最近 K 帧 rays 顺序拼接}`；episode 开头不足 K 帧时用首帧重复填充（不跨 episode 泄漏）。
@@ -2167,4 +2167,10 @@
 - **离线验收**：新增 `scripts/adr079_history_smoke.py` → **7/7 pass**（`artifacts/adr079_history_v3/stage0_smoke.json`）：在线 `HistoryBuffer` 与离线 `apply_history` 对同一回放逐帧逐元素相等（scalars (127,128)、rays (127,640)、grid 不变）、首帧 padding 与窗口顺序正确、不跨 episode、标签/steps 不变、训练/评估契约、旧证据 SHA256 未变。
 - **回归**：`adr077`(7/7)、`adr076`(7/7)、`obs_v3`(11/11)、`adr073`(7/7) smoke 全绿。
 - **训练/评估**：阶段 1 用 ADR-078 的 80 eps / 27,926 步数据 + `--history-k 8`，新根 `artifacts/adr079_history_v3/`；阶段 2 20 局冻结 eval，门禁不变，对照 ADR-078 24.4625s。
+
+**ADR-079 训练与评估结果（2026-12-18，❌ 未过门，BC 系列新高）**：
+- **训练**（`BvqJQb`，1h14m37s，`artifacts/adr079_history_v3/bc_train_evidence.json`）：80 eps / 27,926 步，`--history-k 8`（scalars 16→128、rays 80→640，grid 当前帧不变）；LOO 80 折 acc **mean 0.5213 / median 0.5206**（ADR-078 0.4268/0.4343）、macro-F1 **0.3982**（0.3167）；基线 majority 0.153、copy_prev 0.4362 → **BC 系列首次显著超过 copy_prev（+19.5%）**，历史窗口确实带来可学信号；final 14 epochs、train-fit 见 evidence → `bc_policy.pt`。
+- **20 局冻结 eval**（`0Bql3A`，5m03s，`artifacts/adr079_history_v3/bc_eval_20ep.json`，回放 `sessions/eval_20ep/`；任务 exit=1 为未过门信号，非异常）：`det_median=28.8825s`（ADR-078 24.4625s，**+18.1%**；门 ≥30s ❌ 仅差 1.12s）、`det_mean=31.1057s`（+15.9%）、`det_min=14.156s`、`det_max=50.898s`、`det_move_entropy=2.0456`；`smp_mean=26.3315s`、`smp_median=25.696s`、`smp_max=37.493s`、`smp_move_entropy=2.0691`、`det_smp_ratio=1.1813`；`death_rate=1.0`（20/20 死）、`mean_damage=2.5`、`mean_steps=392.7`；环境完整性全过（frozen_split、escape=0 additive、all_fixed、0 重连、0 NaN、roll=0、7,854 步）→ `bc_pass=false`。
+- **对比**：BC/蒸馏系列 9.857 → ... → 23.436 → 24.463 → **28.883s**（连续四轮提升，历史窗口带来 +18.1%）；仍是唯一不过门的瓶颈（30s）。未改 reward / `ent_coef` / 动作空间 / C# / 固定房 / 60s 截断 / S3 判据；未覆盖旧证据；未写 PPO；未进 Stage C。
+- **首次训练失败已修复并归档**：`kvC9GW`（1m01s exit=1）新增日志按旧扁平结构读 `episodes[0]['scalars']` 触发 KeyError；改读 `episodes[0]['obs']['scalars']` 并在 smoke 加契约断言（提交 `c721449`），从零重启 `BvqJQb` 成功。无 ckpt/evidence 被覆盖。
 

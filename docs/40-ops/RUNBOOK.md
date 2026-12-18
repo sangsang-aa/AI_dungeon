@@ -1274,3 +1274,5 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_deploy.ps1
   --record --record-root ./artifacts/adr079_history_v3/sessions/eval_20ep --device cuda
 ```
 
+**结果（2026-12-18）**：训练 1h14m37s（LOO 80 折 acc 0.5213 / macro-F1 0.3982，首次 > copy_prev 0.4362）→ 20 局冻结 eval `det_median=28.8825s`（+18.1% vs ADR-078 24.4625s）、`det_mean=31.1057s`、`det_max=50.898s`、`smp_mean=26.3315s`、`death_rate=1.0`、环境完整性全过 → `bc_pass=false`（门 ≥30s 差 1.12s）。首次训练 `kvC9GW` 因日志读错 obs 结构 exit=1（已修复 `c721449`、未覆盖证据），从零重跑 `BvqJQb` 成功。证据 `artifacts/adr079_history_v3/{bc_train_evidence.json,bc_eval_20ep.json,stage0_smoke.json}`。
+
