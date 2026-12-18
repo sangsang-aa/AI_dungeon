@@ -306,12 +306,15 @@ def main() -> int:
     parser.add_argument("--treatment-json", type=Path, required=True)
     parser.add_argument("--treatment-replays", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--baseline-label", default="adr059_baseline")
+    parser.add_argument("--treatment-label", default="adr060_wall_escape_on")
+    parser.add_argument("--stage", default="ADR-060 post-stage-1 damage relocation diagnosis")
     args = parser.parse_args()
 
-    baseline = summarize_run("adr059_baseline", args.baseline_json, args.baseline_replays)
-    treatment = summarize_run("adr060_wall_escape_on", args.treatment_json, args.treatment_replays)
+    baseline = summarize_run(args.baseline_label, args.baseline_json, args.baseline_replays)
+    treatment = summarize_run(args.treatment_label, args.treatment_json, args.treatment_replays)
     result = {
-        "stage": "ADR-060 post-stage-1 damage relocation diagnosis",
+        "stage": args.stage,
         "method": "read-only replay analysis; no TCP/game/reward/obs/action change",
         "source_heuristic": "projectile<=0.9m on current-or-previous row / enemy<=0.85m; projectile can be removed on the HP-drop row",
         "baseline": baseline,

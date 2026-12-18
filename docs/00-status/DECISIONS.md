@@ -1595,3 +1595,27 @@
 - 前置检查通过：游戏 PID 3900 `EtG.exe` 存活，8765 仅服务端监听，日志仍是 canonical 固定房 `fixed=True escape=0 fallback=none base=(263,6) dims=(20,20)`，无其它 train/eval 进程。
 - 失败后只读探针：`EtgClient` 能 TCP 连接并发出 `reset=1 seq=1`，但 3 秒内收不到任何 observation/reset ack；日志只有反复 `TCP client connected / disconnected`。判断为游戏侧未处理控制/未发观测（可能暂停、失焦或未处于可 reset 状态），不是 wall/威胁评分逻辑问题。
 - 处置：不重试循环、不改 reward/obs/动作、不启动训练；待用户确认游戏处于可交互固定房后，从零重跑同一条 Stage B 命令。旧的 INTERRUPTED 证据保留，不覆盖。
+
+**阶段 B 重跑（2026-12-18，环境正常；结果 INVALID / INCONCLUSIVE，不是有效策略结论）**：
+- 用户确认游戏恢复后按原命令重跑，exit=1 为通用 S3-C 性能门未过的正常信号；20 局冻结 split、`frozen_split=true`、`all_episodes_fixed=true`、`room_escape_count=0`、0 重连 / 0 NaN / 0 roll。新证据 `artifacts/adr061_threat_aware/s3_eval_threat_aware_20ep.json` + `sessions/eval_threat_aware_20ep/20261218_080903_456164/`；旧 INTERRUPTED 证据未覆盖。
+- 表面指标：`det_median=17.535s`，相对 ADR-059 基线 17.455s 仅 **+0.46%**，相对 ADR-060 几何版 17.515s 仅 **+0.11%**；`det_mean=17.3148s`（基线 21.805s，-20.6%）、`smp_mean=19.5526s`（基线 21.106s，-7.36%）、`death_rate=1.0`、`det_max=19.432s`（60s 单局掩盖消失）、`det_move_entropy=1.1698`。
+- 同口径回放（`scripts/wall_escape_ab_diagnosis.py` → `artifacts/adr061_threat_aware/adr061_stage_b_ab_diagnosis.json`）：det pinned 67.01%→35.83%、贴墙命中 42→13（-69.0%）；但**总命中 97→99**（det 47→49、smp 50→50），相对几何版 pinned 32.67%→35.83%、总命中 99→99 均无改善。伤害搬场对比（几何→威胁）显示非 pinned 命中 **56→71**（det 28→36、smp 28→35），改写后 3 步命中率 8.40%→8.33%，基本不变。按预注册门槛，**总命中下降 ❌、det_median 实质提升 ❌**，即使按表面值也已失败。
+- **使 Stage B 无效的根因**：实机 raw obs 中弹幕是 `projectiles={"items":[...]}`，敌人是 `room.enemies`；但 `_point_threat()` 直接 `for bullet in raw.get("projectiles") or []`、`for enemy in raw.get("enemies") or []`，遍历 dict 只会得到键 `"items"`，全部元素在 `bullet["x"]` 处被 `TypeError/KeyError` 跳过。因此弹幕风险与敌人风险**恒为 0**，开启 `--threat-aware` 实际退化为几何内移同义选择器（仅 tie-break 形式不同），并非威胁感知。
+- 直接证据：Stage B 5014 个 step 中 `threat_aware_enabled_steps=5014`、`wall_escape_applied_steps=1016`，但 `steps_with_bullets_near=0`、`steps_with_nearest_bullet=0`；回放中实际 4130/5034 行有 1–4 枚弹幕。新增只读诊断 `scripts/threat_aware_stage_b_diagnosis.py` → `artifacts/adr061_threat_aware/adr061_stage_b_threat_diagnosis.json`：把回放扁平行按实机 raw 形状重包后，**1015 行原本可见的弹幕风险全部丢失**；例 episode 1 seq 44：扁平输入 `bullet_risk=0.2023 / nearest=1.595m`，raw 形状输入 `bullet_risk=0 / nearest=99`。`applied_score_higher=1016/1016` 只反映“原动作向外、选取向内”的几何分提升。
+- Stage A 的 -26.29% 标定用的是**已扁平化的遥测回放行**（`projectiles` 为 list），smoke 的纯函数夹具也是 list；telemetry 夹具虽单独包成 `{"items": [...]}` 但只测透传，未测 wrapper 读取路径。因此 21/21 smoke 未覆盖实机 raw 形状，不能作为 `--threat-aware` 实机生效的证据。
+- 处置：**不把 Stage B 解释为“威胁策略失败”**，也不启动 Stage C；不改 wrapper 生产代码、不改 reward/ent_coef/obs/动作空间/C#/DLL/判据、不重训。本轮只新增诊断脚本与只读 JSON（另给 `damage_relocation_diagnosis.py` 增加可选 label/stage 参数以避免误标证据）。修复与复验必须先行 ADR 与用户批准。
+
+## ADR-062 威胁感知 raw obs 形状修复与重新验收（草案，待用户拍板）
+
+- **日期**：2026-12-18　**状态**：草案，**未批准、未实施**；未改 wrapper / reward / ent_coef / obs / 动作空间 / C# / DLL / 判据，未启动训练。
+- **问题**：ADR-061 Stage B 实机中威胁评分恒为零，根因是 `_point_threat()` 假设 `projectiles`/`enemies` 为顶层 list，与 `env.last_raw_obs` 的真实容器形状不一致；Stage A 标定也不具备实机形状覆盖。
+- **候选方向**：
+  1. **归一化读取（推荐）**：在 `_point_threat()` 内新增纯函数读取器，`projectiles` 同时接受 list 与 `{"items":[...]}`；敌人优先读 `room.enemies`，兼容顶层 `enemies`。不改 obs/reward/动作空间，旧 ckpt 仍可加载；开启后动作语义会真正改变，必须重新做 A/B。
+  2. 在 `EtgGymEnv` / wrapper 边界统一扁平化 raw obs：改动面更大，可能影响遥测/回放一致性，不推荐。
+  3. 只改 Stage A 标定口径但保持生产 wrapper 不变：❌ 不能修复实机失效。
+- **预注册验收（若批准）**：
+  - 阶段 0：新增 live-shape 单测/smoke，断言扁平行与 `{"items":...}` 重包行得到相同 `bullet_risk`；断言 `threat_bullets_near>0` 与 `threat_nearest_bullet>=0` 在含近弹夹具中真实出现；旧证据 SHA256 不变；不连 TCP / 不训练。
+  - 阶段 A′：用 live-shape 输入重跑回放标定，报告方向改变率、平均弹幕风险下降、严格更低风险比例、选入墙格数；与 ADR-061 Stage A 的旧数并列，不覆盖旧证据。
+  - 阶段 B′：仅在 Stage 0/A′ 通过后，用同一 `ckpt_214760.zip` 跑新根 `artifacts/adr062_threat_fix/s3_eval_20ep.json`，20 局冻结 eval；门槛仍为**总命中下降 + det_median 实质提升**，并同时报 pinned / 贴墙命中 / 非墙带搬场 / DET 坍缩指标。
+  - 不得用 ADR-061 Stage B 的零威胁结果代表威胁感知效果；不得直接进 Stage C（`wall+threat` obs 从零重训）或调 reward / `ent_coef`。
+- **不做**：不改 C# / DLL / 固定房 / 60s 截断 / S3 判据；不覆盖 ADR-060/061 旧证据；不在未批准前跑实机或训练。

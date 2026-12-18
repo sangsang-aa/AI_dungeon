@@ -1198,3 +1198,11 @@
 - 前置：PID 3900 `EtG.exe` 存活、8765 仅监听、固定房日志 `fixed=True escape=0 fallback=none`、无其它 train/eval 进程。
 - 失败后探针：TCP 可连接并发出 `reset=1 seq=1`，3 秒内无 observation/ack；日志只有 connected/disconnected 循环。判断游戏侧未处理控制/未发观测。
 - 处置：保留中断证据，不重试循环、不改代码/reward/训练；待用户确认游戏可交互后从零重跑 Stage B。
+
+## 2026-12-18 ADR-061 Stage B 重跑完成：结果 INVALID / INCONCLUSIVE
+
+- **执行**：用户确认恢复后按原命令重跑，20 局冻结 split 完整落盘（exit=1 为 S3-C 通用门未过的正常信号）；`frozen_split=true`、`all_episodes_fixed=true`、`room_escape_count=0`、0 重连 / 0 NaN / 0 roll；未覆盖首次 INTERRUPTED 证据。新 eval `artifacts/adr061_threat_aware/s3_eval_threat_aware_20ep.json`，回放 `sessions/eval_threat_aware_20ep/20261218_080903_456164/`。
+- **表面结果**：`det_median=17.535s`（基线 +0.46% / 几何版 +0.11%）、`det_mean=17.3148s`、`smp_mean=19.5526s`、`death_rate=1.0`、`det_max=19.432s`、`det_move_entropy=1.1698`。同口径 A/B：det pinned 67.01%→35.83%，贴墙命中 42→13（-69%），但总命中 97→99；相对几何版 pinned 32.67%→35.83%、总命中 99→99 无改善。非 pinned 命中 56→71，改写后 3 步命中率 8.40%→8.33%。预注册门（总命中下降 + det_median 实质提升）均失败。
+- **根因发现**：`threat_aware_enabled_steps=5014`、`wall_escape_applied_steps=1016`，但 `steps_with_bullets_near=0`、`steps_with_nearest_bullet=0`；实机 raw obs 的 `projectiles={"items":[...]}`、`enemies` 在 `room` 下，而 `_point_threat()` 直接遍历顶层 list，弹幕/敌人风险恒为 0。新增只读诊断把扁平行重包成 raw 形状后，1015 行可见弹幕风险全部丢失；例 ep1 seq44 扁平 `bullet_risk=0.2023/nearest=1.595m` → raw `0/99`。证据 `artifacts/adr061_threat_aware/adr061_stage_b_threat_diagnosis.json`。
+- **结论**：Stage B 未实际测试威胁语义，结果 **INVALID / INCONCLUSIVE**，既不能宣称威胁策略失败，也不能进入 Stage C。Stage A 的 21/21 与 -26.29% 只验证了扁平回放行上的纯函数，未覆盖实机 raw 形状。
+- **本轮改动**：只新增 `scripts/threat_aware_stage_b_diagnosis.py`、给 `scripts/damage_relocation_diagnosis.py` 增加可选 label/stage 参数，并产出只读 JSON；未改 wrapper 生产代码 / reward / ent_coef / obs / 动作空间 / C# / DLL / 判据，未训练。已写 ADR-062 草案待用户批准。

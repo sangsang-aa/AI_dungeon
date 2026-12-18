@@ -805,3 +805,48 @@ echo "EVAL_EXIT=$?"
 **Stage B 首次尝试（2026-12-18）INTERRUPTED**：exit=1，reset 时 `TCP observation failed: timed out`；未写 eval JSON/回放。PID 3900 可连接，发出 `reset=1 seq=1` 后 3s 无 obs/ack，日志只有 connected/disconnected；属于游戏侧未响应，非策略结果。证据 `artifacts/adr061_threat_aware/stage_b_interrupted.json`。待用户确认游戏可交互后从零重跑，不重试循环、不改 reward/训练。
 
 **禁止**：墙边停留终止/强惩罚进 reward 或 termination（只做 additive 诊断）、覆盖旧证据、用末次 ckpt 或单次 quick eval 宣称 DET 恢复。
+
+## 29. ADR-061 Stage B 重跑与 raw obs 形状失效（2026-12-18）
+
+**Stage B 重跑命令（已执行，勿在未批准修复前重复跑）**：
+```bash
+cd D:/AI_dungen && set -o pipefail && \
+./.venv/Scripts/python.exe ./scripts/eval_ppo.py \
+  --ckpt ./artifacts/ppo_no_roll_1000ep_coherence/ckpt_214760.zip \
+  --move-only --wall-escape --threat-aware --episodes 20 \
+  --out ./artifacts/adr061_threat_aware/s3_eval_threat_aware_20ep.json \
+  --record --record-root ./artifacts/adr061_threat_aware/sessions/eval_threat_aware_20ep \
+  --device cuda 2>&1 | tee ./artifacts/adr061_threat_aware/eval_threat_aware_20ep_rerun.log; \
+echo "EVAL_EXIT=$?"
+```
+`EVAL_EXIT=1` 是通用 S3-C 性能门未过的正常信号；eval 写出 20 局 JSON + `20261218_080903_456164/` 回放，首次 INTERRUPTED 证据保留。
+
+**只读诊断命令**：
+```bash
+./.venv/Scripts/python.exe ./scripts/wall_escape_ab_diagnosis.py \
+  --baseline-json ./artifacts/ppo_no_roll_1000ep_coherence/s3_eval_final_20ep.json \
+  --baseline-replays ./artifacts/ppo_no_roll_1000ep_coherence/sessions/eval_final_20ep/20261217_232545_634977 \
+  --treatment-json ./artifacts/adr061_threat_aware/s3_eval_threat_aware_20ep.json \
+  --treatment-replays ./artifacts/adr061_threat_aware/sessions/eval_threat_aware_20ep/20261218_080903_456164 \
+  --out ./artifacts/adr061_threat_aware/adr061_stage_b_ab_diagnosis.json
+
+./.venv/Scripts/python.exe ./scripts/damage_relocation_diagnosis.py \
+  --baseline-json ./artifacts/adr060_wall_escape/s3_eval_wall_escape_20ep.json \
+  --baseline-replays ./artifacts/adr060_wall_escape/sessions/eval_wall_escape_20ep/20261218_074714_193424 \
+  --treatment-json ./artifacts/adr061_threat_aware/s3_eval_threat_aware_20ep.json \
+  --treatment-replays ./artifacts/adr061_threat_aware/sessions/eval_threat_aware_20ep/20261218_080903_456164 \
+  --baseline-label adr060_geometry_on --treatment-label adr061_threat_aware_on \
+  --stage "ADR-061 stage B damage relocation vs geometry" \
+  --out ./artifacts/adr061_threat_aware/adr061_stage_b_damage_vs_geometry.json
+
+./.venv/Scripts/python.exe ./scripts/threat_aware_stage_b_diagnosis.py \
+  --eval-json ./artifacts/adr061_threat_aware/s3_eval_threat_aware_20ep.json \
+  --replays ./artifacts/adr061_threat_aware/sessions/eval_threat_aware_20ep/20261218_080903_456164 \
+  --out ./artifacts/adr061_threat_aware/adr061_stage_b_threat_diagnosis.json
+```
+
+**实测**：20 局 frozen split / all_fixed / escape=0 / 0 重连 / 0 NaN。`det_median=17.535s`（基线 17.455s，+0.46%；几何版 17.515s，+0.11%）、`det_mean=17.3148s`、`smp_mean=19.5526s`、`death_rate=1.0`、`det_max=19.432s`、`det_move_entropy=1.1698`。同口径回放：det pinned 67.01%→35.83%、贴墙命中 42→13；总命中 97→99（det 47→49、smp 50→50）；几何→威胁非 pinned 命中 56→71，改写后 3 步命中率 8.40%→8.33%。门槛（总命中下降 + `det_median` 实质提升）失败。
+
+**关键失效**：Stage B 5014 步中 `threat_aware_enabled_steps=5014`、`wall_escape_applied_steps=1016`，但 `steps_with_bullets_near=0` / `steps_with_nearest_bullet=0`。原因：实机 raw obs 是 `projectiles={"items":[...]}` 且敌人在 `room.enemies`，而 `_point_threat()` 遍历顶层 list；`scripts/threat_aware_stage_b_diagnosis.py` 的 `raw_shape_probe` 把 1015 行原本有弹幕风险的扁平行按 raw 形状重包后全部归零。Stage B **INVALID / INCONCLUSIVE**，不能当作威胁策略失败证据，也不进入 Stage C。
+
+**后续**：ADR-062 草案待批准；修复后必须补 live-shape smoke，重跑 Stage A′ 标定与新根 Stage B′，门槛不变。未批准前不改 wrapper 生产代码 / reward / `ent_coef` / obs / 动作空间 / C# / DLL / 判据，不训练、不覆盖旧证据。
