@@ -1295,3 +1295,10 @@
 - **用户选择**：① 先补采到 10 局；② obs 由回放重建（补 live 常量 + 对拍校验）；③ LOO 10 折 + `EtgFeaturesExtractor(256)` + 9 类头；④ BC 过门 `det_median ≥ 30s`（20 局 frozen det）。
 - **数据事实**：第一轮 5 局 4286 步，空闲 43.7%，左/右 19–20%，ep4/5 仅水平往返（y 跨度 2.6–3.8m）；敌人全程 3/3 未死；回放缺部分 raw obs 标量；live probe 得到 gun_id=89/blanks=2/keys=1/ammo≈0/speed=hypot(vx,vy)/room.all=clear=3/sealed=True。
 - **落盘**：新增 ADR-067（补采、重建映射、BC 训练/评估/过门、不做项）；同步 STATE/NEXT/RUNBOOK §33/SESSION_LOG。未改代码、未训练。下一步：补采第 2 轮 5 局。
+
+## 2026-12-18 ADR-067 补采完成 + BC 训练 + 20 局评估启动
+
+- **补采（第 2 轮 5 局）**：`human_teleop_summary_round2.json` / session `20261218_101011_602747`：5/5 成功 60s、roll=0、nonzero=3087、gate pass=true；y 跨度 15.4–17.2m。两轮合计 10 局 8604 步（idle 36.1%）。
+- **BC 代码**：`python/etg_gym/bc_data.py`、`scripts/bc_train.py`、`scripts/eval_bc.py`、`scripts/adr067_bc_smoke.py`（10/10）；`adr065` smoke 16/16、`human_demo` smoke 9/9、unittest 18/18 回归通过。
+- **BC 训练**：LOO acc mean 0.9691（min 0.9467 / max 0.9848）、macro-F1 0.9341、non-idle acc 0.9663；基线 majority 0.3606 / copy_prev 0.768；final model 22 epochs、941,961 params、train-fit 0.9772 → `artifacts/adr067_bc/bc_policy.pt`。
+- **在线评估**：已启动 `eval_bc.py --episodes 20`（10 det + 10 smp，冻结 split，`bc_eval_20ep.json`），结果待落盘。

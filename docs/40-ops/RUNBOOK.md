@@ -965,4 +965,20 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_deploy.ps1
   --out-root ./artifacts/adr065_human_teleop/sessions \
   --summary ./artifacts/adr065_human_teleop/human_teleop_summary_round2.json
 ```
-**注意**：同上操作（游戏窗口 WASD；F9 放弃当前局；不要按 roll）；建议覆盖上下墙/中央走位。合计 10 局后再进入 BC 训练脚本（待实现）。
+**注意**：同上操作（游戏窗口 WASD；F9 放弃当前局；不要按 roll）；建议覆盖上下墙/中央走位。合计 10 局后再进入 BC 训练脚本。
+
+**BC 离线 smoke + 训练**：
+```bash
+./.venv/Scripts/python.exe ./scripts/adr067_bc_smoke.py
+./.venv/Scripts/python.exe ./scripts/bc_train.py --device auto
+```
+输出：`artifacts/adr067_bc/stage0_smoke.json`、`bc_train_evidence.json`、`bc_policy.pt`。
+
+**BC 20 局冻结评估**：
+```bash
+./.venv/Scripts/python.exe ./scripts/eval_bc.py \
+  --ckpt ./artifacts/adr067_bc/bc_policy.pt --episodes 20 \
+  --out ./artifacts/adr067_bc/bc_eval_20ep.json \
+  --record --record-root ./artifacts/adr067_bc/sessions/eval_20ep --device cuda
+```
+过门：`bc_pass` = frozen_split + `det_median ≥ 30s` + additive escape=0 + all_fixed + 0 reconnect + 0 nonfinite。

@@ -1800,3 +1800,9 @@
 - 不改 reward / `ent_coef` / obs 空间 / 动作空间 / C# / 固定房 / 60s 截断 / S3 判据；不覆盖 ADR-059~066 旧证据。
 - 不自动写 DAgger / PPO 训练；BC 过门后是否进入 DAgger/PPO 另行批准；不自动进入 Stage C。
 - `scripts/adr065_human_teleop_smoke.py` 仍须保持全绿（数据集改动不动已有契约）。
+
+**ADR-067 实施记录（2026-12-18，阶段 0/1 完成，阶段 3 评估中）**：
+- **阶段 0 补采 ✅**：第 2 轮 5 局（`human_teleop_summary_round2.json`，session `sessions/20261218_101011_602747/`）：5/5 成功 60s、`human_roll=0`、nonzero=3087、gate `pass=true`（ADR-066 口径）；y 跨度 15.4–17.2m，显著改善行为覆盖。两轮合计 **10 局 / 8604 步**：动作分布 0:3103(36.1%)、3:1443(16.8%)、7:1469(17.1%)、1:701(8.1%)、5:685(8.0%)、6:359、2:294、8:279、4:271；`human_roll` 全 0。
+- **阶段 1 代码**：`python/etg_gym/bc_data.py`（回放→raw→`obs.pack_obs` 重建、数据集、LOO、指标/基线、verdict）；`scripts/bc_train.py`（`EtgFeaturesExtractor(256)` + 9 类头、plain CE、LOO 10 折、最终模型全量训练）；`scripts/adr067_bc_smoke.py`（**10/10 pass**，`artifacts/adr067_bc/stage0_smoke.json`）。
+- **阶段 1 训练结果**（`artifacts/adr067_bc/bc_train_evidence.json`，GPU）：LOO acc mean **0.9691** / median 0.9686 / min 0.9467 / max 0.9848；macro-F1 mean 0.9341 / median 0.9532；non-idle acc mean 0.9663。基线：多数类 0.3606、复制上一动作 0.768。最终模型 22 epochs（LOO best_epoch 中位数），params 941,961，train-fit acc 0.9772 → `artifacts/adr067_bc/bc_policy.pt`。
+- **阶段 3 在线评估**：`scripts/eval_bc.py`（20 局冻结 = 10 det + 10 smp；det=argmax，smp=softmax 采样；过门 `det_median ≥ 30s` + 环境完整性）。正在跑 → `bc_eval_20ep.json`，结论待落盘。

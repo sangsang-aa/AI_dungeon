@@ -1,0 +1,358 @@
+r"""ADR-067 stage 1: behavior cloning on human teleop episodes (move-only).
+
+- Loads all human-teleop episodes under artifacts/adr065_human_teleop/sessions
+  and reconstructs the frozen Dict obs (``obs.pack_obs``) from replay rows.
+- LOO 10-fold offline evaluation (train 9 episodes, validate on the held-out one).
+- Final model trained on all episodes with the LOO-selected epoch count and
+  saved as ``bc_policy.pt`` for ``eval_bc.py`` (20-episode frozen eval).
+
+Offline only: no TCP, no game control, no reward/obs/action-space changes.
+"""
+
+from __future__ import annotations
+
+import argparse
+import copy
+import json
+import math
+import random
+import sys
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import torch
+import torch.nn.functional as F
+from torch import nn
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "python"))
+
+from etg_gym.bc_data import (  # noqa: E402
+    DEFAULT_HUMAN_CONSTANTS,
+    N_ACTIONS,
+    classification_report,
+    copy_prev_baseline,
+    flatten_episodes,
+    leave_one_out,
+    load_dataset,
+    majority_baseline,
+)
+from etg_gym.obs import GRID_CHANNELS, GRID_SIZE, RADAR_CELLS  # noqa: E402
+from etg_gym.policies import EtgFeaturesExtractor  # noqa: E402
+
+from gymnasium import spaces  # noqa: E402
+
+
+def make_obs_space() -> spaces.Dict:
+    return spaces.Dict({
+        "grid": spaces.Box(0.0, 1.0, shape=(GRID_CHANNELS, GRID_SIZE, GRID_SIZE), dtype=np.float32),
+        "scalars": spaces.Box(-1.0, 1.0, shape=(20,), dtype=np.float32),
+        "rays": spaces.Box(-1.0, 1.0, shape=(RADAR_CELLS * 4,), dtype=np.float32),
+    })
+
+
+class BCPolicy(nn.Module):
+    """EtgFeaturesExtractor(256) + 9-way move head (ADR-067, compatible with PPO)."""
+
+    def __init__(self, observation_space: spaces.Dict, n_actions: int = N_ACTIONS,
+                 features_dim: int = 256) -> None:
+        super().__init__()
+        self.extractor = EtgFeaturesExtractor(observation_space, features_dim=features_dim)
+        self.head = nn.Linear(features_dim, n_actions)
+
+    def forward(self, obs: dict[str, torch.Tensor]) -> torch.Tensor:
+        return self.head(self.extractor(obs))
+
+
+def resolve_device(requested: str) -> torch.device:
+    if requested == "cpu":
+        return torch.device("cpu")
+    if requested in ("cuda", "auto"):
+        if torch.cuda.is_available():
+            return torch.device("cuda")
+        if requested == "cuda":
+            raise SystemExit("[bc_train] --device cuda requested but CUDA unavailable")
+        return torch.device("cpu")
+    return torch.device(requested)
+
+
+def batch_tensors(ds: dict[str, np.ndarray], idx: np.ndarray, device: torch.device) -> dict[str, torch.Tensor]:
+    return {
+        key: torch.as_tensor(ds[key][idx], dtype=torch.float32, device=device)
+        for key in ("grid", "scalars", "rays")
+    }
+
+
+def evaluate_model(
+    model: BCPolicy,
+    ds: dict[str, np.ndarray],
+    device: torch.device,
+    batch_size: int = 512,
+) -> dict[str, Any]:
+    model.eval()
+    preds: list[np.ndarray] = []
+    with torch.no_grad():
+        n = int(len(ds["actions"]))
+        for start in range(0, n, batch_size):
+            idx = np.arange(start, min(start + batch_size, n))
+            logits = model(batch_tensors(ds, idx, device))
+            preds.append(logits.argmax(dim=1).cpu().numpy())
+    pred = np.concatenate(preds) if preds else np.zeros((0,), dtype=np.int64)
+    return classification_report(ds["actions"], pred)
+
+
+def train_model(
+    observation_space: spaces.Dict,
+    train_ds: dict[str, np.ndarray],
+    val_ds: dict[str, np.ndarray] | None,
+    *,
+    device: torch.device,
+    features_dim: int,
+    lr: float,
+    batch_size: int,
+    epochs: int,
+    patience: int,
+    seed: int,
+) -> tuple[BCPolicy, dict[str, Any]]:
+    """Train one BC model; early-stop on val acc when val_ds is provided."""
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+
+    model = BCPolicy(observation_space, N_ACTIONS, features_dim).to(device)
+    opt = torch.optim.Adam(model.parameters(), lr=lr)
+    n = int(len(train_ds["actions"]))
+
+    best_state = copy.deepcopy(model.state_dict())
+    best_acc = -1.0
+    best_epoch = 0
+    best_val_loss = float("inf")
+    no_improve = 0
+    epochs_run = 0
+
+    for epoch in range(1, epochs + 1):
+        epochs_run = epoch
+        model.train()
+        perm = np.random.permutation(n)
+        for start in range(0, n, batch_size):
+            idx = perm[start:start + batch_size]
+            obs = batch_tensors(train_ds, idx, device)
+            y = torch.as_tensor(train_ds["actions"][idx], dtype=torch.long, device=device)
+            logits = model(obs)
+            loss = F.cross_entropy(logits, y)
+            opt.zero_grad()
+            loss.backward()
+            opt.step()
+
+        if val_ds is None:
+            continue
+
+        report = evaluate_model(model, val_ds, device)
+        val_loss = float(evaluate_loss(model, val_ds, device))
+        acc = float(report["accuracy"])
+        improved = (acc > best_acc) or (acc == best_acc and val_loss < best_val_loss)
+        if improved:
+            best_acc = acc
+            best_val_loss = val_loss
+            best_epoch = epoch
+            best_state = copy.deepcopy(model.state_dict())
+            no_improve = 0
+        else:
+            no_improve += 1
+            if no_improve >= patience:
+                break
+
+    if val_ds is not None and best_epoch > 0:
+        model.load_state_dict(best_state)
+        final_report = evaluate_model(model, val_ds, device)
+        return model, {
+            "best_epoch": int(best_epoch),
+            "epochs_run": int(epochs_run),
+            "val_loss": round(float(best_val_loss), 6),
+            "val": final_report,
+        }
+    model.eval()
+    return model, {"epochs_run": int(epochs_run), "val": None}
+
+
+def evaluate_loss(model: BCPolicy, ds: dict[str, np.ndarray], device: torch.device) -> float:
+    model.eval()
+    total_loss = 0.0
+    total_n = 0
+    with torch.no_grad():
+        n = int(len(ds["actions"]))
+        for start in range(0, n, 512):
+            idx = np.arange(start, min(start + 512, n))
+            logits = model(batch_tensors(ds, idx, device))
+            y = torch.as_tensor(ds["actions"][idx], dtype=torch.long, device=device)
+            loss = F.cross_entropy(logits, y, reduction="sum")
+            total_loss += float(loss.item())
+            total_n += int(len(idx))
+    return total_loss / max(total_n, 1)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--sessions-root", type=Path,
+                    default=ROOT / "artifacts" / "adr065_human_teleop" / "sessions")
+    ap.add_argument("--out-dir", type=Path,
+                    default=ROOT / "artifacts" / "adr067_bc")
+    ap.add_argument("--epochs", type=int, default=60, help="max epochs per LOO fold")
+    ap.add_argument("--patience", type=int, default=10)
+    ap.add_argument("--batch-size", type=int, default=128)
+    ap.add_argument("--lr", type=float, default=3e-4)
+    ap.add_argument("--features-dim", type=int, default=256)
+    ap.add_argument("--seed", type=int, default=20261218)
+    ap.add_argument("--device", default="auto", help="auto | cuda | cpu")
+    args = ap.parse_args()
+
+    device = resolve_device(args.device)
+    episodes = load_dataset(args.sessions_root)
+    if len(episodes) < 3:
+        raise SystemExit(f"[bc_train] need at least 3 human episodes, found {len(episodes)}")
+    all_actions = np.concatenate([ep["actions"] for ep in episodes])
+    total_steps = int(all_actions.size)
+    print(f"[bc_train] episodes={len(episodes)} steps={total_steps} device={device}")
+
+    obs_space = make_obs_space()
+    loo_folds = leave_one_out(len(episodes))
+    fold_results: list[dict[str, Any]] = []
+    best_epochs: list[int] = []
+    for fold_no, (train_idx, val_idx) in enumerate(loo_folds, 1):
+        train_ds = flatten_episodes(episodes, train_idx)
+        val_ds = flatten_episodes(episodes, [val_idx])
+        model, info = train_model(
+            obs_space, train_ds, val_ds,
+            device=device, features_dim=args.features_dim, lr=args.lr,
+            batch_size=args.batch_size, epochs=args.epochs,
+            patience=args.patience, seed=args.seed + fold_no,
+        )
+        held = episodes[val_idx]
+        fold_results.append({
+            "fold": fold_no,
+            "held_out": f"{held['session']}/{held['file']}",
+            "steps": int(held["steps"]),
+            "best_epoch": int(info["best_epoch"]),
+            "epochs_run": int(info["epochs_run"]),
+            "val_loss": info["val_loss"],
+            "val": info["val"],
+        })
+        best_epochs.append(int(info["best_epoch"]))
+        print(
+            f"[bc_train] fold {fold_no:2d} held_out={held['file']} "
+            f"best_epoch={info['best_epoch']:2d} "
+            f"acc={info['val']['accuracy']:.4f} macro_f1={info['val']['macro_f1']:.4f} "
+            f"non_idle_acc={info['val']['non_idle_accuracy']:.4f}"
+        )
+
+    accs = [float(f["val"]["accuracy"]) for f in fold_results]
+    f1s = [float(f["val"]["macro_f1"]) for f in fold_results]
+    non_idle = [float(f["val"]["non_idle_accuracy"]) for f in fold_results]
+    loo_summary = {
+        "folds": fold_results,
+        "accuracy": {
+            "mean": round(float(np.mean(accs)), 4),
+            "median": round(float(np.median(accs)), 4),
+            "min": round(float(np.min(accs)), 4),
+            "max": round(float(np.max(accs)), 4),
+        },
+        "macro_f1": {
+            "mean": round(float(np.mean(f1s)), 4),
+            "median": round(float(np.median(f1s)), 4),
+        },
+        "non_idle_accuracy": {
+            "mean": round(float(np.mean(non_idle)), 4),
+            "median": round(float(np.median(non_idle)), 4),
+        },
+        "best_epochs": best_epochs,
+    }
+    baselines = {
+        "majority_acc": majority_baseline(all_actions),
+        "copy_prev_acc": copy_prev_baseline(episodes),
+        "action_counts": np.bincount(all_actions, minlength=N_ACTIONS).tolist(),
+    }
+
+    final_epochs = max(1, int(round(float(np.median(best_epochs)))))
+    full_ds = flatten_episodes(episodes)
+    final_model, _ = train_model(
+        obs_space, full_ds, None,
+        device=device, features_dim=args.features_dim, lr=args.lr,
+        batch_size=args.batch_size, epochs=final_epochs,
+        patience=1, seed=args.seed,
+    )
+    final_model.eval()
+    train_report = evaluate_model(final_model, full_ds, device)
+
+    out_dir = args.out_dir
+    out_dir.mkdir(parents=True, exist_ok=True)
+    model_path = out_dir / "bc_policy.pt"
+    torch.save({
+        "state_dict": final_model.state_dict(),
+        "features_dim": int(args.features_dim),
+        "n_actions": int(N_ACTIONS),
+        "constants": DEFAULT_HUMAN_CONSTANTS,
+        "final_epochs": int(final_epochs),
+        "train_steps": total_steps,
+        "train_episodes": len(episodes),
+        "seed": int(args.seed),
+        "lr": float(args.lr),
+        "batch_size": int(args.batch_size),
+    }, model_path)
+
+    evidence = {
+        "stage": "ADR-067 BC stage 1 (offline)",
+        "created_at": datetime.now().isoformat(timespec="seconds"),
+        "device": str(device),
+        "sessions_root": str(args.sessions_root),
+        "dataset": {
+            "n_episodes": len(episodes),
+            "n_steps": total_steps,
+            "episodes": [
+                {"session": ep["session"], "file": ep["file"], "steps": int(ep["steps"])}
+                for ep in episodes
+            ],
+            "obs_shapes": {
+                "grid": list(full_ds["grid"].shape),
+                "scalars": list(full_ds["scalars"].shape),
+                "rays": list(full_ds["rays"].shape),
+            },
+            "constants": DEFAULT_HUMAN_CONSTANTS,
+        },
+        "baselines": baselines,
+        "loo": loo_summary,
+        "final_model": {
+            "path": str(model_path),
+            "epochs": int(final_epochs),
+            "features_dim": int(args.features_dim),
+            "n_params": int(sum(p.numel() for p in final_model.parameters())),
+            "train_fit": train_report,
+        },
+        "hyper": {
+            "epochs_max": int(args.epochs),
+            "patience": int(args.patience),
+            "batch_size": int(args.batch_size),
+            "lr": float(args.lr),
+            "seed": int(args.seed),
+            "loss": "cross_entropy(plain)",
+        },
+        "tcp_used": False,
+        "game_control_used": False,
+    }
+    evidence_path = out_dir / "bc_train_evidence.json"
+    evidence_path.write_text(json.dumps(evidence, indent=2, ensure_ascii=False) + "\n",
+                             encoding="utf-8")
+    print(f"[bc_train] LOO acc mean={loo_summary['accuracy']['mean']} "
+          f"median={loo_summary['accuracy']['median']} "
+          f"macroF1={loo_summary['macro_f1']['mean']} "
+          f"baseline(majority)={baselines['majority_acc']} copy_prev={baselines['copy_prev_acc']}")
+    print(f"[bc_train] final model epochs={final_epochs} -> {model_path}")
+    print(f"[bc_train] evidence -> {evidence_path}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
