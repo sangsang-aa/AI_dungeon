@@ -1218,7 +1218,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_deploy.ps1
 
 ---
 
-## 42. ADR-078 obs v3 + 离线 DAgger 第 3 轮（2026-12-18，阶段 0 ✅）
+## 42. ADR-078 obs v3 + 离线 DAgger 第 3 轮（2026-12-18，已评估 ❌ det_median 24.4625s）
 
 **阶段 0 smoke**：
 ```bash
@@ -1226,7 +1226,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_deploy.ps1
 ```
 → 7/7，`artifacts/adr078_dagger_v3_round3/stage0_smoke.json`（重标 ADR-077 回放 20 局 5,017 步，一致率 0.1933；三 roots 合计 60 局 13,574 步）。
 
-**训练（可重复 `--bot-relabel-root`，80 eps / 28,926 步）**：
+**训练（可重复 `--bot-relabel-root`，80 eps / 27,926 步）**：
 ```bash
 ./.venv/Scripts/python.exe ./scripts/bc_train.py --bot-only \
   --bot-root ./artifacts/adr071_rule_bot/sessions/eval_20ep \
@@ -1243,4 +1243,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_deploy.ps1
   --out ./artifacts/adr078_dagger_v3_round3/bc_eval_20ep.json \
   --record --record-root ./artifacts/adr078_dagger_v3_round3/sessions/eval_20ep --device cuda
 ```
+
+**结果（2026-12-18）**：训练 35m37s（LOO 80 折 acc mean 0.4268 / median 0.4343 / macro-F1 0.3167，copy_prev 0.4362）→ 20 局冻结 eval `det_median=24.4625s`（+4.4% vs ADR-077 23.4355s）、`det_mean=26.8318s`、`det_max=39.249s`、`smp_mean=19.3648s`、`death_rate=1.0`、环境完整性全过 → `bc_pass=false`（门 ≥30s 差 5.54s）。证据 `artifacts/adr078_dagger_v3_round3/{bc_train_evidence.json,bc_eval_20ep.json,stage0_smoke.json}`；回放 `sessions/eval_20ep/`。三轮 DAgger 增益递减，不建议原配方直接再迭代。
 

@@ -4,8 +4,8 @@
 > 每次会话结束更新；新会话先读它，不要靠聊天记录回忆。
 
 - **更新时间**：2026-12-18
-- **当前阶段**：ADR-077 `det_median=23.4355s`（+20.9%，BC 系列新高；❌ 未过 30s 门；LOO 0.4203 ≈ copy_prev 0.4096）。用户指示「再跑一轮」→ **ADR-078 v3 离线 DAgger 第 3 轮**：阶段 0 ✅ 7/7（重标 5,017 步，一致率 0.1933），数据 80 eps / 28,926 步，训练待启动（新根 `artifacts/adr078_dagger_v3_round3/`），之后 20 局冻结 eval。规则 bot 仍是唯一过门交付。
-- **一句话**：P3/P4/固定房 ✅；S3 固定房 move-only 收口 = 规则 bot 20/20 局 60s（ADR-071，`bot_pass=true`）作为最终下界/交付；PPO（ADR-057/059/062）与 BC/DAgger/蒸馏（ADR-067/068/069/072/073/075/076/077，最高 23.4355s）均未过门并归档；ADR-070 速度照抄捷径是 BC 失败的根因；Stage C 不批准，不调 reward/`ent_coef`。
+- **当前阶段**：ADR-078 v3 离线 DAgger 第 3 轮已评估 **❌ 未过门**（`det_median=24.4625s`，较 ADR-077 23.4355s +4.4%；`det_mean=26.8318s`、`det_max=39.249s`；`death_rate=1.0`；门 ≥30s 差 5.54s；LOO 0.4268 ≤ copy_prev 0.4362）；环境完整性全过。**无正在进行的任务**；三轮 DAgger 增益递减（+20.9% → +4.4%），不建议原配方再迭代；下一步（改架构/时序特征/收尾归档）待用户定。规则 bot 仍是唯一过门交付。
+- **一句话**：P3/P4/固定房 ✅；S3 固定房 move-only 收口 = 规则 bot 20/20 局 60s（ADR-071，`bot_pass=true`）作为最终下界/交付；PPO（ADR-057/059/062）与 BC/DAgger/蒸馏（ADR-067/068/069/072/073/075/076/077/078，最高 24.4625s）均未过门并归档；ADR-070 速度照抄捷径是 BC 失败的根因；Stage C 不批准，不调 reward/`ent_coef`。
 
 - **ADR-061 Stage B 重跑（2026-12-18）**：环境正常，20 局 eval 完整落盘；表面指标 `det_median=17.535s`（基线 +0.46% / 几何版 +0.11%）、总命中 97→99，`det_mean=17.3148s`、`death_rate=1.0`。同口径回放发现**威胁评分在实机恒为零**：raw obs 的 `projectiles={"items":[...]}` / `room.enemies` 与 `_point_threat()` 的 list 假设不符，1015 行原本可见弹幕风险全部丢失；因此本轮 **INVALID / INCONCLUSIVE**，不能解释为“威胁策略失败”，也不启动 Stage C。已写 ADR-062 Stage 0/A′ ✅、Stage B′ ❌ 未过门（威胁语义生效但总命中未降、det_median +15.76%<+30%）；未改生产代码 / reward / obs / C# / DLL / 训练。证据 `artifacts/adr061_threat_aware/adr061_stage_b_threat_diagnosis.json`。
 
@@ -14,7 +14,7 @@
 ## 最终结论（2026-12-18 收尾，ADR-074）
 
 - **交付**：`python/etg_gym/rule_bot.py` + `scripts/eval_rule_bot.py`；20 局冻结 eval `artifacts/adr071_rule_bot/bot_eval_20ep.json`：20/20 局 60.0s、`death_rate=0.0`、`mean_damage=0.725`、`det_median=60.0`、roll=0、escape=0、fixed、0 重连/0 NaN、`bot_pass=true`。
-- **学习路线归档（均未过门）**：PPO ADR-057 (17.87s) / ADR-059 (21.805s) / ADR-062 (20.2065s)；BC ADR-067 (9.857s) / ADR-068 (12.723s) / ADR-069 (11.264s)；蒸馏 ADR-072 (12.162s)；离线 DAgger ADR-073 (14.384s)；obs v3 ADR-075 (14.658s) / ADR-076 (19.3755s) / **ADR-077 (23.4355s，系列最高，仍 `bc_pass=false`)**。
+- **学习路线归档（均未过门）**：PPO ADR-057 (17.87s) / ADR-059 (21.805s) / ADR-062 (20.2065s)；BC ADR-067 (9.857s) / ADR-068 (12.723s) / ADR-069 (11.264s)；蒸馏 ADR-072 (12.162s)；离线 DAgger ADR-073 (14.384s)；obs v3 ADR-075 (14.658s) / ADR-076 (19.3755s) / ADR-077 (23.4355s) / **ADR-078 (24.4625s，系列最高，仍 `bc_pass=false`)**。
 - **根因记录**：ADR-070 诊断 BC 速度照抄捷径（`action=quantize(velocity)` 95.98%；清零 vx/vy/speed 93.9%→31.8%）；单帧 obs 不足以复现规则 bot 细节。
 - **无正在进行的任务**；Stage C 冻结；后续如重启学习路线需新 ADR。
 

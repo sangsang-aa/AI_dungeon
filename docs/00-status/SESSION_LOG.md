@@ -1417,7 +1417,12 @@
 - 结论：连续两轮 v3 离线 DAgger 提升（14.658→19.376→23.436s），离线 LOO 收益趋平且仅 ≈copy_prev；仍全死亡，离 30s 门差 6.56s；未改 reward/`ent_coef`/动作空间/C#/判据；未写 PPO。
 
 ## 2026-12-18 ADR-078 v3 离线 DAgger 第 3 轮（阶段 0 ✅，训练待启动）
-- 用户指示「再跑一轮」；复用可重复 `--bot-relabel-root` 追加 ADR-077 的 20 局 eval 回放（5,017 步）由 RuleBot 重标；三 roots 合计 60 局 / 13,574 步，训练数据 80 eps / 28,926 步（bot 14,352 + 重标 13,574）。
+- 用户指示「再跑一轮」；复用可重复 `--bot-relabel-root` 追加 ADR-077 的 20 局 eval 回放（5,017 步）由 RuleBot 重标；三 roots 合计 60 局 / 13,574 步，训练数据 80 eps / 27,926 步（bot 14,352 + 重标 13,574）。
 - 新增 `scripts/adr078_dagger_round3_smoke.py` → 7/7（`artifacts/adr078_dagger_v3_round3/stage0_smoke.json`）：重标 20 局/5,017 步、v3 形状、标签与 RuleBot 一致、与原策略动作一致率 0.1933、旧证据 SHA256 未变。
 - 阶段 1 训练待启动（80 折 LOO + final，新根 `artifacts/adr078_dagger_v3_round3/`），完成后跑 20 局冻结 eval 与 ADR-077 23.4355s 对比。
+
+## 2026-12-18 ADR-078 v3 离线 DAgger 第 3 轮评估 ❌（det_median 24.463s，BC 系列新高）
+- 训练 `xeYj4k`（35m37s）：80 eps / 27,926 步（bot 14,352 + 重标 13,574）、`--obs-version v3`；LOO 80 折 acc mean 0.4268 / median 0.4343、macro-F1 0.3167（ADR-077 0.4203/0.409、0.3028）；copy_prev 0.4362（高于 LOO 均值）；final 10 epochs、train-fit 0.4985 → `artifacts/adr078_dagger_v3_round3/bc_policy.pt`。
+- 评估 `we4Pc1`：`det_median=24.4625s`（ADR-077 23.4355s，+4.4%；门 ≥30s ❌ 差 5.54s）、`det_mean=26.8318s`（+12.5%）、`det_max=39.249s`、`det_move_entropy=2.0387`、`smp_mean=19.3648s`、`smp_max=31.081s`、`det_smp_ratio=1.3856`、`death_rate=1.0`、env 完整性全过（6,117 步/0 重连/0 NaN/roll 0）→ `bc_pass=false`；回放 `sessions/eval_20ep/`。
+- 结论：三轮 DAgger 增益递减（+32.2% → +20.9% → +4.4%），LOO 始终 ≤ copy_prev，20/20 全死亡；不建议原配方再迭代；未改 reward/`ent_coef`/动作空间/C#/判据；未写 PPO。
 
