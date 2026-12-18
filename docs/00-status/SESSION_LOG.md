@@ -1391,3 +1391,8 @@
 - 用户批准 obs v3（相对位置、去玩家自身速度）；新增 `pack_obs_v3`（grid 4ch、scalars 16 无速度含相对中心/四向墙净空、rays 80＝12 弹幕×5＋4 敌人×5），v2 保留可复现；env `obs_version` 切换、extractor 动态通道、bc_data/bc_train/eval_bc 支持 `--obs-version v3`。
 - `obs_v3_smoke.py` 11/11（`artifacts/adr075_obs_v3/stage0_smoke.json`）；回归 adr065/067/070/072/073/rule_bot/unittest 全绿。
 - 启动 v3 蒸馏训练 `SYrTgH`（bot 20 局示范，LOO 20 折 + final，新根 `artifacts/adr075_obs_v3/`）。
+
+## 2026-12-18 ADR-075 obs v3 评估 ❌（det_median 14.658s，BC 系列最佳）
+- 训练 `SYrTgH`（4m12s）：v3 输入 grid(4,64,64)/scalars(16)/rays(80)，bot 20 局 14352 步；LOO 0.3025 / macro-F1 0.2566；final 14 epochs、train-fit 0.4262 → `artifacts/adr075_obs_v3/bc_policy.pt`。
+- 评估 `Dic2Nj`（2m38s）：`det_median=14.658s`、`det_mean=15.2543s`、`det_max=20.937s`、`det_move_entropy=1.6626`、`smp_mean=13.3606s`、`det_smp_ratio=1.1417`、`death_rate=1.0`、env 完整性全过 → `bc_pass=false`；回放 `sessions/eval_20ep/20261218_161720_419135/`。
+- 结论：v3 去掉玩家速度、显式相对位置后在线略优于既往 BC（14.658s vs 14.384/12.162），但离 30s 门仍远；未改 reward/`ent_coef`/动作空间/C#/判据；未写 PPO。
