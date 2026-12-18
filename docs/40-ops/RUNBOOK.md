@@ -1246,3 +1246,31 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_deploy.ps1
 
 **结果（2026-12-18）**：训练 35m37s（LOO 80 折 acc mean 0.4268 / median 0.4343 / macro-F1 0.3167，copy_prev 0.4362）→ 20 局冻结 eval `det_median=24.4625s`（+4.4% vs ADR-077 23.4355s）、`det_mean=26.8318s`、`det_max=39.249s`、`smp_mean=19.3648s`、`death_rate=1.0`、环境完整性全过 → `bc_pass=false`（门 ≥30s 差 5.54s）。证据 `artifacts/adr078_dagger_v3_round3/{bc_train_evidence.json,bc_eval_20ep.json,stage0_smoke.json}`；回放 `sessions/eval_20ep/`。三轮 DAgger 增益递减，不建议原配方直接再迭代。
 
+---
+
+## 43. ADR-079 obs v3h 历史窗口（K=8，2026-12-18，阶段 0 ✅）
+
+**阶段 0 smoke**：
+```bash
+./.venv/Scripts/python.exe ./scripts/adr079_history_smoke.py
+```
+→ 7/7，`artifacts/adr079_history_v3/stage0_smoke.json`（在线 `HistoryBuffer` 与离线 `apply_history` 逐帧一致；scalars 16×8=128、rays 80×8=640，grid 当前帧）。
+
+**训练（复用 ADR-078 数据 80 eps / 27,926 步）**：
+```bash
+./.venv/Scripts/python.exe ./scripts/bc_train.py --bot-only \
+  --bot-root ./artifacts/adr071_rule_bot/sessions/eval_20ep \
+  --bot-relabel-root ./artifacts/adr075_obs_v3/sessions/eval_20ep \
+  --bot-relabel-root ./artifacts/adr076_dagger_v3/sessions/eval_20ep \
+  --bot-relabel-root ./artifacts/adr077_dagger_v3_round2/sessions/eval_20ep \
+  --obs-version v3 --history-k 8 --out-dir ./artifacts/adr079_history_v3 --device auto
+```
+
+**20 局冻结 eval（ckpt meta 自动带出 history_k=8）**：
+```bash
+./.venv/Scripts/python.exe ./scripts/eval_bc.py \
+  --ckpt ./artifacts/adr079_history_v3/bc_policy.pt --episodes 20 \
+  --out ./artifacts/adr079_history_v3/bc_eval_20ep.json \
+  --record --record-root ./artifacts/adr079_history_v3/sessions/eval_20ep --device cuda
+```
+

@@ -33,6 +33,7 @@ from etg_gym.bc_data import (  # noqa: E402
     compute_bc_verdict,
 )
 from etg_gym.env import EtgGymEnv  # noqa: E402
+from etg_gym.history import HistoryBuffer  # noqa: E402
 from etg_gym.recorder import SessionRecorder  # noqa: E402
 from etg_gym.telemetry import Telemetry  # noqa: E402
 from etg_gym.wrappers import DemoAActionWrapper, TelemetryWrapper  # noqa: E402
@@ -145,10 +146,19 @@ def main() -> int:
     records: list[dict[str, Any]] = []
     prev_action_feature = bool(meta.get("prev_action_feature", False))
     mask_velocity = bool(meta.get("mask_velocity", False))
+    history_k = int(meta.get("history_k", 0))
+    if history_k and obs_version != "v3":
+        raise SystemExit("[eval_bc] ADR-079: history_k requires obs_version v3")
+    if history_k and (mask_velocity or prev_action_feature):
+        raise SystemExit("[eval_bc] ADR-079: history_k incompatible with "
+                         "mask_velocity/prev_action_feature")
+    history = HistoryBuffer(history_k) if history_k else None
     try:
         for index in range(int(args.episodes)):
             deterministic = bool(index % 2 == 0) if not args.deterministic else True
             obs, info = env.reset()
+            if history is not None:
+                history.reset()
             prev_onehot = np.zeros(N_ACTIONS, dtype=np.float32)
             total_reward = 0.0
             total_dt = 0.0
@@ -166,7 +176,9 @@ def main() -> int:
             for _ in range(MAX_EVAL_STEPS):
                 # ADR-072: mask player velocity columns when the checkpoint was
                 # trained with --mask-velocity (same transform as training).
-                if mask_velocity or prev_action_feature:
+                if history is not None:
+                    model_obs = history.push(obs)
+                elif mask_velocity or prev_action_feature:
                     scalars = np.asarray(obs["scalars"], dtype=np.float32).copy()
                     if mask_velocity:
                         for col in VELOCITY_SCALAR_COLS:
@@ -308,7 +320,7 @@ def main() -> int:
         "model_meta": {k: meta.get(k) for k in (
             "final_epochs", "train_steps", "train_episodes", "features_dim",
             "scalar_dim", "obs_version", "grid_channels", "rays_dim",
-            "prev_action_feature", "idle_weight", "relabel_warmup_idle",
+            "history_k", "prev_action_feature", "idle_weight", "relabel_warmup_idle",
             "mask_velocity", "bot_only", "bot_steps", "bot_relabel_steps",
         )},
     }

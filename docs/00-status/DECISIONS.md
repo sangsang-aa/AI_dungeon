@@ -2144,9 +2144,9 @@
 
 ---
 
-## ADR-079 obs v3h：历史窗口（草案，待用户批准；未改代码）
+## ADR-079 obs v3h：历史窗口（用户批准 K=8、不含动作历史；阶段 0 ✅）
 
-- **日期**：2026-12-18　**状态**：**草案，待用户批准**。用户指示「加历史窗口」。前置：ADR-078（三轮 DAgger 已到 `det_median=24.4625s`，+4.4% 但 ❌ 未过 30s；LOO 0.4268 ≤ copy_prev 0.4362；20/20 全死）。
+- **日期**：2026-12-18　**状态**：用户批准实施（K=8、不含动作历史）；阶段 0 ✅ 7/7，训练待启动。用户指示「加历史窗口」。前置：ADR-078（三轮 DAgger 已到 `det_median=24.4625s`，+4.4% 但 ❌ 未过 30s；LOO 0.4268 ≤ copy_prev 0.4362；20/20 全死）。
 - **问题**：单帧 v3 obs 虽有弹幕 dx/dy/vx/vy，但 RuleBot 的避弹依赖弹幕轨迹外推（0.9s）与自身走位趋势；BC 学到的仍是“每帧独立分类”，三轮 DAgger 后离线 LOO 已不再增长且不超过 copy_prev。历史窗口可补足轨迹曲率、加速度与自身位移连续性。
 - **提案（最小改动、训练/推理共用同一逻辑）**：
   1. 新增 `python/etg_gym/history.py`：`HistoryBuffer(K)`，`reset()` 清空、`push(obs)` 返回 `{"grid": 当前帧 grid, "scalars": 最近 K 帧 scalars 顺序拼接, "rays": 最近 K 帧 rays 顺序拼接}`；episode 开头不足 K 帧时用首帧重复填充（不跨 episode 泄漏）。
@@ -2160,4 +2160,11 @@
   - 阶段 1：复用 ADR-078 的 80 eps / 27,926 步数据（bot + 三 roots 重标），K 值以用户批准为准，80 折 LOO + final，新根 `artifacts/adr079_history_v3/`。
   - 阶段 2：20 局冻结 eval，`frozen_split + det_median ≥ 30s + escape additive=0 + all_fixed + 0 重连 + 0 nonfinite`；对照 ADR-078 24.4625s。
 - **不做 / 硬约束**：不改 reward / `ent_coef` / 动作空间 / C# / 固定房 / 60s 截断 / S3 判据；不覆盖旧证据；不写 PPO；不自动进入 Stage C。
+
+**ADR-079 阶段 0 实施记录（2026-12-18）**：
+- **用户决定**：批准实施；窗口长度 **K=8**（每步约 0.076s，约 0.6s 历史）；**不含动作历史**（避免 ADR-069 idle 自锁）、不含历史 grid（避免 CNN 参数暴涨）。
+- **代码**：新增 `python/etg_gym/history.py`（`HistoryBuffer(k)` + `apply_history(episodes, k)`，首帧重复 padding、不跨 episode）；`bc_train.py` 新增 `--history-k`（默认 0；仅 v3；与 `--prev-action-feature` 互斥；ckpt meta/evidence 记 `history_k`）；`eval_bc.py` 从 ckpt meta 读 `history_k`，每局 reset 时清空 buffer、每步 push 后推理，eval meta 记录该字段。`EtgFeaturesExtractor` 无需改（vector_dim 由空间推导）。
+- **离线验收**：新增 `scripts/adr079_history_smoke.py` → **7/7 pass**（`artifacts/adr079_history_v3/stage0_smoke.json`）：在线 `HistoryBuffer` 与离线 `apply_history` 对同一回放逐帧逐元素相等（scalars (127,128)、rays (127,640)、grid 不变）、首帧 padding 与窗口顺序正确、不跨 episode、标签/steps 不变、训练/评估契约、旧证据 SHA256 未变。
+- **回归**：`adr077`(7/7)、`adr076`(7/7)、`obs_v3`(11/11)、`adr073`(7/7) smoke 全绿。
+- **训练/评估**：阶段 1 用 ADR-078 的 80 eps / 27,926 步数据 + `--history-k 8`，新根 `artifacts/adr079_history_v3/`；阶段 2 20 局冻结 eval，门禁不变，对照 ADR-078 24.4625s。
 

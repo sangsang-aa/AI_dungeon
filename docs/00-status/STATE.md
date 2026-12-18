@@ -4,7 +4,7 @@
 > 每次会话结束更新；新会话先读它，不要靠聊天记录回忆。
 
 - **更新时间**：2026-12-18
-- **当前阶段**：ADR-079 obs v3h 历史窗口**草案待批准**（用户指示「加历史窗口」；未改代码）。前情：ADR-078 v3 离线 DAgger 第 3 轮已评估 **❌ 未过门**（`det_median=24.4625s`，较 ADR-077 23.4355s +4.4%；`det_mean=26.8318s`、`det_max=39.249s`；`death_rate=1.0`；门 ≥30s 差 5.54s；LOO 0.4268 ≤ copy_prev 0.4362）；环境完整性全过。**无正在进行的任务**；三轮 DAgger 增益递减（+20.9% → +4.4%），不建议原配方再迭代；下一步（改架构/时序特征/收尾归档）待用户定。规则 bot 仍是唯一过门交付。
+- **当前阶段**：ADR-079 obs v3h 历史窗口（用户批准 K=8、不含动作历史）**阶段 0 ✅ 7/7**，训练待启动（80 eps / 27,926 步，`--history-k 8`，新根 `artifacts/adr079_history_v3/`），之后 20 局冻结 eval。前情：ADR-078 v3 离线 DAgger 第 3 轮已评估 **❌ 未过门**（`det_median=24.4625s`，较 ADR-077 23.4355s +4.4%；`det_mean=26.8318s`、`det_max=39.249s`；`death_rate=1.0`；门 ≥30s 差 5.54s；LOO 0.4268 ≤ copy_prev 0.4362）；环境完整性全过。**无正在进行的任务**；三轮 DAgger 增益递减（+20.9% → +4.4%），不建议原配方再迭代；下一步（改架构/时序特征/收尾归档）待用户定。规则 bot 仍是唯一过门交付。
 - **一句话**：P3/P4/固定房 ✅；S3 固定房 move-only 收口 = 规则 bot 20/20 局 60s（ADR-071，`bot_pass=true`）作为最终下界/交付；PPO（ADR-057/059/062）与 BC/DAgger/蒸馏（ADR-067/068/069/072/073/075/076/077/078，最高 24.4625s）均未过门并归档；ADR-070 速度照抄捷径是 BC 失败的根因；Stage C 不批准，不调 reward/`ent_coef`。
 
 - **ADR-061 Stage B 重跑（2026-12-18）**：环境正常，20 局 eval 完整落盘；表面指标 `det_median=17.535s`（基线 +0.46% / 几何版 +0.11%）、总命中 97→99，`det_mean=17.3148s`、`death_rate=1.0`。同口径回放发现**威胁评分在实机恒为零**：raw obs 的 `projectiles={"items":[...]}` / `room.enemies` 与 `_point_threat()` 的 list 假设不符，1015 行原本可见弹幕风险全部丢失；因此本轮 **INVALID / INCONCLUSIVE**，不能解释为“威胁策略失败”，也不启动 Stage C。已写 ADR-062 Stage 0/A′ ✅、Stage B′ ❌ 未过门（威胁语义生效但总命中未降、det_median +15.76%<+30%）；未改生产代码 / reward / obs / C# / DLL / 训练。证据 `artifacts/adr061_threat_aware/adr061_stage_b_threat_diagnosis.json`。

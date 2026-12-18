@@ -54,6 +54,7 @@ from etg_gym.obs import (  # noqa: E402
     V3_RAYS_DIM,
     V3_SCALAR_DIM,
 )
+from etg_gym.history import apply_history  # noqa: E402
 from etg_gym.policies import EtgFeaturesExtractor  # noqa: E402
 
 from gymnasium import spaces  # noqa: E402
@@ -254,6 +255,8 @@ def main() -> int:
                          "(repeatable; DAgger aggregate states); only with --bot-only")
     ap.add_argument("--obs-version", choices=["v2", "v3"], default="v2",
                     help="ADR-075: observation schema (v2 archived default, v3 relative-position)")
+    ap.add_argument("--history-k", type=int, default=0,
+                    help="ADR-079: stack last K vector frames (scalars/rays); 0=off, v3 only")
     args = ap.parse_args()
 
     if args.bot_only and args.bot_root is None:
@@ -261,10 +264,18 @@ def main() -> int:
     if args.obs_version == "v3" and args.mask_velocity:
         raise SystemExit("[bc_train] ADR-075: --mask-velocity is v2-only; "
                          "obs v3 has no player velocity columns")
+    if args.history_k < 0:
+        raise SystemExit("[bc_train] --history-k must be >= 0")
+    if args.history_k and args.obs_version != "v3":
+        raise SystemExit("[bc_train] ADR-079: --history-k requires --obs-version v3")
+    if args.history_k and args.prev_action_feature:
+        raise SystemExit("[bc_train] ADR-079: --history-k and --prev-action-feature "
+                         "are mutually exclusive (ADR-069 idle lock)")
     if args.bot_only and args.obs_version == "v2" and args.mask_velocity is False:
         print("[bc_train] warning: ADR-072 bot distillation without --mask-velocity "
               "keeps the ADR-070 velocity shortcut risk", file=sys.stderr)
     obs_version = args.obs_version
+    history_k = int(args.history_k)
     if obs_version == "v3":
         base_scalar_dim = V3_SCALAR_DIM
         grid_channels = V3_GRID_CHANNELS
@@ -273,6 +284,11 @@ def main() -> int:
         base_scalar_dim = SCALAR_DIM
         grid_channels = GRID_CHANNELS
         rays_dim = RADAR_CELLS * 4
+    if history_k:
+        base_scalar_dim *= history_k
+        rays_dim *= history_k
+        print(f"[bc_train] ADR-079 history_k={history_k}: "
+              f"scalars={base_scalar_dim} rays={rays_dim}")
     print(f"[bc_train] obs_version={obs_version} grid_ch={grid_channels} "
           f"base_scalar={base_scalar_dim} rays={rays_dim}")
 
@@ -331,6 +347,11 @@ def main() -> int:
         episodes = add_prev_action_feature(episodes)
         print(f"[bc_train] ADR-069 prev-action feature on: scalars "
               f"{base_scalar_dim}->{base_scalar_dim + N_ACTIONS}")
+    if history_k:
+        episodes = apply_history(episodes, history_k)
+        print(f"[bc_train] ADR-079 history windows applied: k={history_k}, "
+              f"scalars={int(episodes[0]['scalars'].shape[1])}, "
+              f"rays={int(episodes[0]['rays'].shape[1])}")
     scalar_dim = (base_scalar_dim + N_ACTIONS) if prev_action_feature else base_scalar_dim
     idle_weight = float(args.idle_weight)
     class_weight = None
@@ -421,6 +442,7 @@ def main() -> int:
         "features_dim": int(args.features_dim),
         "n_actions": int(N_ACTIONS),
         "scalar_dim": int(scalar_dim),
+        "history_k": int(history_k),
         "obs_version": obs_version,
         "grid_channels": int(grid_channels),
         "rays_dim": int(rays_dim),
@@ -448,6 +470,7 @@ def main() -> int:
         "device": str(device),
         "sessions_root": str(args.sessions_root),
         "obs_version": obs_version,
+        "history_k": int(history_k),
         "dataset": {
             "n_episodes": len(episodes),
             "n_steps": total_steps,
@@ -483,6 +506,7 @@ def main() -> int:
             "relabel_warmup_idle": bool(args.relabel_warmup_idle),
             "relabeled_steps": int(relabeled_steps),
             "prev_action_feature": bool(prev_action_feature),
+            "history_k": int(history_k),
             "scalar_dim": int(scalar_dim),
             "idle_weight": float(idle_weight),
             "extra_dagger_root": (str(args.extra_dagger_root)

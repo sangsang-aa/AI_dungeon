@@ -1430,3 +1430,8 @@
 - 用户指示「加历史窗口」；写 ADR-079 草案：训练/推理共用 `HistoryBuffer(K)`，grid 保持当前帧、scalars/rays 拼接最近 K 帧；不含历史动作与历史 grid；`--history-k` 默认 0，ckpt meta 记录；建议 K=8。未改任何代码。
 - 阶段 0 smoke → 训练（新根 `artifacts/adr079_history_v3/`）→ 20 局冻结 eval，均待用户批准 ADR 后执行。
 
+## 2026-12-18 ADR-079 obs v3h 历史窗口阶段 0 ✅（用户批准 K=8，无动作历史）
+- 用户批准 ADR-079（K=8、不含动作历史）；新增 `python/etg_gym/history.py`（`HistoryBuffer` / `apply_history`），`bc_train.py --history-k`、`eval_bc.py` ckpt meta 驱动窗口；`EtgFeaturesExtractor` 不变。
+- `scripts/adr079_history_smoke.py` 7/7（`artifacts/adr079_history_v3/stage0_smoke.json`）：训练/在线窗口逐帧一致、pad/顺序/边界正确、旧证据未变；既有 4 组 smoke 回归全绿。
+- 阶段 1 训练待启动（80 eps / 27,926 步，`--history-k 8`，新根 `artifacts/adr079_history_v3/`）。
+
