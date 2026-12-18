@@ -13,7 +13,7 @@
 
 ## 当前任务 / 决策点（全空：已收尾）
 
-> **当前待办 = ADR-079 第 1/2 阶段**（用户批准 K=8；阶段 0 smoke ✅ 7/7）：训练 ✅（LOO 0.5213 > copy_prev 0.4362）；**20 局 eval 待重跑**（`7sJHH1` 因游戏 8765 离线未执行）。背景：ADR-078 ❌ `det_median=24.4625s`。Stage C 冻结，不会自动执行。以下为归档索引。
+> **当前待办 = ADR-080 草案待用户批准**（BC + RuleBot 安全兜底混合；诊断：BC 与 RuleBot 同状态一致率仅 16.6%，非路径固化本身致命；ADR-079 `det_median=28.8825s` 距门 1.12s ❌）。Stage C 冻结，不会自动执行。以下为归档索引。
 
 1. ✅ **ADR-062 raw obs 形状修复（已完成）**：`_point_threat()` 已归一化 `projectiles` list / `{"items":[...]}` 与 `room.enemies` / 顶层 `enemies`；live-shape smoke 24/24（含 `bullets_near>0`、风险等价断言），旧证据未覆盖，未连 TCP / 未训练。
 2. ✅ **ADR-062 阶段 A′ / ❌ B′ 结果门**：A′ live-shape 重包回放 965 改写步，方向改变 17.82%、弹幕风险 0.1437→0.1060（-26.29%）、选入墙格 0；B′ 20 局冻结 eval 威胁语义已生效（540 步见弹幕、raw-shape 丢失 0/1187），`det_median=20.2065s`（+15.76%），但总命中 97→99、未达 +30% 门槛，`pass=false`；证据 `artifacts/adr062_threat_fix/adr062_stage_b_prime_verdict.json`。
