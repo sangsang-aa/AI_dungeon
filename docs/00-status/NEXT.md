@@ -5,15 +5,15 @@
 > 当前入口：`START_HERE.md`。
 
 - **更新时间**：2026-12-18
-- **当前阶段**：**P3 ✅ → P4 ✅ → 固定战斗房间 ✅（ADR-050 实机验收通过）→ S3 重训（ADR-051：阶段 0/1/2 ✅ 全完成，阶段 3 训练 ✅ + 20 局 eval ❌ 未达标）+ 启动快捷键（ADR-052 ✅）→ ADR-053 翻滚禁用 A/B（阶段 0 ✅、阶段 A ❌ 未过门槛）→ ADR-054 续训 500k（用户 14:14 叫停，作废、无 checkpoint）→ ADR-055 真禁翻滚 [9,1] 从零训 1000 局（772 局因 reward hacking 叫停）→ ADR-056 诊断确认角落刷 dt → ADR-057 反蹲坑 reward（阶段 0 ✅ 19/19 + 阶段 1 重训 1000 局 ✅ + 20 局 eval 完成：反蹲坑生效但性能门槛未过，能力缺口待决策）→ ADR-058 往复踱步 hack（阶段 0 ✅；阶段 1 100 局后根据用户新观察停训，证据保留）→ ADR-059 方向一致性因子（用户观察"换向几步就挨打"；只读诊断：99%+ 挨打发生在换向 3 步内、动作 run 中位数 1 步、0.3–0.6 一致性桶仍拿 0.892 满额 dt；新增 `coherence_8`/`coherence_factor` REF=0.6/FLOOR=0.25；用户批准并停训重跑；阶段 0 ✅ `coherence_smoke.json` 25/25 + unittest 18/18 + 8 smoke 全绿；阶段 1 从零重训 1000 局 ✅ + 20 局正式 eval ❌（smp=21.106/det=21.805/death_rate=0.95/s3c_pass=false；因子生效但行为未收敛，新根 `artifacts/ppo_no_roll_1000ep_coherence/`）**；**ADR-060 Stage 0 ✅ / Stage 1 ❌ 未过门（几何脱离减少贴墙但伤害搬场）；ADR-061 Stage A ✅ 离线、Stage B 首次 INTERRUPTED、重跑完整但 INVALID / INCONCLUSIVE（威胁评分实机恒为零，raw obs 形状不匹配）；ADR-062 草案待批准**；S3-C 暂定失败，环境修复已完成
+- **当前阶段**：**P3 ✅ → P4 ✅ → 固定战斗房间 ✅（ADR-050 实机验收通过）→ S3 重训（ADR-051：阶段 0/1/2 ✅ 全完成，阶段 3 训练 ✅ + 20 局 eval ❌ 未达标）+ 启动快捷键（ADR-052 ✅）→ ADR-053 翻滚禁用 A/B（阶段 0 ✅、阶段 A ❌ 未过门槛）→ ADR-054 续训 500k（用户 14:14 叫停，作废、无 checkpoint）→ ADR-055 真禁翻滚 [9,1] 从零训 1000 局（772 局因 reward hacking 叫停）→ ADR-056 诊断确认角落刷 dt → ADR-057 反蹲坑 reward（阶段 0 ✅ 19/19 + 阶段 1 重训 1000 局 ✅ + 20 局 eval 完成：反蹲坑生效但性能门槛未过，能力缺口待决策）→ ADR-058 往复踱步 hack（阶段 0 ✅；阶段 1 100 局后根据用户新观察停训，证据保留）→ ADR-059 方向一致性因子（用户观察"换向几步就挨打"；只读诊断：99%+ 挨打发生在换向 3 步内、动作 run 中位数 1 步、0.3–0.6 一致性桶仍拿 0.892 满额 dt；新增 `coherence_8`/`coherence_factor` REF=0.6/FLOOR=0.25；用户批准并停训重跑；阶段 0 ✅ `coherence_smoke.json` 25/25 + unittest 18/18 + 8 smoke 全绿；阶段 1 从零重训 1000 局 ✅ + 20 局正式 eval ❌（smp=21.106/det=21.805/death_rate=0.95/s3c_pass=false；因子生效但行为未收敛，新根 `artifacts/ppo_no_roll_1000ep_coherence/`）**；**ADR-060 Stage 0 ✅ / Stage 1 ❌ 未过门（几何脱离减少贴墙但伤害搬场）；ADR-061 Stage A ✅ 离线、Stage B 首次 INTERRUPTED、重跑完整但 INVALID / INCONCLUSIVE（威胁评分实机恒为零，raw obs 形状不匹配）；ADR-062 Stage 0/A′ ✅、Stage B′ 完成但结果门未过（威胁语义生效、总命中未下降）**；S3-C 暂定失败，环境修复已完成
 - **总目标**：插件任务全部完成；固定空房已实机验收；先补 escape/camping 评估链（ADR-051 阶段 1 ✅），再部署新 DLL（阶段 2），最后从零 100k 分块重训 + 20 局（阶段 3）。
 
 ---
 
 ## 当前任务（按序，最多 3 项）
 
-1. **ADR-062 raw obs 形状修复（待用户批准，未实施）**：先修 `_point_threat()` 同时接受 `projectiles` list 与 `{"items":[...]}`，敌人读 `room.enemies` / 顶层 `enemies`；补 live-shape smoke 断言 `threat_bullets_near>0`、`threat_nearest_bullet>=0`；旧证据 SHA256 不变，不连 TCP / 不训练。
-2. **ADR-062 阶段 A′/B′（仅在 1 批准且通过后）**：用 live-shape 输入重跑回放标定，报告与 ADR-061 Stage A 并列的新数；再用同一 `ckpt_214760.zip` 在新根跑 20 局冻结 eval，门槛仍为**总命中下降 + det_median 实质提升**，并同时报 pinned / 贴墙命中 / 非墙带搬场 / DET 坍缩指标。
+1. ✅ **ADR-062 raw obs 形状修复（已完成）**：`_point_threat()` 已归一化 `projectiles` list / `{"items":[...]}` 与 `room.enemies` / 顶层 `enemies`；live-shape smoke 24/24（含 `bullets_near>0`、风险等价断言），旧证据未覆盖，未连 TCP / 未训练。
+2. ✅ **ADR-062 阶段 A′ / ❌ B′ 结果门**：A′ live-shape 重包回放 965 改写步，方向改变 17.82%、弹幕风险 0.1437→0.1060（-26.29%）、选入墙格 0；B′ 20 局冻结 eval 威胁语义已生效（540 步见弹幕、raw-shape 丢失 0/1187），`det_median=20.2065s`（+15.76%），但总命中 97→99、未达 +30% 门槛，`pass=false`；证据 `artifacts/adr062_threat_fix/adr062_stage_b_prime_verdict.json`。
 3. **Stage C（`wall+threat` obs 从零重训）**：仍需单独批准；ADR-061 Stage B 不得作为进入依据。继续禁止调 reward 权重 / `ent_coef` 重跑 1000 局。
 
 ---

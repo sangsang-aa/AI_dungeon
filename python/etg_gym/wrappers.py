@@ -258,18 +258,38 @@ def _safe_wall_escape_dir8(raw: dict[str, Any] | None, original_move: int) -> in
 # ADR-061: threat-aware escape candidate scoring (pure, no TCP)
 # ---------------------------------------------------------------------------
 
+def _projectile_items(raw: dict[str, Any] | None) -> list[Any]:
+    """ADR-062: accept both telemetry-flat and live raw-obs containers."""
+    value = (raw or {}).get("projectiles") or []
+    if isinstance(value, dict):
+        value = value.get("items") or []
+    return list(value) if isinstance(value, (list, tuple)) else []
+
+
+def _enemy_items(raw: dict[str, Any] | None) -> list[Any]:
+    """ADR-062: live raw obs keeps enemies under room, fixtures use top level."""
+    room = (raw or {}).get("room") or {}
+    value = room.get("enemies")
+    if value is None:
+        value = (raw or {}).get("enemies") or []
+    if isinstance(value, dict):
+        value = value.get("items") or []
+    return list(value) if isinstance(value, (list, tuple)) else []
+
+
 def _point_threat(raw: dict[str, Any] | None, tx: float, ty: float) -> dict[str, float]:
     """Bullet/enemy risk at a candidate destination point.
 
     Bullet risk combines proximity with time-to-impact: a bullet closing within
     ``TTI_HORIZON`` counts fully, while a receding/far bullet is discounted.
     Enemy risk is kept small because Stage 1 showed zero enemy-contact hits.
+    Containers are normalized by ADR-062 so live ``last_raw_obs`` works.
     """
     result = {"bullet_risk": 0.0, "enemy_risk": 0.0, "nearest_bullet": 99.0,
               "bullets_near": 0.0}
     if not raw:
         return result
-    for bullet in raw.get("projectiles") or []:
+    for bullet in _projectile_items(raw):
         try:
             bx, by = float(bullet["x"]), float(bullet["y"])
             bvx, bvy = float(bullet.get("vx", 0.0)), float(bullet.get("vy", 0.0))
@@ -289,7 +309,7 @@ def _point_threat(raw: dict[str, Any] | None, tx: float, ty: float) -> dict[str,
             tti = max(0.0, dist - (0.5 + radius)) / closing
             temporal = 1.0 if tti <= TTI_HORIZON else 0.3
         result["bullet_risk"] += proximity * temporal
-    for enemy in raw.get("enemies") or []:
+    for enemy in _enemy_items(raw):
         try:
             ex, ey = float(enemy["x"]), float(enemy["y"])
         except (KeyError, TypeError, ValueError):

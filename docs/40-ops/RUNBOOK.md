@@ -850,3 +850,38 @@ echo "EVAL_EXIT=$?"
 **关键失效**：Stage B 5014 步中 `threat_aware_enabled_steps=5014`、`wall_escape_applied_steps=1016`，但 `steps_with_bullets_near=0` / `steps_with_nearest_bullet=0`。原因：实机 raw obs 是 `projectiles={"items":[...]}` 且敌人在 `room.enemies`，而 `_point_threat()` 遍历顶层 list；`scripts/threat_aware_stage_b_diagnosis.py` 的 `raw_shape_probe` 把 1015 行原本有弹幕风险的扁平行按 raw 形状重包后全部归零。Stage B **INVALID / INCONCLUSIVE**，不能当作威胁策略失败证据，也不进入 Stage C。
 
 **后续**：ADR-062 草案待批准；修复后必须补 live-shape smoke，重跑 Stage A′ 标定与新根 Stage B′，门槛不变。未批准前不改 wrapper 生产代码 / reward / `ent_coef` / obs / 动作空间 / C# / DLL / 判据，不训练、不覆盖旧证据。
+
+## 30. ADR-062 raw obs 形状修复与 B′ 复验（2026-12-18，用户已批准）
+
+**阶段 0 命令**：
+```bash
+./.venv/Scripts/python.exe ./scripts/threat_aware_smoke.py \
+  --out ./artifacts/adr062_threat_fix/threat_aware_smoke.json
+./.venv/Scripts/python.exe -m unittest discover -s tests -v
+```
+`_point_threat()` 新增 `_projectile_items()` / `_enemy_items()`：弹幕接受 list 与 `{"items":[...]}`，敌人优先 `room.enemies` 兼容顶层 `enemies`。smoke 24/24（3 条新增 live-shape 断言），unittest 18/18，旧证据 SHA256 不变，无 TCP/训练。
+
+**阶段 A′ 命令**：
+```bash
+./.venv/Scripts/python.exe ./scripts/adr062_live_shape_calibration.py
+```
+把 ADR-060 回放按 live raw 形状重包后重算；965 改写步，方向改变 17.82%、弹幕风险 0.1437→0.1060（-26.29%）、严格更低 16.89%、选入墙格 0，与扁平行 100% 一致。证据 `artifacts/adr062_threat_fix/adr062_stage_a_prime.json`。
+
+**阶段 B′ 命令**：
+```bash
+mkdir -p D:/AI_dungen/artifacts/adr062_threat_fix/sessions/eval_20ep
+cd D:/AI_dungen && set -o pipefail && \
+./.venv/Scripts/python.exe ./scripts/eval_ppo.py \
+  --ckpt ./artifacts/ppo_no_roll_1000ep_coherence/ckpt_214760.zip \
+  --move-only --wall-escape --threat-aware --episodes 20 \
+  --out ./artifacts/adr062_threat_fix/s3_eval_20ep.json \
+  --record --record-root ./artifacts/adr062_threat_fix/sessions/eval_20ep \
+  --device cuda 2>&1 | tee ./artifacts/adr062_threat_fix/eval_20ep.log; echo "EVAL_EXIT=$?"
+```
+B′ 诊断脚本同 §29，只把输出根换到 `artifacts/adr062_threat_fix/`：
+- `wall_escape_ab_diagnosis.py` → `adr062_stage_b_prime_ab_diagnosis.json`
+- `damage_relocation_diagnosis.py` → `adr062_stage_b_prime_damage_vs_geometry.json`
+- `threat_aware_stage_b_diagnosis.py` → `adr062_stage_b_prime_threat_diagnosis.json`
+- `adr062_stage_b_gate.py` → `adr062_stage_b_prime_verdict.json`
+
+**实测**：20 局 frozen/all_fixed/escape=0/0 重连/0 NaN/0 roll，`death_rate=1.0`。`det_median=20.2065s`（基线 +15.76% / 几何版 +15.37%）、`det_mean=20.4557s`、`smp_mean=20.5392s`、`det_max=24.723s`、`det_move_entropy=1.1479`、`det_smp_ratio=0.9959`。威胁语义生效：`steps_with_bullets_near=540`、`steps_with_nearest_bullet=1097`、`raw_shape_rows_lost=0/1187`。总命中 97→99；几何→B′ 非 pinned 命中 56→54、改写后 3 步命中率 8.40%→6.63%。显式 verdict：`threat_semantics_active ✅`、`total_hits_down ❌`、`det_median_gain_ge_30pct ❌`，`pass=false`。**部分改善但未过门；不进 Stage C，不改 reward / `ent_coef`，不覆盖旧证据。**

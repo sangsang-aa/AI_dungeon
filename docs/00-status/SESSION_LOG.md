@@ -1206,3 +1206,13 @@
 - **根因发现**：`threat_aware_enabled_steps=5014`、`wall_escape_applied_steps=1016`，但 `steps_with_bullets_near=0`、`steps_with_nearest_bullet=0`；实机 raw obs 的 `projectiles={"items":[...]}`、`enemies` 在 `room` 下，而 `_point_threat()` 直接遍历顶层 list，弹幕/敌人风险恒为 0。新增只读诊断把扁平行重包成 raw 形状后，1015 行可见弹幕风险全部丢失；例 ep1 seq44 扁平 `bullet_risk=0.2023/nearest=1.595m` → raw `0/99`。证据 `artifacts/adr061_threat_aware/adr061_stage_b_threat_diagnosis.json`。
 - **结论**：Stage B 未实际测试威胁语义，结果 **INVALID / INCONCLUSIVE**，既不能宣称威胁策略失败，也不能进入 Stage C。Stage A 的 21/21 与 -26.29% 只验证了扁平回放行上的纯函数，未覆盖实机 raw 形状。
 - **本轮改动**：只新增 `scripts/threat_aware_stage_b_diagnosis.py`、给 `scripts/damage_relocation_diagnosis.py` 增加可选 label/stage 参数，并产出只读 JSON；未改 wrapper 生产代码 / reward / ent_coef / obs / 动作空间 / C# / DLL / 判据，未训练。已写 ADR-062 草案待用户批准。
+
+## 2026-12-18 ADR-062 批准实施：Stage 0 / A′ ✅，Stage B′ 未过结果门
+
+- **用户批准**：用户回复“批准”后实施 ADR-062 完整方案（阶段 0 + A′ + B′）；未扩大到 reward / `ent_coef` / obs 重训 / C# / DLL。
+- **阶段 0**：`python/etg_gym/wrappers.py` 新增 `_projectile_items()` / `_enemy_items()`，`_point_threat()` 同时接受 list 与 `{"items":[...]}`，敌人优先 `room.enemies` 兼容顶层 `enemies`。`scripts/threat_aware_smoke.py` 新增 `--out` 与 3 条 live-shape 断言（风险等价、bullets_near>0、room.enemies 可见）。新根证据 `artifacts/adr062_threat_fix/threat_aware_smoke.json`：**24/24**，旧证据 SHA256 不变，unittest 18/18；无 TCP / 训练。
+- **阶段 A′**：新增 `scripts/adr062_live_shape_calibration.py`，把 ADR-060 回放按 live raw 形状重包（弹幕进 `{"items":...}`、敌人进 `room.enemies`）后重算：965 改写步，方向改变 **17.82%**、弹幕风险 **0.1437→0.1060（-26.29%）**、严格更低 16.89%、选入墙格 0，扁平行与 raw 形状评分 **100% 一致**（1.0），与 ADR-061 Stage A 旧数并列不覆盖。证据 `adr062_stage_a_prime.json`。
+- **阶段 B′**：前置检查 PID 9548、8765 监听、固定房 `fixed=True escape=0 fallback=none`、无 train/eval、reset probe 通过后跑 20 局新根 eval：`frozen_split/all_fixed/escape=0/0 重连/0 NaN/0 roll`，`death_rate=1.0`。`det_median=20.2065s`（基线 +15.76% / 几何版 +15.37%）、`det_mean=20.4557s`、`smp_mean=20.5392s`、`det_max=24.723s`、`det_move_entropy=1.1479`、`det_smp_ratio=0.9959`。
+- **威胁语义生效**：B′ 回放 `steps_with_bullets_near=540`、`steps_with_nearest_bullet=1097`，`raw_shape_probe` 1187 行丢失 0（ADR-061 为 1015/1015 丢失）。证据 `adr062_stage_b_prime_threat_diagnosis.json`。
+- **同口径回放**：det pinned 67.01%→39.88%、贴墙命中 42→24；总命中 97→99。几何→B′ 非 pinned 命中 56→54、改写后 3 步命中率 8.40%→6.63%。`scripts/adr062_stage_b_gate.py` → `adr062_stage_b_prime_verdict.json`：`threat_semantics_active ✅`、`total_hits_down ❌`（97→99）、`det_median_gain_ge_30pct ❌`（+15.76%），`pass=false`。
+- **结论**：威胁感知已真实生效并带来部分改善，但未达 ADR-062 预注册结果门槛；不宣称成功、不进入 Stage C、不改 reward/`ent_coef`。证据全部在新根 `artifacts/adr062_threat_fix/`，旧证据未覆盖。

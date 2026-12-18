@@ -6,6 +6,7 @@ no reward/obs/action-space change. Calibrates on ADR-060 Stage 1 replays.
 
 from __future__ import annotations
 
+import argparse
 import glob
 import hashlib
 import json
@@ -143,6 +144,10 @@ def calibrate(rows: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--out", type=Path, default=OUT)
+    args = parser.parse_args()
+
     checks: list[dict[str, Any]] = []
     evidence: dict[str, Any] = {}
 
@@ -159,6 +164,30 @@ def main() -> int:
     dirty = _point_threat(raw, 280.75, 16.5)
     check("bullet_increases_risk", dirty["bullet_risk"] > clean["bullet_risk"],
           (clean["bullet_risk"], dirty["bullet_risk"]))
+
+    # ADR-062: live last_raw_obs wraps bullets in {"items": ...}; enemies live
+    # under room. Both containers must score identically to flat fixtures.
+    live_raw = dict(raw)
+    live_raw["projectiles"] = {"items": list(raw["projectiles"])}
+    live_dirty = _point_threat(live_raw, 280.75, 16.5)
+    check("live_shape_bullet_risk_equal",
+          all(abs(live_dirty[key] - dirty[key]) < 1e-9
+              for key in ("bullet_risk", "enemy_risk", "nearest_bullet", "bullets_near")),
+          (dirty, live_dirty))
+    check("live_shape_bullets_near_nonzero",
+          live_dirty["bullets_near"] > 0 and live_dirty["nearest_bullet"] < 99.0,
+          live_dirty)
+    enemy = {"x": 281.0, "y": 16.5}
+    top_enemy = _point_threat({**raw, "enemies": [enemy]}, 280.75, 16.5)
+    room_enemy_raw = dict(raw)
+    room_enemy_raw["enemies"] = []
+    room_enemy_raw["room"] = {**raw["room"], "enemies": [enemy]}
+    room_enemy = _point_threat(room_enemy_raw, 280.75, 16.5)
+    check("room_enemies_visible",
+          abs(top_enemy["enemy_risk"] - room_enemy["enemy_risk"]) < 1e-9
+          and top_enemy["enemy_risk"] > 0.0,
+          (top_enemy["enemy_risk"], room_enemy["enemy_risk"]))
+
     threat_dir, detail = _threat_escape_dir8(raw, 3)
     check("threat_dir_is_dir8", threat_dir in DIR8_VECTORS, threat_dir)
     check("threat_dir_not_into_wall", not _move_hits_wall(raw, threat_dir))
@@ -251,9 +280,9 @@ def main() -> int:
         "evidence": evidence,
         "method": "ADR-061 offline; no TCP/game/training; reward/obs/action unchanged",
     }
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n",
-                   encoding="utf-8")
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n",
+                        encoding="utf-8")
     print(json.dumps({"pass": result["pass"], "passed": passed, "total": len(checks)},
                      ensure_ascii=False))
     return 0 if result["pass"] else 1
