@@ -1921,3 +1921,9 @@
 - **阶段 0 离线验收**：新增 `scripts/adr070_dagger_smoke.py` → **12/12 pass**（`artifacts/adr070_dagger/stage0_smoke.json`：ipc takeover 键、env flags、env info 透传、telemetry 白名单、wrapper 三种动作标注、dagger 行过滤、C# 源码契约、脚本契约、旧证据 SHA256 不变）；回归 `adr065` 16/16、`adr067` 13/13、`human_demo` 9/9、`threat_aware` 24/24、`wall_escape` 29/29 全过；`unittest` 18/18。
 - **部署**：停止旧游戏 PID 25532 → `build_deploy.ps1` 成功；部署后 DLL SHA256 `171bb124e51738a964026259b54815fba3e429c1d6a7671fa1743e0dca987119`（81,920 bytes）。
 - **待办（实机）**：用户重启游戏进 canonical 固定房 → `run_dagger.py --episodes 6` 第 1 轮采集（BC 驱动，用户随时 WASD 接管）→ `bc_train.py --relabel-warmup-idle --idle-weight 0.3 --extra-dagger-root ./artifacts/adr070_dagger/sessions/round1 --out-dir ./artifacts/adr070_dagger` → 20 局冻结 eval（过门 `det_median ≥ 30s`）。
+
+**ADR-070 第 1 轮 DAgger 采集结果（2026-12-18）**：
+- 用户重启游戏（PID 23048，新 DLL `171bb124…`，探针 `human={active:true, hybrid:1, takeover:0}`，`fixed=True escape=0`）后执行 `run_dagger.py --ckpt adr068/bc_policy.pt --episodes 6 --run-name round1`（6m11s）。
+- **结果**：6/6 局 `timeout 60s`（60.07/60.01/60.05/60.01/60.03/60.07s），共 **5150 步**，`takeover=868`（**16.9%**），`bc=4282`，`roll=0`；逐局 takeover 118/209/181/139/150/71。回放 `artifacts/adr070_dagger/sessions/round1/20261218_112404_457999/`，summary `summary_round1.json`。
+- 纠偏行 `human_takeover=true` 共 868，方向分布 1:177 / 2:25 / 3:178 / 4:21 / 5:235 / 6:43 / 7:172 / 8:17（全为非零方向，无 0）；`load_dagger_corrections()` 返回 6 个纠偏 episode、868 步。
+- 说明：混合模式下 BC 单跑会在 ~10s 贴墙锁死，人类间歇接管后 6/6 都撑满 60s；本数据是“BC 轨迹 + 人类纠正”，用于 DAgger 重训。

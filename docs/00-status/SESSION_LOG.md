@@ -1345,3 +1345,10 @@
 - **离线验收**：adr070 smoke **12/12**；回归 adr065 16/16、adr067 13/13、human_demo 9/9、threat_aware 24/24、wall_escape 29/29、unittest 18/18。
 - **部署**：停旧游戏（PID 25532）→ 构建部署成功，DLL SHA256 `171bb124e51738a964026259b54815fba3e429c1d6a7671fa1743e0dca987119`；等待用户重启游戏。
 - **插曲**：ADR-070 文档把动作误写成 `[move,0,0,0,0,0]`（6 维含 roll 槽位），用户指出后已改为 `DemoAActionWrapper(move_only=True)` 下的 `[move, 0]`（`[9,1]`，roll 恒 0）；代码本身未引入 roll。
+
+
+## 2026-12-18 ADR-070 第 1 轮 DAgger 采集 ✅
+- 用户重启游戏（PID 23048），探针 `human={active:true,hybrid:1,takeover:0}`、`fixed=True escape=0 hp=3.0`。
+- `run_dagger.py --ckpt artifacts/adr068_bc_relabel/bc_policy.pt --episodes 6 --run-name round1` 6m11s：6/6 局 `timeout 60s`，5150 步，`takeover=868`（16.9%），`bc=4282`，`roll=0`；回放 `artifacts/adr070_dagger/sessions/round1/20261218_112404_457999/`。
+- 纠偏行 `human_takeover=true` 868 行，方向 1–8 全非零（1:177/2:25/3:178/4:21/5:235/6:43/7:172/8:17）；`load_dagger_corrections()` 6 episodes / 868 steps。
+- 启动重训：`bc_train.py --relabel-warmup-idle --idle-weight 0.3 --extra-dagger-root ./artifacts/adr070_dagger/sessions/round1 --out-dir ./artifacts/adr070_dagger`（21 折 LOO + final，后台 `uAv1LS`）。
