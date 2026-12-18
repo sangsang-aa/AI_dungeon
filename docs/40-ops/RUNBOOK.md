@@ -1135,7 +1135,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_deploy.ps1
 
 ---
 
-## 39. ADR-075 obs v3（2026-12-18，已批准，训练中）
+## 39. ADR-075 obs v3（2026-12-18，已评估 ❌ det_median 14.658s）
 
 **结构**：`grid (4,64,64)`（墙/敌/弹/玩家中心）、`scalars (16,)`（无玩家速度；含相对中心 `(cx-px)/10,(cy-py)/10` 与左/右/下/上墙净空 `/10`）、`rays (80,)`（12 弹幕×`dx/8,dy/8,vx/20,vy/20,dist/8` + 4 敌人×`dx/8,dy/8,vx/10,vy/10,dist/8`）。v2 保留可复现（`pack_obs(raw, version="v2")` 默认）。
 
@@ -1163,7 +1163,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_deploy.ps1
 
 ---
 
-## 40. ADR-076 obs v3 + 离线 DAgger（2026-12-18，训练中）
+## 40. ADR-076 obs v3 + 离线 DAgger（2026-12-18，已评估 ❌ det_median 19.3755s）
 
 **阶段 0 smoke**：
 ```bash
@@ -1189,7 +1189,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_deploy.ps1
 
 ---
 
-## 41. ADR-077 obs v3 + 离线 DAgger 第 2 轮（2026-12-18，训练中）
+## 41. ADR-077 obs v3 + 离线 DAgger 第 2 轮（2026-12-18，已评估 ❌ det_median 23.4355s）
 
 **阶段 0 smoke**：
 ```bash
@@ -1213,3 +1213,5 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_deploy.ps1
   --out ./artifacts/adr077_dagger_v3_round2/bc_eval_20ep.json \
   --record --record-root ./artifacts/adr077_dagger_v3_round2/sessions/eval_20ep --device cuda
 ```
+
+**结果（2026-12-18）**：训练 49m52s（LOO 60 折 acc mean 0.4203 / median 0.409 / macro-F1 0.3028）→ 20 局冻结 eval `det_median=23.4355s`（+20.9% vs ADR-076 19.3755s）、`det_max=30.618s`、`smp_mean=17.5253s`、`death_rate=1.0`、环境完整性全过 → `bc_pass=false`（门 ≥30s 差 6.56s）。证据 `artifacts/adr077_dagger_v3_round2/{bc_train_evidence.json,bc_eval_20ep.json,stage0_smoke.json}`；回放 `sessions/eval_20ep/20261218_182022_408217/`。

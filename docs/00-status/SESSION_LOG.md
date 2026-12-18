@@ -1410,3 +1410,8 @@
 - 用户选择「再来一轮 v3 离线 DAgger」；`bc_train --bot-relabel-root` 可重复（append），加入 ADR-076 eval 回放 20 局 4648 步重标；数据合计 60 eps / 22,909 步。
 - `adr077_dagger_round2_smoke.py` 7/7（`artifacts/adr077_dagger_v3_round2/stage0_smoke.json`）；`adr076` smoke 复跑 7/7。
 - 启动训练 `vb4ZxR`（v3，60 折 LOO + final，新根 `artifacts/adr077_dagger_v3_round2/`）。
+
+## 2026-12-18 ADR-077 v3 离线 DAgger 第 2 轮评估 ❌（det_median 23.436s，BC 系列新高）
+- 训练 `vb4ZxR`（49m52s）：60 eps / 22,909 步（bot 14,352 + 重标 8,557）、`--obs-version v3`；LOO 60 折 acc mean 0.4203 / median 0.409、macro-F1 0.3028（ADR-076 0.4092/0.357、0.2773）；copy_prev 0.4096；final 12 epochs、train-fit 0.5099 → `artifacts/adr077_dagger_v3_round2/bc_policy.pt`。
+- 评估 `5E3GL8`：`det_median=23.4355s`（ADR-076 19.3755s，+20.9%；门 ≥30s ❌ 差 6.56s）、`det_mean=23.839s`、`det_max=30.618s`、`det_move_entropy=2.0341`、`smp_mean=17.5253s`、`smp_max=26.727s`、`det_smp_ratio=1.3603`、`death_rate=1.0`、env 完整性全过（5,017 步/0 重连/0 NaN/roll 0）→ `bc_pass=false`；回放 `sessions/eval_20ep/20261218_182022_408217/`。
+- 结论：连续两轮 v3 离线 DAgger 提升（14.658→19.376→23.436s），离线 LOO 收益趋平且仅 ≈copy_prev；仍全死亡，离 30s 门差 6.56s；未改 reward/`ent_coef`/动作空间/C#/判据；未写 PPO。
