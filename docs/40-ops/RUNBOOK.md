@@ -1215,3 +1215,32 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_deploy.ps1
 ```
 
 **结果（2026-12-18）**：训练 49m52s（LOO 60 折 acc mean 0.4203 / median 0.409 / macro-F1 0.3028）→ 20 局冻结 eval `det_median=23.4355s`（+20.9% vs ADR-076 19.3755s）、`det_max=30.618s`、`smp_mean=17.5253s`、`death_rate=1.0`、环境完整性全过 → `bc_pass=false`（门 ≥30s 差 6.56s）。证据 `artifacts/adr077_dagger_v3_round2/{bc_train_evidence.json,bc_eval_20ep.json,stage0_smoke.json}`；回放 `sessions/eval_20ep/20261218_182022_408217/`。
+
+---
+
+## 42. ADR-078 obs v3 + 离线 DAgger 第 3 轮（2026-12-18，阶段 0 ✅）
+
+**阶段 0 smoke**：
+```bash
+./.venv/Scripts/python.exe ./scripts/adr078_dagger_round3_smoke.py
+```
+→ 7/7，`artifacts/adr078_dagger_v3_round3/stage0_smoke.json`（重标 ADR-077 回放 20 局 5,017 步，一致率 0.1933；三 roots 合计 60 局 13,574 步）。
+
+**训练（可重复 `--bot-relabel-root`，80 eps / 28,926 步）**：
+```bash
+./.venv/Scripts/python.exe ./scripts/bc_train.py --bot-only \
+  --bot-root ./artifacts/adr071_rule_bot/sessions/eval_20ep \
+  --bot-relabel-root ./artifacts/adr075_obs_v3/sessions/eval_20ep \
+  --bot-relabel-root ./artifacts/adr076_dagger_v3/sessions/eval_20ep \
+  --bot-relabel-root ./artifacts/adr077_dagger_v3_round2/sessions/eval_20ep \
+  --obs-version v3 --out-dir ./artifacts/adr078_dagger_v3_round3 --device auto
+```
+
+**20 局冻结 eval（obs_version 自动读自 ckpt）**：
+```bash
+./.venv/Scripts/python.exe ./scripts/eval_bc.py \
+  --ckpt ./artifacts/adr078_dagger_v3_round3/bc_policy.pt --episodes 20 \
+  --out ./artifacts/adr078_dagger_v3_round3/bc_eval_20ep.json \
+  --record --record-root ./artifacts/adr078_dagger_v3_round3/sessions/eval_20ep --device cuda
+```
+

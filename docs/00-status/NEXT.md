@@ -5,7 +5,7 @@
 > 当前入口：`START_HERE.md`。
 
 - **更新时间**：2026-12-18
-- **当前阶段**：ADR-077 v3 离线 DAgger 第 2 轮已评估 ❌（`det_median=23.4355s`，+20.9% vs ADR-076，BC/蒸馏系列最高；门 ≥30s 差 6.56s；`death_rate=1.0`）；无正在进行的任务，下一步（第 3 轮 DAgger / 改架构或特征 / 收尾归档）待用户定。
+- **当前阶段**：ADR-077 ❌（23.4355s，+20.9%）；用户「再跑一轮」→ **ADR-078 第 3 轮阶段 0 ✅ 7/7，训练待启动**（80 eps / 28,926 步，新根 `artifacts/adr078_dagger_v3_round3/`），之后 20 局冻结 eval。
 - **总目标**：无（本轮 S3 固定房 move-only 收口；若未来重启学习路线需新 ADR 并重定验收）。
 - **最新路线（归档）**：规则 bot 交付（ADR-071）；BC/DAgger/蒸馏（ADR-066~073）与 PPO（ADR-057~062）负结果归档；详见 `DECISIONS.md` ADR-074。
 
@@ -13,7 +13,7 @@
 
 ## 当前任务 / 决策点（全空：已收尾）
 
-> **当前待办 = 无**（ADR-077 已评估 ❌：`det_median=23.4355s`，`bc_pass=false`）；后续动作待用户定；Stage C 冻结，不会自动执行。以下为归档索引。
+> **当前待办 = ADR-078 第 3 轮训练 + 评估**（其余已收尾）；Stage C 冻结，不会自动执行。以下为归档索引。
 
 1. ✅ **ADR-062 raw obs 形状修复（已完成）**：`_point_threat()` 已归一化 `projectiles` list / `{"items":[...]}` 与 `room.enemies` / 顶层 `enemies`；live-shape smoke 24/24（含 `bullets_near>0`、风险等价断言），旧证据未覆盖，未连 TCP / 未训练。
 2. ✅ **ADR-062 阶段 A′ / ❌ B′ 结果门**：A′ live-shape 重包回放 965 改写步，方向改变 17.82%、弹幕风险 0.1437→0.1060（-26.29%）、选入墙格 0；B′ 20 局冻结 eval 威胁语义已生效（540 步见弹幕、raw-shape 丢失 0/1187），`det_median=20.2065s`（+15.76%），但总命中 97→99、未达 +30% 门槛，`pass=false`；证据 `artifacts/adr062_threat_fix/adr062_stage_b_prime_verdict.json`。

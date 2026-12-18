@@ -2119,3 +2119,20 @@
 - **20 局冻结 eval**（`5E3GL8`，`artifacts/adr077_dagger_v3_round2/bc_eval_20ep.json`，回放 `sessions/eval_20ep/20261218_182022_408217/`）：`det_median=23.4355s`（ADR-076 19.3755s，**+20.9%**；门 ≥30s ❌ 差 6.56s）、`det_mean=23.839s`、`det_min=16.441s`、`det_max=30.618s`（单局确定性首次 >30s）、`det_move_entropy=2.0341`；`smp_mean=17.5253s`、`smp_median=17.644s`、`smp_max=26.727s`、`smp_move_entropy=2.0585`；`det_smp_ratio=1.3603`；`death_rate=1.0`（20/20 死）、`mean_damage=2.5`、`mean_steps=250.85`；环境完整性全过（frozen_split、escape=0 additive、all_episodes_fixed、0 重连、0 NaN、requested/effective roll=0、5,017 步）→ `bc_pass=false`。
 - **对比**：BC/蒸馏系列 9.857 → 12.723 → 11.264 → 12.162 → 14.384 → 14.658 → 19.376 → **23.436s**（本轮最高，连续两轮 DAgger 各 +20~32%）；仍全死亡，离线 LOO 收益趋平（+0.011 均值，且仅 ≈copy_prev）。下一步（第 3 轮 DAgger / 改架构或特征 / 收尾归档，规则 bot 仍为唯一过门交付）待用户定。
 - **不做**：未改 reward / `ent_coef` / 动作空间 / C# / 固定房 / 60s 截断 / S3 判据；未覆盖旧证据；未写 PPO；未进入 Stage C。
+
+---
+
+## ADR-078 obs v3 + 离线 DAgger 第 3 轮（RuleBot 重标 ADR-077 策略回放）（用户选定「再跑一轮」，阶段 0 ✅）
+
+- **日期**：2026-12-18　**状态**：用户指示「再跑一轮」；阶段 0 离线验收 ✅ 7/7，训练待启动。前置：ADR-077（`det_median=23.4355s`，+20.9% vs ADR-076 19.3755s，BC 系列新高但仍 ❌；LOO acc 0.4203 ≈ copy_prev 0.4096）。
+- **目标**：把 ADR-077 的 20 局冻结 eval 回放（5,017 步，v3 策略 on-policy 状态）交给 RuleBot 重标，与 bot 示范 20 局 + round1 重标 3,909 步 + round2 重标 4,648 步合成 **80 eps / 28,926 步**，v3 重训（80 折 LOO + final），再 20 局冻结 eval；过门不变 `frozen_split + det_median ≥ 30s + 环境完整性`。对照 ADR-077 23.4355s；注意离线 LOO 已趋平（≈copy_prev），若本轮在线仍不过门，建议不再盲目迭代同一配方。
+- **实现**：复用 ADR-077 已落地的可重复 `--bot-relabel-root`（`action="append"`），新增第三个 root；无生产代码改动。新增 `scripts/adr078_dagger_round3_smoke.py` 阶段 0 离线验收（本轮回放 20 局/5,017 步、v3 形状、标签与 RuleBot 重算一致、与原策略动作一致率低、三 roots 合计 60 局/13,574 步、参数/循环契约、旧证据 SHA256 不变）。
+- **训练**：`bc_train.py --bot-only --bot-root ./artifacts/adr071_rule_bot/sessions/eval_20ep --bot-relabel-root ./artifacts/adr075_obs_v3/sessions/eval_20ep --bot-relabel-root ./artifacts/adr076_dagger_v3/sessions/eval_20ep --bot-relabel-root ./artifacts/adr077_dagger_v3_round2/sessions/eval_20ep --obs-version v3 --out-dir ./artifacts/adr078_dagger_v3_round3 --device auto`（新根 `artifacts/adr078_dagger_v3_round3/`，不加 mask-velocity / prev-action）。
+- **评估与过门**：`eval_bc.py --ckpt artifacts/adr078_dagger_v3_round3/bc_policy.pt --episodes 20 --record --record-root artifacts/adr078_dagger_v3_round3/sessions/eval_20ep`，obs_version 自动读自 ckpt meta；`frozen_split + det_median ≥ 30s + escape additive=0 + all_fixed + 0 重连 + 0 nonfinite`。
+- **不做 / 硬约束**：不改 reward / `ent_coef` / 动作空间 / C# / 固定房 / 60s 截断 / S3 判据；不覆盖旧证据；不写 PPO；不自动进入 Stage C。
+
+**ADR-078 阶段 0 实施记录（2026-12-18）**：
+- **代码**：仅新增 `scripts/adr078_dagger_round3_smoke.py`（无生产代码变更）；`--bot-relabel-root` 已为可重复参数，直接追加第三个 root。
+- **离线验收**：**7/7 pass**（`artifacts/adr078_dagger_v3_round3/stage0_smoke.json`）：本轮重标 20 局 / **5,017 步**（= 源回放行数）、v3 形状 (4,64,64)/(16,)/(80,)、标签 0..8 且与 RuleBot 重算一致、与原策略动作一致率 **0.1933**、三 roots 合计 **60 局 / 13,574 步**（3,909 + 4,648 + 5,017）、可重复参数/循环契约、旧证据 SHA256 未变。
+- **数据**：bot 示范 14,352 步 + 三 roots 重标 13,574 步 = **80 eps / 28,926 步**。
+

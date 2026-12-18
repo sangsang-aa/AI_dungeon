@@ -4,7 +4,7 @@
 > 每次会话结束更新；新会话先读它，不要靠聊天记录回忆。
 
 - **更新时间**：2026-12-18
-- **当前阶段**：ADR-077 v3 离线 DAgger 第 2 轮已评估 **❌ 未过门**（`det_median=23.4355s`，较 ADR-076 19.3755s **+20.9%**，BC/蒸馏系列新高；门 ≥30s 差 6.56s；`death_rate=1.0`；LOO acc 0.4203 ≈ copy_prev 0.4096）；环境完整性全过。**无正在进行的任务**；下一步（第 3 轮 DAgger / 改架构或特征 / 收尾归档）待用户定。规则 bot 仍是唯一过门交付。
+- **当前阶段**：ADR-077 `det_median=23.4355s`（+20.9%，BC 系列新高；❌ 未过 30s 门；LOO 0.4203 ≈ copy_prev 0.4096）。用户指示「再跑一轮」→ **ADR-078 v3 离线 DAgger 第 3 轮**：阶段 0 ✅ 7/7（重标 5,017 步，一致率 0.1933），数据 80 eps / 28,926 步，训练待启动（新根 `artifacts/adr078_dagger_v3_round3/`），之后 20 局冻结 eval。规则 bot 仍是唯一过门交付。
 - **一句话**：P3/P4/固定房 ✅；S3 固定房 move-only 收口 = 规则 bot 20/20 局 60s（ADR-071，`bot_pass=true`）作为最终下界/交付；PPO（ADR-057/059/062）与 BC/DAgger/蒸馏（ADR-067/068/069/072/073/075/076/077，最高 23.4355s）均未过门并归档；ADR-070 速度照抄捷径是 BC 失败的根因；Stage C 不批准，不调 reward/`ent_coef`。
 
 - **ADR-061 Stage B 重跑（2026-12-18）**：环境正常，20 局 eval 完整落盘；表面指标 `det_median=17.535s`（基线 +0.46% / 几何版 +0.11%）、总命中 97→99，`det_mean=17.3148s`、`death_rate=1.0`。同口径回放发现**威胁评分在实机恒为零**：raw obs 的 `projectiles={"items":[...]}` / `room.enemies` 与 `_point_threat()` 的 list 假设不符，1015 行原本可见弹幕风险全部丢失；因此本轮 **INVALID / INCONCLUSIVE**，不能解释为“威胁策略失败”，也不启动 Stage C。已写 ADR-062 Stage 0/A′ ✅、Stage B′ ❌ 未过门（威胁语义生效但总命中未降、det_median +15.76%<+30%）；未改生产代码 / reward / obs / C# / DLL / 训练。证据 `artifacts/adr061_threat_aware/adr061_stage_b_threat_diagnosis.json`。

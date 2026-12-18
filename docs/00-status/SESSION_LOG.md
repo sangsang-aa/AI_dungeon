@@ -1415,3 +1415,9 @@
 - 训练 `vb4ZxR`（49m52s）：60 eps / 22,909 步（bot 14,352 + 重标 8,557）、`--obs-version v3`；LOO 60 折 acc mean 0.4203 / median 0.409、macro-F1 0.3028（ADR-076 0.4092/0.357、0.2773）；copy_prev 0.4096；final 12 epochs、train-fit 0.5099 → `artifacts/adr077_dagger_v3_round2/bc_policy.pt`。
 - 评估 `5E3GL8`：`det_median=23.4355s`（ADR-076 19.3755s，+20.9%；门 ≥30s ❌ 差 6.56s）、`det_mean=23.839s`、`det_max=30.618s`、`det_move_entropy=2.0341`、`smp_mean=17.5253s`、`smp_max=26.727s`、`det_smp_ratio=1.3603`、`death_rate=1.0`、env 完整性全过（5,017 步/0 重连/0 NaN/roll 0）→ `bc_pass=false`；回放 `sessions/eval_20ep/20261218_182022_408217/`。
 - 结论：连续两轮 v3 离线 DAgger 提升（14.658→19.376→23.436s），离线 LOO 收益趋平且仅 ≈copy_prev；仍全死亡，离 30s 门差 6.56s；未改 reward/`ent_coef`/动作空间/C#/判据；未写 PPO。
+
+## 2026-12-18 ADR-078 v3 离线 DAgger 第 3 轮（阶段 0 ✅，训练待启动）
+- 用户指示「再跑一轮」；复用可重复 `--bot-relabel-root` 追加 ADR-077 的 20 局 eval 回放（5,017 步）由 RuleBot 重标；三 roots 合计 60 局 / 13,574 步，训练数据 80 eps / 28,926 步（bot 14,352 + 重标 13,574）。
+- 新增 `scripts/adr078_dagger_round3_smoke.py` → 7/7（`artifacts/adr078_dagger_v3_round3/stage0_smoke.json`）：重标 20 局/5,017 步、v3 形状、标签与 RuleBot 一致、与原策略动作一致率 0.1933、旧证据 SHA256 未变。
+- 阶段 1 训练待启动（80 折 LOO + final，新根 `artifacts/adr078_dagger_v3_round3/`），完成后跑 20 局冻结 eval 与 ADR-077 23.4355s 对比。
+
