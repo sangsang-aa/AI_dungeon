@@ -1988,3 +1988,16 @@
 - **20 局冻结 eval**（`9aKWuh`，2m32s，`artifacts/adr072_distill/bc_eval_20ep.json`，回放 `sessions/eval_20ep/`）：`det_median=12.162s`（门 ≥30s ❌）、`det_mean=12.2704s`、`det_max=15.893s`、`det_move_entropy=1.7096`；`smp_mean=14.4152s`、`smp_max=16.179s`、`smp_move_entropy=1.9037`；`death_rate=1.0`、`det_smp_ratio=0.8512`；环境完整性全过（frozen_split、escape=0 additive、fixed、0 重连、0 NaN、roll=0）→ `bc_pass=false`。
 - **形态**：不再 idle 锁死（20 局 0 idle 步、8 方向都用、8–9 moves），但只是“大致会动”，不会精细避弹：`bullet<1.5m` 时仍会撞弹；在 101–185 步（8–16s）内死亡。离线 LOO 0.305 / train-fit 0.43 说明单帧 obs（且速度列被遮蔽）下网络只学到部分 bot 规则（动作边界依赖弹幕 TTI×位置/墙净空等细粒度组合，hysteresis prev_move 也不可观测）。
 - **可行的下一步信号**：RuleBot 可以直接读取蒸馏策略回放重建的 raw（`reconstruct_raw`）并打标签；在蒸馏 eval 回放前 3 局 432 步上，RuleBot 与蒸馏策略动作一致率仅 **10.4%**（bot 方向分布 1:23/2:31/3:48/4:76/5:149/6:70/7:20/8:9）→ 存在大量可纠正状态，适合**离线 DAgger 重标**（用 on-policy 回放 + RuleBot 标签重训），不必再等实时手操。
+
+---
+
+## ADR-073 离线 DAgger 重标：用 RuleBot 给蒸馏策略的 on-policy 回放打标签（已批准方向，实施中）
+
+- **日期**：2026-12-18　**状态**：用户选定「离线 DAgger 重标」；实施中。前置：ADR-071 规则 bot（`bot_pass=true`）、ADR-072 蒸馏（LOO 0.3052、20 局 `det_median=12.162s`；RuleBot 与蒸馏策略在其回放上一致率仅 10.4%）。
+- **目标**：不重跑实机、不做人工纠正——用蒸馏策略自己访问到的状态（ADR-072 的 20 局冻结 eval 回放）作为 DAgger 聚合状态集，由 RuleBot 重新打标签，与 20 局 bot 示范合并重训（仍遮蔽速度列），看能否补上单帧离线拟合不到的避弹边界。
+- **数据（阶段 0）**：
+  - bot 示范：`artifacts/adr071_rule_bot/sessions/eval_20ep`（20 局，14,352 步，`load_bot_dataset`）。
+  - DAgger 重标：`artifacts/adr072_distill/sessions/eval_20ep`（20 局策略 on-policy 回放，约 3k 步）；`bc_data.load_bot_relabel_dataset(root)` 用 `reconstruct_raw(row)` + `RuleBot` 逐局重新计算标签（标签 = RuleBot 在该状态的 Dir8，不是原策略动作），不覆盖原回放。
+- **训练（阶段 1）**：`bc_train.py --bot-only --bot-root <bot demos> --bot-relabel-root <ADR-072 eval_20ep> --mask-velocity --out-dir artifacts/adr073_dagger_offline --device auto`；数据集 = bot 示范 + 重标 episode（约 40 episodes / ~17k 步）；结构/超参沿用（`EtgFeaturesExtractor(256)` + 9 类头、plain CE、LOO 全部 episode、final 全量），不加 prev-action；新根 `artifacts/adr073_dagger_offline/`，不覆盖旧证据。
+- **评估与过门（阶段 2）**：`eval_bc.py --ckpt artifacts/adr073_dagger_offline/bc_policy.pt --episodes 20`，过门不变：`frozen_split + det_median ≥ 30s + 环境完整性`。若仍不过门，可再迭代一轮（把新 eval 回放加入重标集合）或按用户决策收尾。
+- **不做 / 硬约束**：不改 reward / `ent_coef` / 环境 obs 空间 / 动作空间 / C# / 固定房 / 60s 截断 / S3 判据；不覆盖旧证据；不写 PPO；不自动进入 Stage C。
