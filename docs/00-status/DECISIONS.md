@@ -1977,3 +1977,8 @@
   - 新根 `artifacts/adr072_distill/`（`bc_policy.pt` / `bc_train_evidence.json`），不覆盖 ADR-067~071 旧证据。
 - **评估与过门（阶段 3）**：`eval_bc.py --ckpt artifacts/adr072_distill/bc_policy.pt --episodes 20 --out artifacts/adr072_distill/bc_eval_20ep.json --record --record-root artifacts/adr072_distill/sessions/eval_20ep`；过门不变：`frozen_split + det_median ≥ 30s + 环境完整性`；同时报 `smp_mean`、动作熵、贴墙/命中。
 - **不做 / 硬约束**：不改 reward / `ent_coef` / 环境 obs 空间 / 动作空间 / C# / 固定房 / 60s 截断 / S3 判据；不覆盖旧证据；不写 PPO；不自动进入 Stage C；若蒸馏未过门如实归档，方向另行批准。
+
+**ADR-072 实施记录（2026-12-18）**：
+- **代码**：`bc_data.py` 新增 `VELOCITY_SCALAR_COLS=(11,12,13)`、`mask_velocity(episodes)`（复制并清零 vx/vy/speed，不改其他列/不改输入）、`load_bot_dataset(bot_root)`（读 `episode_*.jsonl`，标签 `action[0]` ∈0..8，重建 `pack_obs`）；`bc_train.py` 新增 `--bot-root` / `--bot-only` / `--mask-velocity`（bot-only 跳过 human/dagger 与 warmup 重标；ckpt 与 evidence 写 `mask_velocity`/`bot_only`/`bot_steps`）；`eval_bc.py` 按 ckpt meta `mask_velocity` 自动在推理前清零同一三列（`rays` 保留弹幕 dx,dy,vx,vy）。
+- **阶段 0 离线验收**：新增 `scripts/adr072_distill_smoke.py` → **5/5 pass**（`artifacts/adr072_distill/stage0_smoke.json`：bot 数据集 20 局/步数、obs 形状与有限性、动作 0..8、速度列遮蔽只动 11–13 且不改输入、train/eval 脚本契约、旧证据 SHA256 不变）；回归 adr070 12/12、adr067 13/13、adr065 16/16、rule_bot 9/9、unittest 18/18。
+- **训练**：`bc_train.py --bot-only --bot-root ./artifacts/adr071_rule_bot/sessions/eval_20ep --mask-velocity --out-dir ./artifacts/adr072_distill --device auto` 运行中（20 折 LOO + final）；结果待落盘。

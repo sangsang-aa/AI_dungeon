@@ -32,14 +32,17 @@ sys.path.insert(0, str(ROOT / "python"))
 from etg_gym.bc_data import (  # noqa: E402
     DEFAULT_HUMAN_CONSTANTS,
     N_ACTIONS,
+    VELOCITY_SCALAR_COLS,
     add_prev_action_feature,
     classification_report,
     copy_prev_baseline,
     flatten_episodes,
     leave_one_out,
+    load_bot_dataset,
     load_dagger_corrections,
     load_dataset,
     majority_baseline,
+    mask_velocity,
     relabel_warmup_idle,
 )
 from etg_gym.obs import GRID_CHANNELS, GRID_SIZE, RADAR_CELLS  # noqa: E402
@@ -227,25 +230,58 @@ def main() -> int:
     ap.add_argument("--extra-dagger-root", type=Path, default=None,
                     help="ADR-070: DAgger session root; only human_takeover rows are "
                          "appended as correction episodes (label = human_move)")
+    ap.add_argument("--bot-root", type=Path, default=None,
+                    help="ADR-072: rule-bot demo root (episode_*.jsonl with action=[move,0])")
+    ap.add_argument("--bot-only", action="store_true",
+                    help="ADR-072: distill from bot demos only (skip human sessions)")
+    ap.add_argument("--mask-velocity", action="store_true",
+                    help="ADR-072: zero player velocity scalars (vx, vy, speed) in BC inputs")
     args = ap.parse_args()
 
+    if args.bot_only and args.bot_root is None:
+        raise SystemExit("[bc_train] --bot-only requires --bot-root")
+    if args.bot_only and args.mask_velocity is False:
+        print("[bc_train] warning: ADR-072 bot distillation without --mask-velocity "
+              "keeps the ADR-070 velocity shortcut risk", file=sys.stderr)
+
     device = resolve_device(args.device)
-    episodes = load_dataset(args.sessions_root)
-    if len(episodes) < 3:
-        raise SystemExit(f"[bc_train] need at least 3 human episodes, found {len(episodes)}")
     relabeled_steps = 0
-    if args.relabel_warmup_idle:
-        episodes, relabeled_steps = relabel_warmup_idle(episodes)
-        print(f"[bc_train] ADR-068 relabeled leading warmup-idle steps: {relabeled_steps}")
     dagger_steps = 0
     dagger_episodes = 0
-    if args.extra_dagger_root is not None:
-        corrections = load_dagger_corrections(args.extra_dagger_root)
-        dagger_episodes = len(corrections)
-        dagger_steps = sum(int(ep["steps"]) for ep in corrections)
-        episodes = episodes + corrections
-        print(f"[bc_train] ADR-070 dagger corrections: {dagger_episodes} episodes "
-              f"{dagger_steps} human-takeover steps from {args.extra_dagger_root}")
+    bot_episodes = 0
+    bot_steps = 0
+    if args.bot_only:
+        episodes = load_bot_dataset(args.bot_root)
+        bot_episodes = len(episodes)
+        bot_steps = sum(int(ep["steps"]) for ep in episodes)
+        print(f"[bc_train] ADR-072 bot-only dataset: {bot_episodes} episodes "
+              f"{bot_steps} steps from {args.bot_root}")
+    else:
+        episodes = load_dataset(args.sessions_root)
+        if len(episodes) < 3:
+            raise SystemExit(f"[bc_train] need at least 3 human episodes, found {len(episodes)}")
+        if args.relabel_warmup_idle:
+            episodes, relabeled_steps = relabel_warmup_idle(episodes)
+            print(f"[bc_train] ADR-068 relabeled leading warmup-idle steps: {relabeled_steps}")
+        if args.extra_dagger_root is not None:
+            corrections = load_dagger_corrections(args.extra_dagger_root)
+            dagger_episodes = len(corrections)
+            dagger_steps = sum(int(ep["steps"]) for ep in corrections)
+            episodes = episodes + corrections
+            print(f"[bc_train] ADR-070 dagger corrections: {dagger_episodes} episodes "
+                  f"{dagger_steps} human-takeover steps from {args.extra_dagger_root}")
+        if args.bot_root is not None:
+            bot_eps = load_bot_dataset(args.bot_root)
+            bot_episodes = len(bot_eps)
+            bot_steps = sum(int(ep["steps"]) for ep in bot_eps)
+            episodes = episodes + bot_eps
+            print(f"[bc_train] ADR-072 bot demos appended: {bot_episodes} episodes "
+                  f"{bot_steps} steps from {args.bot_root}")
+    if len(episodes) < 3:
+        raise SystemExit(f"[bc_train] need at least 3 episodes, found {len(episodes)}")
+    if args.mask_velocity:
+        episodes = mask_velocity(episodes)
+        print(f"[bc_train] ADR-072 mask-velocity on: scalars {VELOCITY_SCALAR_COLS} zeroed")
     prev_action_feature = bool(args.prev_action_feature)
     if prev_action_feature:
         episodes = add_prev_action_feature(episodes)
@@ -344,6 +380,9 @@ def main() -> int:
         "prev_action_feature": bool(prev_action_feature),
         "idle_weight": float(idle_weight),
         "relabel_warmup_idle": bool(args.relabel_warmup_idle),
+        "mask_velocity": bool(args.mask_velocity),
+        "bot_only": bool(args.bot_only),
+        "bot_steps": int(bot_steps),
         "constants": DEFAULT_HUMAN_CONSTANTS,
         "final_epochs": int(final_epochs),
         "train_steps": total_steps,
@@ -401,6 +440,12 @@ def main() -> int:
                                   if args.extra_dagger_root is not None else None),
             "dagger_episodes": int(dagger_episodes),
             "dagger_steps": int(dagger_steps),
+            "bot_root": (str(args.bot_root) if args.bot_root is not None else None),
+            "bot_only": bool(args.bot_only),
+            "bot_episodes": int(bot_episodes),
+            "bot_steps": int(bot_steps),
+            "mask_velocity": bool(args.mask_velocity),
+            "masked_scalar_cols": list(VELOCITY_SCALAR_COLS) if args.mask_velocity else [],
         },
         "tcp_used": False,
         "game_control_used": False,

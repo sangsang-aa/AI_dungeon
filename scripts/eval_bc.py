@@ -27,7 +27,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "python"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from etg_gym.bc_data import N_ACTIONS, compute_bc_verdict  # noqa: E402
+from etg_gym.bc_data import (  # noqa: E402
+    N_ACTIONS,
+    VELOCITY_SCALAR_COLS,
+    compute_bc_verdict,
+)
 from etg_gym.env import EtgGymEnv  # noqa: E402
 from etg_gym.recorder import SessionRecorder  # noqa: E402
 from etg_gym.telemetry import Telemetry  # noqa: E402
@@ -127,6 +131,7 @@ def main() -> int:
     env = build_env(args)
     records: list[dict[str, Any]] = []
     prev_action_feature = bool(meta.get("prev_action_feature", False))
+    mask_velocity = bool(meta.get("mask_velocity", False))
     try:
         for index in range(int(args.episodes)):
             deterministic = bool(index % 2 == 0) if not args.deterministic else True
@@ -146,12 +151,19 @@ def main() -> int:
             escape_source = "unavailable"
             arena_fixed = False
             for _ in range(MAX_EVAL_STEPS):
-                if prev_action_feature:
+                # ADR-072: mask player velocity columns when the checkpoint was
+                # trained with --mask-velocity (same transform as training).
+                if mask_velocity or prev_action_feature:
+                    scalars = np.asarray(obs["scalars"], dtype=np.float32).copy()
+                    if mask_velocity:
+                        for col in VELOCITY_SCALAR_COLS:
+                            if 0 <= col < scalars.shape[-1]:
+                                scalars[col] = 0.0
+                    if prev_action_feature:
+                        scalars = np.concatenate([scalars, prev_onehot])
                     model_obs = {
                         "grid": obs["grid"],
-                        "scalars": np.concatenate(
-                            [np.asarray(obs["scalars"], dtype=np.float32), prev_onehot]
-                        ),
+                        "scalars": scalars,
                         "rays": obs["rays"],
                     }
                 else:
@@ -282,6 +294,7 @@ def main() -> int:
         "model_meta": {k: meta.get(k) for k in (
             "final_epochs", "train_steps", "train_episodes", "features_dim",
             "scalar_dim", "prev_action_feature", "idle_weight", "relabel_warmup_idle",
+            "mask_velocity", "bot_only", "bot_steps",
         )},
     }
     verdict = compute_bc_verdict(payload)

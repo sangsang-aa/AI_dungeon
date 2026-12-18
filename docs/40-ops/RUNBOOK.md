@@ -1056,3 +1056,32 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_deploy.ps1
 （bot 确定性；“smp” 槽位跑同一确定性策略，payload 已声明。）单局探针 `--episodes 1` 已 60.0s / 受 0.5 伤害 / 8 方向。
 
 **禁止**：不改 reward / `ent_coef` / obs 空间 / 动作空间 / C# / 固定房 / 60s 截断 / S3 判据；不覆盖旧证据；不做蒸馏/BC 重训；不自动进入 Stage C。
+
+---
+
+## 36. ADR-072 规则 bot 蒸馏（2026-12-18，实施中）
+
+**数据**：ADR-071 的 20 局 bot 回放 `artifacts/adr071_rule_bot/sessions/eval_20ep/`（`load_bot_dataset`，标签 = `action[0]`）；不覆盖旧证据。
+
+**阶段 0 离线 smoke**：
+```bash
+./.venv/Scripts/python.exe ./scripts/adr072_distill_smoke.py
+```
+→ 5/5，`artifacts/adr072_distill/stage0_smoke.json`。
+
+**训练（bot-only + 速度遮蔽，20 折 LOO + final）**：
+```bash
+./.venv/Scripts/python.exe ./scripts/bc_train.py --bot-only \
+  --bot-root ./artifacts/adr071_rule_bot/sessions/eval_20ep \
+  --mask-velocity --out-dir ./artifacts/adr072_distill --device auto
+```
+（训练与推理都清零 scalars 11–13 `vx/vy/speed`；`rays` 保留弹幕 `dx,dy,vx,vy`；不加 prev-action。）
+
+**20 局冻结 eval（与之前同门：`frozen_split + det_median ≥ 30s + 环境完整性`）**：
+```bash
+./.venv/Scripts/python.exe ./scripts/eval_bc.py \
+  --ckpt ./artifacts/adr072_distill/bc_policy.pt --episodes 20 \
+  --out ./artifacts/adr072_distill/bc_eval_20ep.json \
+  --record --record-root ./artifacts/adr072_distill/sessions/eval_20ep --device cuda
+```
+**禁止**：不改 reward / `ent_coef` / obs 空间 / 动作空间 / C# / 固定房 / 60s 截断 / S3 判据；不写 PPO；不自动进入 Stage C。

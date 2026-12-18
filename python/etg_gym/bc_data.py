@@ -32,6 +32,10 @@ import numpy as np
 from .obs import pack_obs
 
 N_ACTIONS = 9  # move-only Dir8 0..8 (ADR-055)
+# ADR-072: scalar indices holding the player's own velocity (vx/10, vy/10,
+# speed/10). BC masks these at train + inference time to remove the ADR-070
+# "copy current velocity" shortcut; bullet velocities stay in `rays`.
+VELOCITY_SCALAR_COLS: tuple[int, ...] = (11, 12, 13)
 N_EPISODES_GATE = 5
 MIN_SUCCESSES = 3
 MAX_FAILURES = 2
@@ -220,6 +224,78 @@ def load_dagger_corrections(
             "file": path.name,
             "kind": "dagger",
             "source_steps": len(rows),
+            "steps": len(actions),
+            "obs": {
+                "grid": np.stack(grids).astype(np.float32),
+                "scalars": np.stack(scalars).astype(np.float32),
+                "rays": np.stack(rays).astype(np.float32),
+            },
+            "actions": np.asarray(actions, dtype=np.int64),
+        })
+    return episodes
+
+
+def mask_velocity(episodes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """ADR-072: zero player-velocity scalars (vx, vy, speed) in BC inputs.
+
+    Returns copied episode dicts; the input episodes are not mutated. Shapes
+    stay unchanged (scalar_dim=20); bullet velocities remain observable via
+    the packed ``rays`` (dx, dy, vx, vy of the 8 nearest projectiles).
+    """
+    out: list[dict[str, Any]] = []
+    for ep in episodes:
+        scalars = np.asarray(ep["obs"]["scalars"], dtype=np.float32).copy()
+        for col in VELOCITY_SCALAR_COLS:
+            if 0 <= col < scalars.shape[1]:
+                scalars[:, col] = 0.0
+        obs = dict(ep["obs"])
+        obs["scalars"] = scalars
+        new_ep = dict(ep)
+        new_ep["obs"] = obs
+        out.append(new_ep)
+    return out
+
+
+def load_bot_dataset(
+    bot_root: Path | str,
+    constants: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    """ADR-072: load rule-bot demonstration episodes as obs arrays + move labels.
+
+    Labels come from ``row["action"][0]`` (move-only [move, 0] recorded by
+    eval_rule_bot.py); no human fields are required.
+    """
+    episodes: list[dict[str, Any]] = []
+    for path in episode_files(bot_root):
+        rows = [
+            json.loads(line)
+            for line in path.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        if not rows:
+            continue
+        grids: list[np.ndarray] = []
+        scalars: list[np.ndarray] = []
+        rays: list[np.ndarray] = []
+        actions: list[int] = []
+        for row in rows:
+            action = row.get("action")
+            if not isinstance(action, (list, tuple)) or not action:
+                continue
+            move = int(action[0])
+            if not (0 <= move < N_ACTIONS):
+                continue
+            obs = reconstruct_obs(row, constants)
+            grids.append(obs["grid"])
+            scalars.append(obs["scalars"])
+            rays.append(obs["rays"])
+            actions.append(move)
+        if not actions:
+            continue
+        episodes.append({
+            "session": path.parent.name,
+            "file": path.name,
+            "kind": "bot",
             "steps": len(actions),
             "obs": {
                 "grid": np.stack(grids).astype(np.float32),

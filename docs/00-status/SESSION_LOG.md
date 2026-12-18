@@ -1363,3 +1363,7 @@
 - 阶段 0：`rule_bot_smoke.py` 9/9 → `artifacts/adr071_rule_bot/stage0_smoke.json`；单局探针 60.0s/0.5 伤害/8 方向/roll 0/714 步。
 - 20 局冻结 eval（`lYGkC5`，10m07s，`artifacts/adr071_rule_bot/bot_eval_20ep.json`，回放 `sessions/eval_20ep/`）：20/20 局 `timeout 60.0s`、`death_rate=0.0`、`mean_damage=0.725`（最大累计伤害 1.5）、`det_median=det_mean=60.0`、`det_move_entropy=2.045`、`roll=0`、`escape=0 additive`、`all_episodes_fixed=true`、`reconnects=0`、`nonfinite=0`、`frozen_split=true` → `bot_pass=true`。
 - 提交 `2a0cd7b`；未改 reward/`ent_coef`/obs/动作空间/C#/判据；未覆盖旧证据；未做蒸馏/BC。
+
+## 2026-12-18 ADR-072 bot 蒸馏实施（训练中）
+- 用户选择「用 bot 做示范/蒸馏」；新增 `bc_data.mask_velocity/load_bot_dataset`、`bc_train --bot-root/--bot-only/--mask-velocity`、`eval_bc` 按 meta 自动遮蔽速度列、`adr072_distill_smoke.py` 5/5 pass（`artifacts/adr072_distill/stage0_smoke.json`）；回归全绿。
+- 数据：ADR-071 的 20 局 bot 回放（`artifacts/adr071_rule_bot/sessions/eval_20ep/20261218_115034_700346/`，14352 步）；训练 `e63cjy` 运行中（20 折 LOO + final），输出新根 `artifacts/adr072_distill/`。
