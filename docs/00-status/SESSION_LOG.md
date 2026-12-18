@@ -1302,3 +1302,11 @@
 - **BC 代码**：`python/etg_gym/bc_data.py`、`scripts/bc_train.py`、`scripts/eval_bc.py`、`scripts/adr067_bc_smoke.py`（10/10）；`adr065` smoke 16/16、`human_demo` smoke 9/9、unittest 18/18 回归通过。
 - **BC 训练**：LOO acc mean 0.9691（min 0.9467 / max 0.9848）、macro-F1 0.9341、non-idle acc 0.9663；基线 majority 0.3606 / copy_prev 0.768；final model 22 epochs、941,961 params、train-fit 0.9772 → `artifacts/adr067_bc/bc_policy.pt`。
 - **在线评估**：已启动 `eval_bc.py --episodes 20`（10 det + 10 smp，冻结 split，`bc_eval_20ep.json`），结果待落盘。
+
+## 2026-12-18 ADR-067 阶段 3 BC 20 局评估 ❌ 未过门（出生点 idle 吸引子）
+
+- **命令**：`eval_bc.py --episodes 20 --out artifacts/adr067_bc/bc_eval_20ep.json --record`；20 局（10 det + 10 smp）frozen_split=true，2m05s。
+- **结果**：`det_median=9.857s`、`det_mean=9.8986s`、`smp_mean=12.1695s`、`death_rate=1.0`、`det_move_entropy=0.0`、`smp_move_entropy=0.3637`、`det_smp_ratio=0.8134`；环境完整性全过（escape=0 additive、fixed、0 reconnect、0 NaN、roll=0）；`bc_gate_checks.det_median_ge_30s=false` → **bc_pass=false**。
+- **形态**：10 局 det 全是从首帧起 `move=0` 直到死亡；ep1 回放 120 步全 (0,0)、玩家钉在出生点，伤害 2.5 后死亡。
+- **诊断**：出生点 <0.25m 训练样本 178/180 是 idle（ep1 84 步 + ep6 124 步 warmup idle）；出生点 obs 上模型 P(idle)=0.996；离线 LOO 0.9691 未暴露 rollout 分布偏移。sealed/invuln 差异敏感性测试无影响。
+- **下一步**：待用户决定修复方向（先做了 warmup 重标/trim 的离线对照实验）。

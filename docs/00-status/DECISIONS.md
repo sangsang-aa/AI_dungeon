@@ -1806,3 +1806,10 @@
 - **阶段 1 代码**：`python/etg_gym/bc_data.py`（回放→raw→`obs.pack_obs` 重建、数据集、LOO、指标/基线、verdict）；`scripts/bc_train.py`（`EtgFeaturesExtractor(256)` + 9 类头、plain CE、LOO 10 折、最终模型全量训练）；`scripts/adr067_bc_smoke.py`（**10/10 pass**，`artifacts/adr067_bc/stage0_smoke.json`）。
 - **阶段 1 训练结果**（`artifacts/adr067_bc/bc_train_evidence.json`，GPU）：LOO acc mean **0.9691** / median 0.9686 / min 0.9467 / max 0.9848；macro-F1 mean 0.9341 / median 0.9532；non-idle acc mean 0.9663。基线：多数类 0.3606、复制上一动作 0.768。最终模型 22 epochs（LOO best_epoch 中位数），params 941,961，train-fit acc 0.9772 → `artifacts/adr067_bc/bc_policy.pt`。
 - **阶段 3 在线评估**：`scripts/eval_bc.py`（20 局冻结 = 10 det + 10 smp；det=argmax，smp=softmax 采样；过门 `det_median ≥ 30s` + 环境完整性）。正在跑 → `bc_eval_20ep.json`，结论待落盘。
+
+**ADR-067 阶段 3 在线评估结果（2026-12-18，❌ bc_pass=false）**：
+- `eval_bc.py --ckpt artifacts/adr067_bc/bc_policy.pt --episodes 20`（10 det + 10 smp，frozen_split=true；`artifacts/adr067_bc/bc_eval_20ep.json`，回放 `sessions/eval_20ep/20261218_102116_002217/`）。
+- **指标**：`det_median=9.857s`（门 ≥30s ❌）、`det_mean=9.8986s`、`det_min=8.804s`、`det_max=11.268s`、`det_move_entropy=0.0`；`smp_mean=12.1695s`、`smp_median=11.725s`、`smp_max=19.239s`、`smp_move_entropy=0.3637`；`death_rate=1.0`；`det_smp_ratio=0.8134`；`room_escape_count=0`、`escape_source=additive`、`all_episodes_fixed=true`、`reconnects=0`、`nonfinite_obs_fields=0`、`roll=0`。
+- **失败形态**：**10 局 det 全部从第 1 帧就输出 `move=0`（idle）并保持到死亡**（每局 moves={'0':120..155}，ep1 回放 120 步全是 (0,0)，玩家钉在出生点）；smp 也是 idle 为主、最多 8 个不同动作，同样全部死亡。
+- **根因（数据侧）**：人类数据中 **出生点附近（<0.25m）的样本几乎全是 idle**（180 行里 178 行 action=0，仅 1 行 6、1 行 7）——来自 ep1 开局 84 步、ep6 开局 124 步的“人类还没开始操作”的 warmup idle；模型在出生点 obs 上给 idle 概率 0.996，确定性 argmax 锁死。离线 LOO 准确率 96.9% 只是“沿人类轨迹教师强制”的指标，**没暴露自由 rollout 下的分布偏移 + 出生点 idle 吸引子**。次要差异：`room.sealed`/`invuln` 标量在重建与实机间不一致，但敏感性实验显示不影响预测（flip 后 acc 0.977→0.976）。
+- **判定**：BC 阶段不过门；不调 reward/`ent_coef`；下一步待用户选择修复方向（清洗/重标 warmup idle、DAgger、或其它）。
