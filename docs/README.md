@@ -1,7 +1,7 @@
 # 文档导航
 
 > **先看根目录 `START_HERE.md`（当前唯一入口）**；本文件只做完整目录与旧路径映射。
-> 2026-12-18 更新：按**功能**分层；P3/P4、固定房（ADR-050）、S3 重训 100k（ADR-051）与启动快捷键（ADR-052）均为历史完成项；ADR-062 B′ 部分改善但 `pass=false`；ADR-063 确定 human demonstration 方向；**ADR-064 阶段 0 离线 ✅ / 实机 ❌ INVALID**（焦点互斥 + TCP 强制输入覆盖 + 黑屏复现，两局全零动作作废）；**ADR-065「C# 侧采集真人输入」已批准并完成阶段 0 离线（13/13）**，DLL 已编译待部署、待实机 Stage 1/2。Stage C 冻结。详见 `docs/20-tasks/S3-human-demo.md`、`STATE.md` / `NEXT.md` / `DECISIONS.md` ADR-055~065；RUNBOOK §28~32 已同步。
+> 2026-12-18 收尾更新：P3/P4/固定房均为历史完成项；**S3 固定房 move-only 已收口（ADR-074）——唯一过门策略为 ADR-071 规则/启发式 bot（20/20 局 60.0s、0 死亡、`bot_pass=true`）**；PPO（ADR-057/059/062）与 BC/DAgger/蒸馏（ADR-067/068/069/072/073）均未过门并归档；无进行中任务，Stage C 冻结。详见 `DECISIONS.md` ADR-055~074、`STATE.md`、`NEXT.md`、`docs/40-ops/RUNBOOK.md` §28~38。
 > 历史记录里出现的旧路径，按本文末尾的映射表查找。
 
 ---

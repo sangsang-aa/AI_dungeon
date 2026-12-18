@@ -1114,3 +1114,21 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_deploy.ps1
   --record --record-root ./artifacts/adr073_dagger_offline/sessions/eval_20ep --device cuda
 ```
 **禁止**：不改 reward / `ent_coef` / obs 空间 / 动作空间 / C# / 固定房 / 60s 截断 / S3 判据；不覆盖旧证据；不写 PPO；不自动进入 Stage C。
+
+---
+
+## 38. S3 固定房 move-only 收尾与复现索引（2026-12-18，ADR-074）
+
+**最终交付**：规则/启发式 bot（`python/etg_gym/rule_bot.py` + `scripts/eval_rule_bot.py`）。
+- 离线 smoke：`./.venv/Scripts/python.exe ./scripts/rule_bot_smoke.py` → 9/9，`artifacts/adr071_rule_bot/stage0_smoke.json`。
+- 20 局冻结 eval（可复现）：
+```bash
+./.venv/Scripts/python.exe ./scripts/eval_rule_bot.py --episodes 20 \
+  --out ./artifacts/adr071_rule_bot/bot_eval_20ep.json \
+  --record --record-root ./artifacts/adr071_rule_bot/sessions/eval_20ep
+```
+→ 20/20 局 60.0s、`death_rate=0.0`、`mean_damage=0.725`、`det_median=60.0`、roll=0、escape=0、fixed、0 重连/0 NaN、`bot_pass=true`。
+
+**归档负结果索引**：`DECISIONS.md` ADR-057/059/062（PPO）、ADR-067/068/069（BC）、ADR-070（速度捷径诊断）、ADR-072（蒸馏 12.162s）、ADR-073（离线 DAgger 14.384s）；最新收尾决定见 ADR-074。
+
+**状态**：无进行中任务、无训练/评估运行中；Stage C 冻结；不改 reward / `ent_coef` / obs 空间 / 动作空间 / C# / 固定房 / 60s 截断 / S3 判据；如重启学习路线需新 ADR。

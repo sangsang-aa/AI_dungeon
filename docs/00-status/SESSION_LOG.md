@@ -1381,3 +1381,8 @@
 - 训练 `CbiN41`（34m07s）：40 eps / 17,528 步（bot 14352 + 重标 3176）、`--mask-velocity`；LOO 40 折 acc 0.4325（median 0.3533）、macro-F1 0.2784；final 14 epochs、train-fit 0.4630 → `artifacts/adr073_dagger_offline/bc_policy.pt`。
 - 评估 `Ci0AvN`（2m48s）：`det_median=14.384s`（ADR-072 12.162s，+18.3%）、`det_mean=14.8404s`、`det_max=22.771s`、`det_move_entropy=1.9138`、`smp_mean=14.8805s`、`death_rate=1.0`、env 完整性全过 → `bc_pass=false`。
 - 结论：离线 DAgger 有提升但不达标；未改 reward/`ent_coef`/obs/动作空间/C#/判据；未写 PPO。
+
+## 2026-12-18 ADR-074 S3 固定房 move-only 收尾（用户决定）
+- 用户选择「规则 bot 收尾归档」：以 ADR-071 规则 bot（20/20 局 60.0s、0 死亡、`mean_damage=0.725`、`det_median=60.0`、`bot_pass=true`）作为 S3 固定房 move-only 最终下界/交付；PPO（ADR-057/059/062）、BC（ADR-067/068/069）、DAgger（ADR-070）、蒸馏（ADR-072）、离线 DAgger（ADR-073）全部归档负结果（证据保留、未覆盖）。
+- 更新 `DECISIONS.md` 新增 ADR-074；同步 `STATE.md`（顶部当前阶段/一句话 + 最终结论 + 看板 ADR-065~074 行）、`NEXT.md`（无进行中任务/归档索引）、`START_HERE.md`（路径链与当前状态）、`docs/README.md` 顶部状态、`RUNBOOK.md` §38。
+- 无进行中任务、无训练/评估运行中；未改 reward/`ent_coef`/obs/动作空间/C#/判据；未训练；`.workbuddy/` 未提交。

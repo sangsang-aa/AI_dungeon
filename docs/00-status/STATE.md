@@ -4,10 +4,19 @@
 > 每次会话结束更新；新会话先读它，不要靠聊天记录回忆。
 
 - **更新时间**：2026-12-18
-- **当前阶段**：ADR-071 规则 bot ✅（20/20 局 60s、`bot_pass=true`）；ADR-072 蒸馏 ❌（12.162s）→ **ADR-073 离线 DAgger 重标仍 ❌但提升**：LOO 40 折 0.4325（重标折 0.39–0.78），20 局冻结 `det_median=14.384s`（+18.3%）、`death_rate=1.0`、熵 1.91、环境完整性全过、`bc_pass=false`。下一步待用户决定（再迭代 / 换拟合手段 / 规则 bot 收尾）。Stage C 冻结。
-- **一句话**：P3/P4/固定房 ✅；S3 重训与 ADR-060~062 均未达标；ADR-063 human demo → ADR-064 ❌ INVALID → ADR-065 C# 采集 ✅ 3 轮共 15 局 → ADR-066 gate 修正 → ADR-067/068/069 BC 三轮均未过门（det_median 9.857 / 12.723 / 11.264s）；Stage C 冻结，不调 reward/ent_coef。
+- **当前阶段**：**S3 固定房 move-only 已收尾（ADR-074，用户决定 2026-12-18）**——唯一过门策略为 **ADR-071 规则/启发式 bot**（20/20 局 60.0s、0 死亡、`mean_damage=0.725`、`bot_pass=true`）；PPO / BC / DAgger / 蒸馏学习路线全部归档负结果（最新 ADR-073 离线 DAgger `det_median=14.384s`、`bc_pass=false`）；无进行中任务、无训练/评估运行中；Stage C 冻结。
+- **一句话**：P3/P4/固定房 ✅；S3 固定房 move-only 收口 = 规则 bot 20/20 局 60s（ADR-071，`bot_pass=true`）作为最终下界/交付；PPO（ADR-057/059/062）与 BC/DAgger/蒸馏（ADR-067/068/069/072/073）均未过门并归档；ADR-070 速度照抄捷径是 BC 失败的根因；Stage C 不批准，不调 reward/`ent_coef`。
 
 - **ADR-061 Stage B 重跑（2026-12-18）**：环境正常，20 局 eval 完整落盘；表面指标 `det_median=17.535s`（基线 +0.46% / 几何版 +0.11%）、总命中 97→99，`det_mean=17.3148s`、`death_rate=1.0`。同口径回放发现**威胁评分在实机恒为零**：raw obs 的 `projectiles={"items":[...]}` / `room.enemies` 与 `_point_threat()` 的 list 假设不符，1015 行原本可见弹幕风险全部丢失；因此本轮 **INVALID / INCONCLUSIVE**，不能解释为“威胁策略失败”，也不启动 Stage C。已写 ADR-062 Stage 0/A′ ✅、Stage B′ ❌ 未过门（威胁语义生效但总命中未降、det_median +15.76%<+30%）；未改生产代码 / reward / obs / C# / DLL / 训练。证据 `artifacts/adr061_threat_aware/adr061_stage_b_threat_diagnosis.json`。
+
+---
+
+## 最终结论（2026-12-18 收尾，ADR-074）
+
+- **交付**：`python/etg_gym/rule_bot.py` + `scripts/eval_rule_bot.py`；20 局冻结 eval `artifacts/adr071_rule_bot/bot_eval_20ep.json`：20/20 局 60.0s、`death_rate=0.0`、`mean_damage=0.725`、`det_median=60.0`、roll=0、escape=0、fixed、0 重连/0 NaN、`bot_pass=true`。
+- **学习路线归档（均未过门）**：PPO ADR-057 (17.87s) / ADR-059 (21.805s) / ADR-062 (20.2065s)；BC ADR-067 (9.857s) / ADR-068 (12.723s) / ADR-069 (11.264s)；蒸馏 ADR-072 (12.162s)；离线 DAgger ADR-073 (14.384s)。
+- **根因记录**：ADR-070 诊断 BC 速度照抄捷径（`action=quantize(velocity)` 95.98%；清零 vx/vy/speed 93.9%→31.8%）；单帧 obs 不足以复现规则 bot 细节。
+- **无正在进行的任务**；Stage C 冻结；后续如重启学习路线需新 ADR。
 
 ---
 
@@ -64,7 +73,16 @@
 | ADR-062 raw obs 形状修复 | ⛔ Stage 0 ✅ / A′ ✅ / B′ ❌ 未过结果门 | 用户已批准；`_point_threat()` 新增 `_projectile_items()` / `_enemy_items()` 归一化读取；smoke 24/24，A′ 965 步方向改变 17.82%、弹幕风险 -26.29%，与扁平行完全一致。B′ 20 局威胁语义生效（540 步见弹幕、raw 形状丢失 0/1187），`det_median=20.2065s`（+15.76% 基线 / +15.37% 几何版），但总命中 97→99、未达 +30% 结果门，`pass=false`；证据 `artifacts/adr062_threat_fix/adr062_stage_b_prime_verdict.json`。不进 Stage C、不动 reward/ent_coef |
 | ADR-063 human demonstration 路线 | 🟡 方向已确认；ADR-064 实机失败；ADR-065 已批准、阶段 0 离线 ✅ | 绕圈只作 lower bound，不做 BC 范式；以用户手操为核心；详见 `docs/20-tasks/S3-human-demo.md`；Stage C 冻结 |
 | ADR-064 move-only teleop 记录器 | ⛔ 离线 ✅ / 实机 ❌ INVALID | 阶段 0 离线 9/9 + unittest 18/18；实机两次（`n67gee` 0 局、`OcyWbk` 2 局全零动作）暴露双窗口焦点互斥 + `ApplyTcpAction` 的 `usingForcedInput` 覆盖真人键盘 + ADR-031 黑屏复现；两局数据作废、不得进入 BC。证据 `artifacts/adr064_human_demo/stage0_live_invalid_diagnosis.json` |
-| ADR-065 C# 侧采集真人输入 | 🟡 已批准；阶段 0 离线 ✅，待部署与实机 | 4 项细节按推荐拍板：TCP `human=1` 协商、`TrainingEnabled` 保持 ON 但 human 模式强制 1x 且不抢焦点、Dir8 量化死区 0.20、探针复用固定房 3 敌。实现：`TcpServer` human 字段、`Plugin` `_humanTeleop`/`SampleHumanInput`/`QuantizeDir8`/obs additive `human`；Python `ipc/env/telemetry/wrappers/human_demo` + `record_human_teleop.py` + smoke 13/13。DLL 构建成功 SHA256 `e19eba5f871aed135bc4434918d0c62b662354ca575347cad101a4e13a224c1d`，待部署（游戏运行中锁文件） |
+| ADR-065 C# 侧采集真人输入 | ✅ 完成（后续已演进） | 4 项细节按推荐拍板：TCP `human=1` 协商、`TrainingEnabled` 保持 ON 但 human 模式强制 1x 且不抢焦点、Dir8 量化死区 0.20、探针复用固定房 3 敌。实现：`TcpServer` human 字段、`Plugin` `_humanTeleop`/`SampleHumanInput`/`QuantizeDir8`/obs additive `human`；Python `ipc/env/telemetry/wrappers/human_demo` + `record_human_teleop.py` + smoke 13/13。DLL 构建成功 SHA256 `e19eba5f871aed135bc4434918d0c62b662354ca575347cad101a4e13a224c1d`，待部署（游戏运行中锁文件） |
+| ADR-066 human gate 修正 | ✅ 完成 | “成功 ≥3、失败 ≤2” 修正 `failures_le_2`；重评阶段 2 `pass=true`；`artifacts/adr066_gate_fix/reevaluation.json` |
+| ADR-067 BC 预热（15 局 → 10 局） | ⛔ `det_median=9.857s` | 10 局 human 8604 步、LOO 0.9691；20 局冻结 eval 全死亡、10/10 det 出生点 idle；`artifacts/adr067_bc/bc_eval_20ep.json` |
+| ADR-068 warmup-idle 重标 | ⛔ `det_median=12.723s` | 重标 212 步、LOO 0.9616；底墙 idle 卡死、covariate shift；`artifacts/adr068_bc_relabel/bc_eval_20ep.json` |
+| ADR-069 prev-action + idle 0.3 + 贴墙数据 | ⛔ `det_median=11.264s` | 15 局 12976 步、LOO 0.9624；prev-action 放大 idle 自锁（`smp_mean=22.78s`）；`artifacts/adr069_bc_improved/bc_eval_20ep.json` |
+| ADR-070 人工混合接管 DAgger | ⛔ 数据有效但策略无效 | C# `human=1&takeover=1`、`run_dagger.py` 6/6 局 60s、takeover 868=16.9%、roll=0；诊断 BC 速度照抄捷径（清零 vx/vy/speed 后 93.9%→31.8%），重训中止；`artifacts/adr070_dagger/diagnosis_velocity_shortcut.json` |
+| ADR-071 规则/启发式 bot | ✅ **`bot_pass=true`（最终交付）** | `rule_bot.py` + `eval_rule_bot.py`；smoke 9/9；20 局冻结 eval 20/20 局 60.0s、0 死亡、`mean_damage=0.725`、`det_median=60.0`、roll/escape/NaN/重连 0；`artifacts/adr071_rule_bot/bot_eval_20ep.json` |
+| ADR-072 规则 bot 蒸馏（速度遮蔽） | ⛔ `det_median=12.162s` | bot 20 局 14352 步、`--mask-velocity`；LOO 0.3052；无 idle 锁死、熵 1.71；`artifacts/adr072_distill/bc_eval_20ep.json` |
+| ADR-073 离线 DAgger 重标 | ⛔ `det_median=14.384s` | bot 示范 + RuleBot 重标 on-policy 回放 3176 步（40 eps/17528 步）；LOO 0.4325；+18.3% vs ADR-072 但全死亡；`artifacts/adr073_dagger_offline/bc_eval_20ep.json` |
+| ADR-074 收尾 | ✅ 用户决定归档 | 规则 bot 为唯一过门交付；学习路线全部归档负结果；无进行中任务；Stage C 冻结 |
 
 ---
 

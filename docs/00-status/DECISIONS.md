@@ -2011,3 +2011,22 @@
 - **训练**（`CbiN41`，34m07s，`artifacts/adr073_dagger_offline/bc_train_evidence.json`）：数据集 **40 episodes / 17,528 步**（bot 示范 20 局 14,352 步 + RuleBot 重标 ADR-072 on-policy 回放 20 局 3,176 步）；`--mask-velocity` 生效；LOO 40 折 acc **0.4325**（median 0.3533 / min 0.271 / max 0.781；其中重标 20 折 0.386–0.781，明显高于 bot 示范 20 折 0.271–0.332）、macro-F1 0.2784；基线 majority 0.1925、copy_prev 0.3449；final 14 epochs、train-fit acc 0.4630 → `bc_policy.pt`。
 - **20 局冻结 eval**（`Ci0AvN`，2m48s，`artifacts/adr073_dagger_offline/bc_eval_20ep.json`，回放 `sessions/eval_20ep/`）：`det_median=14.384s`（vs ADR-072 12.162s，**+18.3%**，门 ≥30s ❌）、`det_mean=14.8404s`、`det_min=10.552s`、`det_max=22.771s`、`det_move_entropy=1.9138`；`smp_mean=14.8805s`、`smp_median=15.4105s`、`smp_max=19.908s`、`smp_move_entropy=2.0363`；`death_rate=1.0`、`det_smp_ratio=0.9973`；环境完整性全过（frozen_split、escape=0 additive、fixed、0 重连、0 NaN、roll=0）→ `bc_pass=false`。
 - **趋势**：ADR-072（12.162s）→ ADR-073（14.384s）离线 DAgger 重标带来提升、动作熵 1.91（不锁死、8–9 方向），但仍全死亡、离 30s 门很远；离线 LOO 0.43 仍偏低（单帧 + 遮蔽玩家速度）。下一步（再迭代 / 换拟合手段 / 规则 bot 收尾）待用户决定。
+
+---
+
+## ADR-074 S3 固定房 move-only 收尾：规则 bot 交付，学习路线归档（用户决定，2026-12-18）
+
+- **日期**：2026-12-18　**状态**：用户选定「规则 bot 收尾归档」；S3 固定房 move-only 路线收口，无进行中任务、无训练/评估运行中。Stage C 不批准、不自动执行。
+- **最终交付（唯一过门策略）**：**ADR-071 规则/启发式 bot**（`python/etg_gym/rule_bot.py`，确定性、move-only `[9,1]`、无 roll）：
+  - 20 局冻结 eval（`artifacts/adr071_rule_bot/bot_eval_20ep.json`，回放 `sessions/eval_20ep/`）：**20/20 局 `timeout 60.0s`**、`death_rate=0.0`、`mean_damage=0.725`（0.0–1.5）、`det_median=det_mean=60.0s`、`det_move_entropy=2.045`、`requested/effective_roll=0`、`room_escape_count=0 (additive)`、`all_episodes_fixed=true`、`reconnects=0`、`nonfinite=0`、`frozen_split=true`；门禁全过 → **`bot_pass=true`**。
+  - 结论：固定房 move-only 存在稳定 60s 解；规则 bot 作为下界/可交付基线成立（未蒸馏进网络；不写 PPO）。
+- **归档负结果（均未过预注册门，证据保留、未覆盖）**：
+  - PPO 路线：ADR-057 反蹲坑 1000 局（`det_median=17.87s`、`smp=19.66s`、`s3c_pass=false`）、ADR-059 方向一致性 1000 局（`det_median=21.805s`、`smp=21.106s`、`death_rate=0.95`、`s3c_pass=false`）、ADR-062 威胁感知 B′（`det_median=20.2065s`、`+15.76%<+30%`、总命中 97→99、`pass=false`）；ADR-060 Stage 1 墙边脱离未过门，Stage 2/3 未授权。
+  - BC 路线：ADR-067（`det_median=9.857s`，出生点 idle）、ADR-068（`12.723s`，底墙 idle）、ADR-069（`11.264s`，prev-action idle 自锁）、ADR-072 规则 bot 蒸馏（`12.162s`，LOO 0.3052）、ADR-073 离线 DAgger 重标（`14.384s`，LOO 0.4325）；均 `bc_pass=false`、`death_rate=1.0`、环境完整性全过。
+  - ADR-070 人工混合接管 DAgger：round1 6/6 局 60s 但诊断确认 BC **速度照抄捷径**（`action=quantize(velocity)` 基线 95.98%；ADR-068 清零 vx/vy/speed 后 93.9%→31.8%），重训中止、无模型产物；此结论是后续 BC/蒸馏必须遮蔽速度列的根因。
+- **关键结论（供后续重启参考）**：
+  1. 规则 bot 能在当前固定房 move-only 环境稳定 60s；学习路线未能在相同环境达标。
+  2. 当前 frozen obs 的 `vx/vy/speed`（scalars 11–13）是强捷径；任何模仿学习必须先遮蔽或用帧堆叠提供时序。
+  3. 单帧 obs + 遮蔽速度 + 14k–17k 步示范不足以学出 bot 的精细避弹规则（LOO ≤0.43、det_median ≤14.4s）；离线 DAgger 有提升但收敛慢（~+2s/35min）。
+  4. reward shaping（ADR-057/058/059）消除了蹲坑/踱步等 reward hack，但未把 PPO 性能推到 S3 门槛。
+- **不做 / 冻结**：不改 reward / `ent_coef` / obs 空间 / 动作空间 / C# / 固定房 / 60s 截断 / S3 判据；不覆盖任何旧证据；不继续训练/评估；不进入 Stage C。若未来重启学习路线，需新 ADR（如帧堆叠/新 obs/蒸馏改进）并重新预注册门槛。
