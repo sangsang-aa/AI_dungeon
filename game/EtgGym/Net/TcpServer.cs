@@ -23,6 +23,10 @@ namespace EtgGym.Net
         // training/eval injection path; 1 switches the plugin to read the real
         // in-game input and publish it as additive obs fields without injecting.
         public int Human;
+        // ADR-070: hybrid takeover, only meaningful together with Human=1.
+        // 1 = policy drives unless the human is pressing a move key; the human
+        // input then overrides per frame and policy resumes on release.
+        public int Takeover;
         public int Seq;
         public long ClientTimeMs;
         public long RecvTicks;
@@ -143,6 +147,7 @@ namespace EtgGym.Net
             action.Interact = Clamp(JsonInt(line, "interact", 0), 0, 1);
             action.Reset = Clamp(JsonInt(line, "reset", 0), 0, 1);
             action.Human = Clamp(JsonInt(line, "human", 0), 0, 1); // ADR-065
+            action.Takeover = Clamp(JsonInt(line, "takeover", 0), 0, 1); // ADR-070
             action.Seq = JsonInt(line, "seq", 0);
             action.ClientTimeMs = JsonLong(line, "client_time", 0);
             action.ParseMs = (DateTime.UtcNow.Ticks - parseStartTicks) / 10000.0;

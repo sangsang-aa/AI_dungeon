@@ -178,6 +178,59 @@ def load_dataset(
     return episodes
 
 
+def load_dagger_corrections(
+    dagger_root: Path | str,
+    constants: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    """ADR-070: human-correction rows from hybrid DAgger episodes.
+
+    Only rows whose ``info.human_takeover`` is true are kept (label =
+    ``info.human_move``); policy-controlled rows are discarded so BC is not
+    reinforced on its own idle actions. One output episode per source file
+    that contains at least one correction row.
+    """
+    episodes: list[dict[str, Any]] = []
+    for path in episode_files(dagger_root):
+        rows = [
+            json.loads(line)
+            for line in path.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        if not rows:
+            continue
+        grids: list[np.ndarray] = []
+        scalars: list[np.ndarray] = []
+        rays: list[np.ndarray] = []
+        actions: list[int] = []
+        for row in rows:
+            info = row.get("info") or {}
+            if not info.get("human_takeover"):
+                continue
+            if "human_move" not in info:
+                raise ValueError(f"{path}: takeover row missing info.human_move")
+            obs = reconstruct_obs(row, constants)
+            grids.append(obs["grid"])
+            scalars.append(obs["scalars"])
+            rays.append(obs["rays"])
+            actions.append(int(info["human_move"]))
+        if not actions:
+            continue
+        episodes.append({
+            "session": path.parent.name,
+            "file": path.name,
+            "kind": "dagger",
+            "source_steps": len(rows),
+            "steps": len(actions),
+            "obs": {
+                "grid": np.stack(grids).astype(np.float32),
+                "scalars": np.stack(scalars).astype(np.float32),
+                "rays": np.stack(rays).astype(np.float32),
+            },
+            "actions": np.asarray(actions, dtype=np.int64),
+        })
+    return episodes
+
+
 def relabel_warmup_idle(
     episodes: list[dict[str, Any]],
 ) -> tuple[list[dict[str, Any]], int]:

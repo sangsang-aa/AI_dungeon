@@ -4,7 +4,7 @@
 > 每次会话结束更新；新会话先读它，不要靠聊天记录回忆。
 
 - **更新时间**：2026-12-18
-- **当前阶段**：BC 三轮均 ❌（9.857 / 12.723 / 11.264s，covariate shift + idle 自锁）；用户已选下一方向「**DAgger 人工纠正**」，**ADR-070 草案待批准**（C# 混合接管 `takeover=1`：BC 驱动、人类按 WASD 零帧接管、松开交还；采集纠偏样本混入重训 + 20 局冻结 eval，过门 `det_median ≥ 30s`）。Stage C 冻结；不调 reward/ent_coef。
+- **当前阶段**：BC 三轮均 ❌（9.857 / 12.723 / 11.264s）；**ADR-070 已批准并完成阶段 0**（smoke 12/12、unittest 18/18；C# 混合接管 `human=1&takeover=1` 已编译部署 `171bb124…`）；等待用户重启游戏进固定房 → 第 1 轮 DAgger 采集（BC 驱动，用户 WASD 随时接管）→ 重训 + 20 局冻结 eval。Stage C 冻结；不调 reward/ent_coef。
 - **一句话**：P3/P4/固定房 ✅；S3 重训与 ADR-060~062 均未达标；ADR-063 human demo → ADR-064 ❌ INVALID → ADR-065 C# 采集 ✅ 3 轮共 15 局 → ADR-066 gate 修正 → ADR-067/068/069 BC 三轮均未过门（det_median 9.857 / 12.723 / 11.264s）；Stage C 冻结，不调 reward/ent_coef。
 
 - **ADR-061 Stage B 重跑（2026-12-18）**：环境正常，20 局 eval 完整落盘；表面指标 `det_median=17.535s`（基线 +0.46% / 几何版 +0.11%）、总命中 97→99，`det_mean=17.3148s`、`death_rate=1.0`。同口径回放发现**威胁评分在实机恒为零**：raw obs 的 `projectiles={"items":[...]}` / `room.enemies` 与 `_point_threat()` 的 list 假设不符，1015 行原本可见弹幕风险全部丢失；因此本轮 **INVALID / INCONCLUSIVE**，不能解释为“威胁策略失败”，也不启动 Stage C。已写 ADR-062 Stage 0/A′ ✅、Stage B′ ❌ 未过门（威胁语义生效但总命中未降、det_median +15.76%<+30%）；未改生产代码 / reward / obs / C# / DLL / 训练。证据 `artifacts/adr061_threat_aware/adr061_stage_b_threat_diagnosis.json`。

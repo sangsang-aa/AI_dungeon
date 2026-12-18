@@ -37,6 +37,7 @@ from etg_gym.bc_data import (  # noqa: E402
     copy_prev_baseline,
     flatten_episodes,
     leave_one_out,
+    load_dagger_corrections,
     load_dataset,
     majority_baseline,
     relabel_warmup_idle,
@@ -223,6 +224,9 @@ def main() -> int:
                     help="ADR-069: append previous-action one-hot(9) to BC scalars (20->29)")
     ap.add_argument("--idle-weight", type=float, default=1.0,
                     help="ADR-069: CE class weight for action 0 (idle); default 1.0")
+    ap.add_argument("--extra-dagger-root", type=Path, default=None,
+                    help="ADR-070: DAgger session root; only human_takeover rows are "
+                         "appended as correction episodes (label = human_move)")
     args = ap.parse_args()
 
     device = resolve_device(args.device)
@@ -233,6 +237,15 @@ def main() -> int:
     if args.relabel_warmup_idle:
         episodes, relabeled_steps = relabel_warmup_idle(episodes)
         print(f"[bc_train] ADR-068 relabeled leading warmup-idle steps: {relabeled_steps}")
+    dagger_steps = 0
+    dagger_episodes = 0
+    if args.extra_dagger_root is not None:
+        corrections = load_dagger_corrections(args.extra_dagger_root)
+        dagger_episodes = len(corrections)
+        dagger_steps = sum(int(ep["steps"]) for ep in corrections)
+        episodes = episodes + corrections
+        print(f"[bc_train] ADR-070 dagger corrections: {dagger_episodes} episodes "
+              f"{dagger_steps} human-takeover steps from {args.extra_dagger_root}")
     prev_action_feature = bool(args.prev_action_feature)
     if prev_action_feature:
         episodes = add_prev_action_feature(episodes)
@@ -335,6 +348,8 @@ def main() -> int:
         "final_epochs": int(final_epochs),
         "train_steps": total_steps,
         "train_episodes": len(episodes),
+        "dagger_episodes": int(dagger_episodes),
+        "dagger_steps": int(dagger_steps),
         "seed": int(args.seed),
         "lr": float(args.lr),
         "batch_size": int(args.batch_size),
@@ -382,6 +397,10 @@ def main() -> int:
             "prev_action_feature": bool(prev_action_feature),
             "scalar_dim": int(scalar_dim),
             "idle_weight": float(idle_weight),
+            "extra_dagger_root": (str(args.extra_dagger_root)
+                                  if args.extra_dagger_root is not None else None),
+            "dagger_episodes": int(dagger_episodes),
+            "dagger_steps": int(dagger_steps),
         },
         "tcp_used": False,
         "game_control_used": False,

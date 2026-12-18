@@ -161,6 +161,9 @@ class EtgGymEnv(gym.Env):
         # (action.human=1): no forced input is applied, the game's real input
         # drives the player, and human_* additive fields appear in info.
         self.human_teleop = False
+        # ADR-070: hybrid takeover (requires human_teleop): policy drives unless
+        # the human presses a move key; human overrides per frame.
+        self.human_takeover = False
 
         # ADR-057: previous player world position for anti-camping displacement.
         self._prev_pos: tuple[float, float] | None = None
@@ -232,9 +235,14 @@ class EtgGymEnv(gym.Env):
         """
         return self._last_obs
 
-    def set_human_teleop(self, enabled: bool = True) -> None:
-        """ADR-065: opt into C#-side read-only human teleop negotiation."""
+    def set_human_teleop(self, enabled: bool = True, takeover: bool = False) -> None:
+        """ADR-065: opt into C#-side read-only human teleop negotiation.
+
+        ADR-070: ``takeover=True`` additionally enables hybrid DAgger takeover
+        (policy drives; human move keys override per frame).
+        """
         self.human_teleop = bool(enabled)
+        self.human_takeover = bool(enabled) and bool(takeover)
 
     # ------------------------------------------------------------------
     # Gym API
@@ -246,6 +254,7 @@ class EtgGymEnv(gym.Env):
         request = self.client.send_action(
             move=0, aim=0, shoot=0, roll=0, reload_=0, interact=0, reset=1,
             human=1 if self.human_teleop else 0,
+            takeover=1 if self.human_takeover else 0,
         )
         deadline = time.monotonic() + self.timeout
         raw: dict[str, Any] | None = None
@@ -305,6 +314,7 @@ class EtgGymEnv(gym.Env):
             reload_=int(action[4]),
             interact=int(action[5]),
             human=1 if self.human_teleop else 0,
+            takeover=1 if self.human_takeover else 0,
         )
         raw = self._sanitize_raw(self._wait_for_action(int(request["seq"])))
         self._last_obs = raw
@@ -519,4 +529,9 @@ class EtgGymEnv(gym.Env):
             result["human_x"] = float(human.get("x", 0.0))
             result["human_y"] = float(human.get("y", 0.0))
             result["human_roll"] = int(human.get("roll", 0))
+            # ADR-070 additive hybrid/takeover flags (absent on ADR-065 payloads).
+            if "hybrid" in human:
+                result["human_hybrid"] = bool(human.get("hybrid", False))
+            if "takeover" in human:
+                result["human_takeover"] = bool(human.get("takeover", False))
         return result

@@ -1336,3 +1336,12 @@
 - **形态**：10/10 det 开局 5 走 16–18 步到 y=8.1 底墙 → 全 idle 到死；`bullet<1.5m` 步 100% idle；每局仅 moves {0,5}。
 - **根因**：人类底墙 1357 行、教师强制 acc 0.89–1.00 且 P(idle)=0.249；实机贴墙 idle 状态对人类底墙样本最小 gridL1=3.0（无 <1.0 近邻）→ OOD 回落 idle，prev=0 自锁（det 比 ADR-068 更差）；smp 可随机逃出，`smp_mean` +27.9%。
 - **结论**：BC 三轮均 ❌（9.857 / 12.723 / 11.264s）；下一步待用户定（DAgger / BC 预热 PPO / 停止）。
+
+
+## 2026-12-18 ADR-070 实施与部署（DAgger 混合接管）
+
+- **用户批准**：ADR-070 按默认实施（C# `human=1&takeover=1` 混合模式、`run_dagger.py`、`--extra-dagger-root` 重训、20 局冻结 eval 过门 `det_median ≥ 30s`）。
+- **改动**：`TcpServer.cs`+`Plugin.cs`（Takeover 字段、`_humanTakeover/_takeoverActive`、按帧接管/恢复、obs `hybrid/takeover`）；`ipc/env/telemetry/wrappers`（takeover 透传 + 混合模式动作标注）；`bc_data.load_dagger_corrections()`；`bc_train.py --extra-dagger-root`；新增 `scripts/run_dagger.py`、`scripts/adr070_dagger_smoke.py`。
+- **离线验收**：adr070 smoke **12/12**；回归 adr065 16/16、adr067 13/13、human_demo 9/9、threat_aware 24/24、wall_escape 29/29、unittest 18/18。
+- **部署**：停旧游戏（PID 25532）→ 构建部署成功，DLL SHA256 `171bb124e51738a964026259b54815fba3e429c1d6a7671fa1743e0dca987119`；等待用户重启游戏。
+- **插曲**：ADR-070 文档把动作误写成 `[move,0,0,0,0,0]`（6 维含 roll 槽位），用户指出后已改为 `DemoAActionWrapper(move_only=True)` 下的 `[move, 0]`（`[9,1]`，roll 恒 0）；代码本身未引入 roll。

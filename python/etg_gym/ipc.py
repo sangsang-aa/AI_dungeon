@@ -66,6 +66,7 @@ class EtgClient:
         interact: int = 0,
         reset: int = 0,
         human: int = 0,
+        takeover: int = 0,
     ) -> dict[str, Any]:
         if self.sock is None:
             raise ConnectionError("not connected")
@@ -85,5 +86,9 @@ class EtgClient:
         # training/eval payloads stay byte-identical to the old protocol.
         if human:
             action["human"] = int(human)
+        # ADR-070: hybrid takeover flag, emitted only when enabled (byte-identical
+        # payloads otherwise).
+        if takeover:
+            action["takeover"] = int(takeover)
         self.sock.sendall((json.dumps(action, separators=(",", ":")) + "\n").encode("utf-8"))
         return action

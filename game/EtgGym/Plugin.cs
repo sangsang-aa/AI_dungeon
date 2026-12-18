@@ -90,6 +90,13 @@ namespace EtgGym
         private float _lastHumanErrorLog;
         private const float HumanDeadzone = 0.20f;
 
+        // ADR-070: hybrid DAgger takeover (action.human=1 && action.takeover=1).
+        // Policy actions drive the player; any frame where the human presses a
+        // move key releases forced input and lets the real input drive; release
+        // restores the last TCP action. Default off = ADR-065 / training paths.
+        private bool _humanTakeover;
+        private bool _takeoverActive;
+
         // S2.5-P0 runtime TrainingMode (ADR-029)
         private bool _trainingModeInit;
         private bool _tcpWasConnectedForMode;
@@ -476,6 +483,8 @@ namespace EtgGym
         {
             if (!_humanTeleop) return;
             _humanTeleop = false;
+            _humanTakeover = false;
+            _takeoverActive = false;
             _humanRollLatched = false;
             _humanX = 0f;
             _humanY = 0f;
@@ -1620,16 +1629,23 @@ namespace EtgGym
                 // ADR-065: action.human=1 switches to read-only human teleop. The
                 // mode is only toggled by the TCP client (never implicit); on the
                 // ON transition we clear any forced input left by a prior session.
+                // ADR-070: action.takeover=1 (with human=1) enables hybrid DAgger
+                // takeover: policy drives unless the human presses a move key.
                 bool wantHuman = action.Human != 0;
-                if (wantHuman != _humanTeleop)
+                bool wantTakeover = wantHuman && action.Takeover != 0;
+                if (wantHuman != _humanTeleop || wantTakeover != _humanTakeover)
                 {
+                    bool wasHuman = _humanTeleop;
                     _humanTeleop = wantHuman;
+                    _humanTakeover = wantTakeover;
+                    _takeoverActive = false;
                     _humanRollLatched = false;
                     _humanX = 0f;
                     _humanY = 0f;
-                    if (wantHuman) ClearTcpAction(player);
+                    if (wantHuman && !wasHuman) ClearTcpAction(player);
                     ApplyTrainingTimescale();
                     Logger.LogInfo("[MODE] HumanTeleop=" + (wantHuman ? "ON" : "OFF")
+                        + " takeover=" + (wantTakeover ? "ON" : "OFF")
                         + " reason=tcp-human seq=" + action.Seq);
                 }
 
@@ -1645,9 +1661,26 @@ namespace EtgGym
                 if (_humanTeleop)
                 {
                     // ADR-065: never call ApplyTcpAction in human mode; the game's
-                    // own input drives the player. We still advance the ack seq so
-                    // the Python observer's _wait_for_action returns on time.
+                    // own input drives the player. ADR-070 hybrid: policy still
+                    // drives whenever the human is not pressing a move key.
                     SampleHumanInput(player);
+                    if (_humanTakeover)
+                    {
+                        bool pressing = _humanX * _humanX + _humanY * _humanY
+                            >= HumanDeadzone * HumanDeadzone;
+                        if (pressing)
+                        {
+                            _takeoverActive = true;
+                            player.usingForcedInput = false;
+                            player.forcedInput = Vector2.zero;
+                            player.CurrentInputState = PlayerInputState.AllInput;
+                        }
+                        else
+                        {
+                            _takeoverActive = false;
+                            ApplyTcpAction(player, action);
+                        }
+                    }
                 }
                 else
                 {
@@ -1659,6 +1692,27 @@ namespace EtgGym
             else if (_humanTeleop)
             {
                 SampleHumanInput(player);
+                if (_humanTakeover)
+                {
+                    bool pressing = _humanX * _humanX + _humanY * _humanY
+                        >= HumanDeadzone * HumanDeadzone;
+                    if (pressing)
+                    {
+                        // Human pressed between two 15 Hz policy packets: take over
+                        // immediately instead of waiting for the next TCP action.
+                        _takeoverActive = true;
+                        player.usingForcedInput = false;
+                        player.forcedInput = Vector2.zero;
+                        player.CurrentInputState = PlayerInputState.AllInput;
+                    }
+                    else if (_takeoverActive)
+                    {
+                        // Just released between packets: restore policy control
+                        // with the last received action.
+                        _takeoverActive = false;
+                        if (_hasLastAction) ApplyTcpAction(player, _lastAction);
+                    }
+                }
             }
 
             float gameNow = Time.time; // scaled: 2x -> 15 decisions per GAME second
@@ -1925,6 +1979,9 @@ namespace EtgGym
                   .Append(",\"x\":").Append(F(_humanX))
                   .Append(",\"y\":").Append(F(_humanY))
                   .Append(",\"roll\":").Append(_humanRollLatched ? "1" : "0")
+                  // ADR-070 additive hybrid/takeover flags (0 for pure ADR-065).
+                  .Append(",\"hybrid\":").Append(_humanTakeover ? "1" : "0")
+                  .Append(",\"takeover\":").Append(_takeoverActive ? "1" : "0")
                   .Append("}");
                 _humanRollLatched = false;
             }

@@ -680,11 +680,14 @@ class TelemetryWrapper(gym.Wrapper):
         if raw is not None:
             # ADR-065: in human teleop the TCP action is only a heartbeat; the
             # expert action to record is the game-observed human input
-            # (move-only [move, 0]). Policy/eval runs never set human_active,
-            # so recorded actions stay unchanged there.
+            # (move-only [move, 0]). ADR-070: in hybrid takeover mode only the
+            # steps where the human actually took over are relabelled; policy-
+            # controlled steps keep the policy action that was executed.
             record_action = action
             if isinstance(info, dict) and info.get("human_active"):
-                record_action = [int(info.get("human_move", 0)), 0]
+                hybrid = bool(info.get("human_hybrid", False))
+                if (not hybrid) or bool(info.get("human_takeover", False)):
+                    record_action = [int(info.get("human_move", 0)), 0]
             self.telemetry.send_step(raw, record_action, reward, info,
                                     episode=self.episode, policy=policy)
             self.recorder.write_step(raw, record_action, reward, info,

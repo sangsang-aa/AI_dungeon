@@ -162,6 +162,9 @@ def pack_step(
         "human_x",
         "human_y",
         "human_roll",
+        # ADR-070 hybrid DAgger takeover flags (absent on ADR-065 payloads).
+        "human_hybrid",
+        "human_takeover",
     ):
         if info is not None and key in info:
             payload["info"][key] = info[key]

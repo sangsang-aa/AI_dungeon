@@ -1877,9 +1877,9 @@
 
 ---
 
-## ADR-070 DAgger 混合接管（BC 驱动 + 人工按键覆盖，采集纠偏样本）（草案，待批准）
+## ADR-070 DAgger 混合接管（BC 驱动 + 人工按键覆盖，采集纠偏样本）（已批准；阶段 0 ✅，DLL 已部署）
 
-- **日期**：2026-12-18　**状态**：草案，待批准；未改任何代码、未重跑、未部署。前置：ADR-067/068/069 BC 三轮均未过门（`det_median` 9.857 / 12.723 / 11.264s），根因是 covariate shift + idle 吸引子；用户选择「DAgger 人工纠正」方向。
+- **日期**：2026-12-18　**状态**：用户批准「按默认实施」（2026-12-18）；阶段 0 代码与离线 smoke **12/12** 通过，C# 已编译并部署（DLL SHA256 `171bb124…`），等待用户重启游戏进固定房跑第 1 轮 DAgger 采集。前置：ADR-067/068/069 BC 三轮均未过门（`det_median` 9.857 / 12.723 / 11.264s），根因是 covariate shift + idle 吸引子；用户选择「DAgger 人工纠正」方向。
 - **目标**：让 BC 策略在固定房驱动角色，人类在游戏窗口用 WASD 随时接管纠正（松开即交还 BC），把「BC 走到但人类会纠正的状态」的 `(obs, 人类动作)` 对加入训练集，直接修补分布偏移；然后重训 + 20 局冻结 eval，过门仍 `det_median ≥ 30s`。
 
 ### 1. C# 混合接管模式（opt-in，`takeover=1`）
@@ -1898,7 +1898,7 @@
 ### 3. DAgger 采集脚本 `scripts/run_dagger.py`
 - 加载 BC checkpoint（默认 `artifacts/adr068_bc_relabel/bc_policy.pt`，scalar_dim 20、无 prev-action 特征——ADR-069 已证明 prev-action 会放大 idle 自锁；脚本按 ckpt meta 自动适配）。
 - 链路：`EtgGymEnv` + `DemoAActionWrapper(move_only=True)` + `TelemetryWrapper(recorder=SessionRecorder)`；`set_human_teleop(True, takeover=True)`。
-- 每步 BC 确定性地 argmax 出 move，发 `[move,0,0,0,0,0]`；人类在游戏窗口随时按 WASD 接管。每局死亡或 60s 自动 reset 进下一局；`--episodes` 默认 6；Ctrl+C 收尾写 summary。输出新根 `artifacts/adr070_dagger/sessions/round1/`、`summary_round1.json`。
+- 每步 BC 确定性地 argmax 出 move，经 `DemoAActionWrapper(move_only=True)`（动作空间 `[9,1]`，roll 维恒 0，不得出现 roll）发 `[move, 0]`；人类在游戏窗口随时按 WASD 接管。每局死亡或 60s 自动 reset 进下一局；`--episodes` 默认 6；Ctrl+C 收尾写 summary。输出新根 `artifacts/adr070_dagger/sessions/round1/`、`summary_round1.json`。
 - 统计：每局 survival/reason、`takeover_steps`、`bc_steps`、动作分布、`human_roll` 计数、环境完整性（escape/fixed/NaN/重连）。
 
 ### 4. 数据加载与重训
@@ -1912,3 +1912,12 @@
 
 ### 6. 不做 / 硬约束
 - 不改 reward / `ent_coef` / 环境 obs 空间 / 动作空间 / 固定房 / 60s 截断 / S3 判据；不覆盖旧证据；不写 PPO、不自动进入 Stage C；训练/eval 路径（`human=0`）行为必须逐字不变。
+
+**ADR-070 实施记录（2026-12-18）**：
+- **C#**：`TcpServer.cs` 新增 `TcpAction.Takeover` 与 JSON `"takeover"` 解析；`Plugin.cs` 新增 `_humanTakeover/_takeoverActive`，`wantHuman && action.Takeover` 进入混合模式：每帧 `SampleHumanInput` 后若 `|human vec| ≥ HumanDeadzone` → `usingForcedInput=false/forcedInput=0/CurrentInputState=AllInput`（原生键盘接管），否则 `ApplyTcpAction(player, action)`（BC 驱动）；无新包帧也做接管判断，松开时用 `_lastAction` 恢复；`ResetHumanTeleop` 清标志；obs `human` 增 additive `"hybrid"`/`"takeover"`。纯 human teleop（`takeover=0`）与训练/eval（`human=0`）路径不变。
+- **Python**：`ipc.send_action(..., takeover=0)`（仅非零时发送）；`env.set_human_teleop(enabled, takeover=False)` + reset/step 发送 `takeover=1` + `_info` 透传 `human_hybrid/human_takeover`；`telemetry.py` 白名单；`wrappers.TelemetryWrapper` 仅纯 teleop 或 `human_takeover=true` 行用 `[human_move,0]` 覆盖记录动作，混合模式 BC 步保留策略动作。
+- **数据/训练**：`bc_data.load_dagger_corrections(root)`（只取 `info.human_takeover` 行，标签 `info.human_move`）；`bc_train.py --extra-dagger-root`（只对 human 局做 warmup 重标，dagger 修正行直接追加；evidence 增加 `dagger_episodes/dagger_steps`）。
+- **采集**：新增 `scripts/run_dagger.py`（加载 BC（默认 ADR-068 `bc_policy.pt`，scalar_dim=20；拒 ADR-069 prev-action ckpt），`set_human_teleop(True, takeover=True)`，确定性 argmax，15Hz，自动逐局 reset，SessionRecorder 记录；默认 6 局，输出 `artifacts/adr070_dagger/sessions/round1/` 与 `summary_round1.json`）。
+- **阶段 0 离线验收**：新增 `scripts/adr070_dagger_smoke.py` → **12/12 pass**（`artifacts/adr070_dagger/stage0_smoke.json`：ipc takeover 键、env flags、env info 透传、telemetry 白名单、wrapper 三种动作标注、dagger 行过滤、C# 源码契约、脚本契约、旧证据 SHA256 不变）；回归 `adr065` 16/16、`adr067` 13/13、`human_demo` 9/9、`threat_aware` 24/24、`wall_escape` 29/29 全过；`unittest` 18/18。
+- **部署**：停止旧游戏 PID 25532 → `build_deploy.ps1` 成功；部署后 DLL SHA256 `171bb124e51738a964026259b54815fba3e429c1d6a7671fa1743e0dca987119`（81,920 bytes）。
+- **待办（实机）**：用户重启游戏进 canonical 固定房 → `run_dagger.py --episodes 6` 第 1 轮采集（BC 驱动，用户随时 WASD 接管）→ `bc_train.py --relabel-warmup-idle --idle-weight 0.3 --extra-dagger-root ./artifacts/adr070_dagger/sessions/round1 --out-dir ./artifacts/adr070_dagger` → 20 局冻结 eval（过门 `det_median ≥ 30s`）。

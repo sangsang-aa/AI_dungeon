@@ -997,3 +997,40 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_deploy.ps1
   --summary ./artifacts/adr065_human_teleop/human_teleop_summary_round3c.json
 ```
 过门：`bc_pass` = frozen_split + `det_median ≥ 30s` + additive escape=0 + all_fixed + 0 reconnect + 0 nonfinite。
+
+---
+
+## 34. ADR-070 DAgger 混合接管（2026-12-18，已批准，阶段 0 ✅，DLL 已部署）
+
+**结构**：C# 混合模式 `human=1 & takeover=1`：BC 用 TCP 动作驱动角色；人类在游戏窗口按 WASD 时 `usingForcedInput=false` 原生接管（零帧延迟），松开后恢复 BC 最后一个动作。obs additive：`human.hybrid`、`human.takeover`；纯 human teleop（`human=1, takeover=0`）与训练/eval 不变。
+
+**阶段 0 离线验收**：`./.venv/Scripts/python.exe ./scripts/adr070_dagger_smoke.py` → **12/12 pass**，`artifacts/adr070_dagger/stage0_smoke.json`；回归 `adr065` 16/16、`adr067` 13/13、`human_demo` 9/9、`threat_aware` 24/24、`wall_escape` 29/29、unittest 18/18。部署后 DLL SHA256 `171bb124e51738a964026259b54815fba3e429c1d6a7671fa1743e0dca987119`。
+
+**第 1 轮 DAgger 采集（用户重启游戏进固定房后执行）**：
+```bash
+./.venv/Scripts/python.exe ./scripts/run_dagger.py \
+  --ckpt ./artifacts/adr068_bc_relabel/bc_policy.pt \
+  --episodes 6 \
+  --out-root ./artifacts/adr070_dagger/sessions \
+  --run-name round1 \
+  --summary ./artifacts/adr070_dagger/summary_round1.json
+```
+**操作**：BC 自动驱动；你看到它要卡死/贴墙/冲向弹幕时按 WASD 接管纠正（按住 >0.1s 便于 15Hz 采样），松开交还 BC；不要按空格/翻滚键（`human_roll` 应保持 0）。每局死亡或 60s 自动下一局，共 6 局；Ctrl+C 提前结束也会写 summary。
+
+**第 1 轮重训（新根，不覆盖 ADR-067/068/069）**：
+```bash
+./.venv/Scripts/python.exe ./scripts/bc_train.py --relabel-warmup-idle \
+  --idle-weight 0.3 \
+  --extra-dagger-root ./artifacts/adr070_dagger/sessions/round1 \
+  --out-dir ./artifacts/adr070_dagger --device auto
+```
+（只取 `info.human_takeover==true` 的纠偏行，标签 = `human_move`；不加 prev-action 特征。）
+
+**20 局冻结 eval（过门 `det_median ≥ 30s` + 环境完整性）**：
+```bash
+./.venv/Scripts/python.exe ./scripts/eval_bc.py \
+  --ckpt ./artifacts/adr070_dagger/bc_policy.pt --episodes 20 \
+  --out ./artifacts/adr070_dagger/bc_eval_20ep.json \
+  --record --record-root ./artifacts/adr070_dagger/sessions/eval_20ep --device cuda
+```
+**禁止**：不改 reward / `ent_coef` / obs 空间 / 动作空间 / 固定房 / 60s 截断 / S3 判据；不覆盖旧证据；不写 PPO；不自动进入 Stage C。
