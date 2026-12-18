@@ -1316,3 +1316,9 @@
 - 实施 `relabel_warmup_idle()` + `bc_train.py --relabel-warmup-idle` + smoke 11/11；重标 212 步（ep1 84 + ep6 124 + ep9 1 + ep10 3）。
 - 重训（新根 `artifacts/adr068_bc_relabel/`）：LOO acc mean 0.9616 / median 0.9621、macro-F1 0.9168；final 24 epochs；新模型在实机出生点 obs 上 `argmax=5`（P=0.997），不再预测 idle。
 - 启动 20 局冻结 eval（`bc_eval_20ep.json`），结果待落盘；未改 reward/`ent_coef`/obs/动作空间/C#；未覆盖 ADR-067 旧证据。
+
+## 2026-12-18 ADR-068 评估 ❌（det_median 12.723s，底墙 idle 卡死）
+
+- **结果**：`det_median=12.723s`（+29% vs ADR-067 9.857s，仍 <30s）、`det_mean=12.6077s`、`smp_mean=17.8105s`、`death_rate=1.0`、`det_move_entropy=0.4869`、`smp_move_entropy=1.0694`、`det_smp_ratio=0.7079`；环境完整性全过 → `bc_pass=false`。证据 `artifacts/adr068_bc_relabel/bc_eval_20ep.json`。
+- **形态**：10/10 det 局开局 `move=5` 直走 15 步到 y=8.1 底墙，之后 102 步全 `move=0` idle；`bullet<1.5m` 的 29 步全是 idle（人类 32%）；贴墙状态实机预测 idle（p(idle) 均值 0.873），但人类贴墙状态教师强制 acc 93.8% → covariate shift。
+- **下一步**：待用户决定方向（DAgger / BC 改进 / BC 预热 PPO / 停止）。

@@ -1836,3 +1836,9 @@
 - 重训（新根 `artifacts/adr068_bc_relabel/`）：`bc_train.py --relabel-warmup-idle ...`；重标 212 步；LOO acc **0.9616**（median 0.9621）／macro-F1 0.9168／non-idle acc 0.96 级；基线 majority 0.336、copy_prev 0.7684；final model 24 epochs（LOO best_epoch 中位数）→ `bc_policy.pt`，证据 `bc_train_evidence.json`。
 - 出生点实机 obs 检查：新模型 `argmax=5`（P=0.997），不再 idle。
 - 在线评估：`eval_bc.py --ckpt artifacts/adr068_bc_relabel/bc_policy.pt --episodes 20` 运行中（`bc_eval_20ep.json`），过门 `det_median ≥ 30s`；结果待落盘。
+
+**ADR-068 评估结果（2026-12-18，❌ 仍不过门：改善但未达 30s）**：
+- `eval_bc.py --ckpt artifacts/adr068_bc_relabel/bc_policy.pt --episodes 20`（`artifacts/adr068_bc_relabel/bc_eval_20ep.json`，回放 `sessions/eval_20ep/20261218_104317_051047/`，2m48s）。
+- **指标**：`det_median=12.723s`（ADR-067 为 9.857s，+29%；门 ≥30s ❌）、`det_mean=12.6077s`、`det_min=10.001s`、`det_max=14.836s`、`det_move_entropy=0.4869`；`smp_mean=17.8105s`、`smp_median=16.4325s`、`smp_max=31.0s`、`smp_move_entropy=1.0694`；`death_rate=1.0`；`det_smp_ratio=0.7079`；环境完整性全过（escape=0 additive、fixed、0 reconnect、0 NaN、roll=0、frozen_split=true）→ `bc_pass=false`。
+- **行为形态（新失败机理）**：10/10 det 局开局 `move=5`（向下）连续 15 步一路走到房间底墙（y=17.1→8.1，`y<8.5` 人类全数据仅 113/8604=1.3% 行），撞墙后 102 步全输出 `move=0`（idle），站在底墙边被弹幕打满 2.5 伤害死亡；`bullet<1.5m` 的 29 步 **29/29 都是 idle**（人类对照仅 32.1% idle）。离墙/贴墙/人类同状态教师强制准确率 93.8%，但实机贴墙状态偏离人类轨迹 → **covariate shift 典型：一离开人类轨迹就退化回 idle 吸引子**。
+- **判定**：ADR-067→ADR-068 两轮 BC 都未过门（9.857→12.723s，仍 <30s）；按 ADR-067/068 约定不调 reward/`ent_coef`，如实归档负结果，下一方向（DAgger / 改进 BC / 预热 PPO 等）待用户批准。
