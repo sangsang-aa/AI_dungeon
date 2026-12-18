@@ -802,4 +802,6 @@ echo "EVAL_EXIT=$?"
 ```
 门槛：相对 ADR-059 基线与 ADR-060 几何版，**总命中下降**且 `det_median` 提升；不能只看 pinned/贴墙命中。
 
+**Stage B 首次尝试（2026-12-18）INTERRUPTED**：exit=1，reset 时 `TCP observation failed: timed out`；未写 eval JSON/回放。PID 3900 可连接，发出 `reset=1 seq=1` 后 3s 无 obs/ack，日志只有 connected/disconnected；属于游戏侧未响应，非策略结果。证据 `artifacts/adr061_threat_aware/stage_b_interrupted.json`。待用户确认游戏可交互后从零重跑，不重试循环、不改 reward/训练。
+
 **禁止**：墙边停留终止/强惩罚进 reward 或 termination（只做 additive 诊断）、覆盖旧证据、用末次 ckpt 或单次 quick eval 宣称 DET 恢复。

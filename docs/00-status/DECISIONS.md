@@ -1589,3 +1589,9 @@
 - 离线标定：ADR-060 Stage 1 回放中 965 个改写步，威胁感知方向与几何方向有 **17.82%** 不同；选定方向的平均弹幕风险 **0.1437→0.1060（-26.29%）**；**16.89%** 步严格更低风险；选定方向进入墙格 **0** 次。证据 `artifacts/threat_aware_smoke.json`。
 - 离线验收：`threat_aware_smoke` **21/21**；既有 anti_camp/antipace/coherence/move_only/roll_ablation/s3_retrain/wall_escape/P2/P3/P4 全绿，unittest 18/18；旧证据 SHA256 不变；无 TCP、无训练、无游戏控制。
 - 阶段 B 就绪：在当前 `ckpt_214760.zip` 上跑 `--wall-escape --threat-aware` 20 局冻结 eval，与 ADR-059 基线及 ADR-060 几何版同口径对比；门槛必须看**总命中下降**与 `det_median` 提升，不只看 pinned。
+
+**阶段 B 首次尝试（2026-12-18，INTERRUPTED / INCONCLUSIVE）**：
+- 命令已执行但 exit=1：`RuntimeError: TCP observation failed: timed out`，发生在 `EtgGymEnv.reset()` 第一局之前；未写 eval JSON、未写回放，因此**没有任何策略结论**。证据 `artifacts/adr061_threat_aware/stage_b_interrupted.json`。
+- 前置检查通过：游戏 PID 3900 `EtG.exe` 存活，8765 仅服务端监听，日志仍是 canonical 固定房 `fixed=True escape=0 fallback=none base=(263,6) dims=(20,20)`，无其它 train/eval 进程。
+- 失败后只读探针：`EtgClient` 能 TCP 连接并发出 `reset=1 seq=1`，但 3 秒内收不到任何 observation/reset ack；日志只有反复 `TCP client connected / disconnected`。判断为游戏侧未处理控制/未发观测（可能暂停、失焦或未处于可 reset 状态），不是 wall/威胁评分逻辑问题。
+- 处置：不重试循环、不改 reward/obs/动作、不启动训练；待用户确认游戏处于可交互固定房后，从零重跑同一条 Stage B 命令。旧的 INTERRUPTED 证据保留，不覆盖。

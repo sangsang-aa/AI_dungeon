@@ -1191,3 +1191,10 @@
 - **代码**：`WallEscapeActionWrapper(threat_aware=False)` 默认关闭；开启后按几何安全 + 弹幕/敌人风险评分选方向；`--threat-aware` 需 `--wall-escape`；additive 5 个威胁字段 + telemetry 透传。reward/ent_coef/obs/动作空间/C#/DLL/判据未动。
 - **标定**：ADR-060 Stage 1 回放 965 个改写步，方向改变 17.82%，平均弹幕风险 0.1437→0.1060（-26.29%），严格更低风险 16.89%，选入墙格 0 次。证据 `artifacts/threat_aware_smoke.json`。
 - **验收**：threat_aware_smoke 21/21；既有 10 项 smoke + unittest 18/18 全绿；旧证据哈希不变；无 TCP / 训练 / 游戏控制。下一步 Stage B：当前 ckpt 上 20 局 `--wall-escape --threat-aware` A/B，门槛必须看总命中下降与 det_median。
+
+## 2026-12-18 ADR-061 Stage B 首次尝试中断（环境/TCP，非策略结果）
+
+- 命令 exit=1：`RuntimeError: TCP observation failed: timed out`，发生在 `EtgGymEnv.reset()` 第一局前；未写 eval JSON / 回放。证据 `artifacts/adr061_threat_aware/stage_b_interrupted.json`。
+- 前置：PID 3900 `EtG.exe` 存活、8765 仅监听、固定房日志 `fixed=True escape=0 fallback=none`、无其它 train/eval 进程。
+- 失败后探针：TCP 可连接并发出 `reset=1 seq=1`，3 秒内无 observation/ack；日志只有 connected/disconnected 循环。判断游戏侧未处理控制/未发观测。
+- 处置：保留中断证据，不重试循环、不改代码/reward/训练；待用户确认游戏可交互后从零重跑 Stage B。
