@@ -2193,3 +2193,23 @@
   - 阶段 2 消融：同 ckpt 跑 `--safety-fallback` on/off 两轮，确认提升来自兜底而非随机波动；如实归档负结果。
 - **不做 / 硬约束**：不改 reward / `ent_coef` / 动作空间 / C# / 固定房 / 60s 截断 / S3 判据；不覆盖旧证据；不写 PPO；不自动进入 Stage C。
 
+---
+
+## ADR-081 obs v4：借鉴 AiTerra 的威胁前置计算，决策仍由学习策略产出（草案，待用户批准；未改代码）
+
+- **日期**：2026-12-18　**状态**：**草案，待用户批准**。用户方向：「可以学它这个计算的逻辑，但最终还是要以 RL 来呈现；AiTerra 能实时有效躲避，但战斗中的额外逻辑很难有接口做」。前置：ADR-079（`det_median=28.8825s`，距 30s 门 1.12s ❌；诊断：BC 与 RuleBot 同状态一致率 0.1659、不随威胁变化）。参考项目：`https://github.com/NekoNja/AiTerra`（tModLoader 模组，本机 HTTP API 让 LLM 操控泰拉瑞亚；`Jev/Fight/ThreatScan.cs`、`Jev/Tactic/TacticBrain.cs`）。
+- **问题**：ADR-079 已证明单帧+8 帧历史的 obs 能让 BC 首次超过 copy_prev，但仍全死。诊断显示 BC 缺的不是路径多样性（RuleBot 更固化却 60s 过门），而是**逐帧重算避弹判断**：当前 `ray_obs_v3` 只给弹幕 `(dx,dy,vx,vy,dist)`，接近时间/威胁强度要靠网络自己从速度里学；而 AiTerra 的 `ThreatScan` 直接把 `frames_until_it_hits_me`、`damage_percent_of_my_hp` 算好再交给上层。
+- **提案（把计算前置到 obs，不做规则决策）**：
+  1. **弹幕 ETA 特征**：在 `ray_obs_v3` 每个弹幕槽位增加「按当前 vx/vy 线性外推、考虑弹幕 radius + 玩家近似半径后几帧命中」的无量纲量（如 `eta/ETA_SCALE`，<0 表示不逼近）。排序键由「距离」改为「ETA 优先」（对齐 AiTerra `ProjJson`：按命中时间排序而非按下标截断，避免致命弹幕被挤出 12 槽）。
+  2. **挨打热点特征**：Python wrapper 侧从相邻帧 `hp` 差分推断受伤位置，维护一个随时间衰减的本场受伤热点（如最近 3 次的相对 dx/dy + 衰减权重 + 次数），作为额外标量或 grid 通道；对齐 `TacticBrain.OnHurt` 的「这一场挨过打的地方扣分」。零 C# 改动，但无法区分伤害来源（弹幕/接触/陷阱）。
+  3. **伤害占血量百分比**：本地弹幕 **没有 `damage` 字段**（已核对 `Plugin.cs` 序列化），要严格复刻必须改 C# 并重新部署 DLL（ADR-065/070 踩过部署坑）。**草案默认不做**，先用 ETA + 血 fraction 作为威胁强度的可学代理；列为可选增强。
+  4. **决策层**：策略（BC 或 PPO）仍输出 9 类动作，**不引入 RuleBot 运行时接管、不做 AiTerra 式任务级规则引擎**；这样战斗中「动态切换目标、资源权衡、阶段应对」等组合逻辑由网络表达，符合用户「以 RL 呈现」的约束。
+- **新 obs 空间**：`v4 = v3h（grid 4×64×64、scalars 16×8=128、rays 80×8=640）` + 每帧 12 弹幕 ETA（12 维）+ 挨打热点（约 6 维）；训练/推理共用同一打包逻辑（复用 `history.py` 的 K=8 窗口思路），从 ckpt meta 读版本，旧 ckpt 完全兼容。
+- **验收标准（代码前）**：
+  - 阶段 0 离线 smoke `scripts/adr081_threat_features_smoke.py`：ETA 计算与 RuleBot `_bullet_risk` 的逼近判断一致、ETA 排序不会挤掉致命弹幕、挨打热点从回放 hp 差分重建正确、不跨 episode 泄漏、v4 空间维度、旧证据 SHA256 不变。
+  - 阶段 1：复用 ADR-079 的 80 eps / 27,926 步数据 + v4 特征重训（K=8），新根 `artifacts/adr081_threat_obs_v4/`；LOO 对比 v3h 的 0.5213。
+  - 阶段 2：20 局冻结 eval，门禁不变 `frozen_split + det_median ≥ 30s + escape additive=0 + all_fixed + 0 重连 + 0 nonfinite`；对照 ADR-079 28.8825s。
+  - 阶段 3（可选，需另行批准）：若 BC 过门，再尝试 PPO 在线微调（历史上 PPO ADR-057/059/062 均失败，先不列入本 ADR 承诺）。
+- **待用户定**：(a) 训练方式用 BC 蒸馏（复用现有数据、最快验证）还是 PPO（用户说的「RL」若特指在线 RL）；(b) 特征范围是否含挨打热点；(c) 是否接受为此改 C# 加弹幕 `damage`（默认不接受）。
+- **不做 / 硬约束**：不改 reward / `ent_coef` / 动作空间 / 固定房 / 60s 截断 / S3 判据；不覆盖旧证据；默认不改 C#；不自动进入 Stage C；ADR-080 的 RuleBot 兜底与本 ADR 互斥（本 ADR 走纯学习策略路线）。
+
