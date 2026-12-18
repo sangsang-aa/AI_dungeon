@@ -1952,3 +1952,9 @@
 - **评估（`scripts/eval_rule_bot.py`）**：与 `eval_bc.py` 同口径 20 局冻结（10“det” + 10“smp” 槽位；bot 确定性，两槽同一策略并在 payload 声明）；包装链 `TelemetryWrapper(DemoAActionWrapper(EtgGymEnv, move_only=True))`；过门复用 `compute_bc_verdict`：`frozen_split + det_median ≥ 30s + additive escape=0 + all_fixed + 0 reconnects + 0 nonfinite`；落盘 `artifacts/adr071_rule_bot/`（不覆盖旧证据）。
 - **验收**：`scripts/rule_bot_smoke.py` 9/9（方向范围/确定性、单弹与八方向来袭弹规避优于 idle、贴右墙不入墙、角落内向、贴敌远离、wrapper 一致、无 roll、旧证据 SHA256 不变）→ `artifacts/adr071_rule_bot/stage0_smoke.json`；单局探针 `probe_1ep.json`：`timeout 60.0s / damage 0.5 / moves 8`。
 - **不做 / 硬约束**：不改 reward / `ent_coef` / 环境 obs 空间 / 动作空间 / C# / 固定房 / 60s 截断 / S3 判据；不覆盖旧证据；不写 PPO/BC 蒸馏；不自动进入 Stage C。若 20 局通过，再另行批准是否作为示范源/蒸馏教师。
+
+**ADR-071 实施与评估结果（2026-12-18，✅ 过门）**：
+- **阶段 0**：`rule_bot_smoke.py` **9/9 pass** → `artifacts/adr071_rule_bot/stage0_smoke.json`；单局探针 `probe_1ep.json`：`timeout 60.0s / damage 0.5 / 8 方向 / roll 0 / 714 步`，轨迹在中心附近 4m×5m 移动、8 方向均衡、无 idle。
+- **20 局冻结正式 eval**（`eval_rule_bot.py --episodes 20`，10m07s，`artifacts/adr071_rule_bot/bot_eval_20ep.json`，回放 `sessions/eval_20ep/`）：**20/20 局 `timeout 60.0s`**，`death_rate=0.0`、`mean_damage=0.725`（逐局 0.0–1.5，最多掉 1.5 HP、无死亡）、`det_median=det_mean=60.0`、`det_move_entropy=2.045`、`det_smp_ratio=1.0`；`requested_roll=0 / effective_roll=0`、`room_escape_count=0 (additive)`、`all_episodes_fixed=true`、`nonfinite_obs_fields=0`、`reconnects=0`、`flow.steps=14352`、`frozen_split=true`。
+- **门禁**：`frozen_split ✅ / det_median_ge_30s ✅ / escape_additive_zero ✅ / all_episodes_fixed ✅ / zero_reconnects ✅ / zero_nonfinite_obs ✅` → **`bot_pass=true`**。
+- **结论**：纯几何/弹幕预测规则 bot 在 canonical 固定房 move-only 下稳定撑满 60s（damage 很低、无死亡），已大幅超过 BC 三轮（9.857/12.723/11.264s）与 ADR-062 威胁感知 PPO（det_median 20.21s）；作为规则下界/示范候选成立。**不做蒸馏、不改 reward/obs/动作空间/C#**；是否将其作为 BC 蒸馏/示范来源或如何收尾，待用户决定。

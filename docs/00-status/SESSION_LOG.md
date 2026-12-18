@@ -1358,3 +1358,8 @@
 - 回放量化：BC 段占 83%（4282/5150），但每局 59–64 段接管（多为 1–3 步点按）；接管后首条 BC 动作 = 刚按方向 93–95%（55/59、59/61、61/64）；BC 动作 run 中位 6–8 步、最长 31–35 步（人类非零 run 中位 3、p90 10）。
 - 反事实：obs scalars[11:14]=vx/vy/speed；基线 `action=quantize(velocity)` 在 15 局人类数据 **0.9598**；ADR-068 全 obs 0.9393，清零 vx/vy/speed → **0.3182**（macro-F1 0.056，几乎全 idle）；仅清 speed 0.9010，仅清 vx/vy 0.3684。
 - 结论：BC 96% LOO 实质是照抄速度向量；DAgger 纠偏行同性质，无法修；round1 6/6 60s 是人工点按操纵。证据 `artifacts/adr070_dagger/diagnosis_velocity_shortcut.json`。下一步方向待用户定。
+
+## 2026-12-18 ADR-071 规则 bot ✅ 20 局冻结 eval 过门
+- 阶段 0：`rule_bot_smoke.py` 9/9 → `artifacts/adr071_rule_bot/stage0_smoke.json`；单局探针 60.0s/0.5 伤害/8 方向/roll 0/714 步。
+- 20 局冻结 eval（`lYGkC5`，10m07s，`artifacts/adr071_rule_bot/bot_eval_20ep.json`，回放 `sessions/eval_20ep/`）：20/20 局 `timeout 60.0s`、`death_rate=0.0`、`mean_damage=0.725`（最大累计伤害 1.5）、`det_median=det_mean=60.0`、`det_move_entropy=2.045`、`roll=0`、`escape=0 additive`、`all_episodes_fixed=true`、`reconnects=0`、`nonfinite=0`、`frozen_split=true` → `bot_pass=true`。
+- 提交 `2a0cd7b`；未改 reward/`ent_coef`/obs/动作空间/C#/判据；未覆盖旧证据；未做蒸馏/BC。
