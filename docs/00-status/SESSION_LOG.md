@@ -1439,3 +1439,7 @@
 - `kvC9GW` 1m01s 后 exit=1：新增的历史窗口日志语句按旧扁平结构读 `episodes[0]['scalars']`，实际数据集为 `episodes[0]['obs']['scalars']`（KeyError）；未写 ckpt/evidence，未覆盖旧证据。
 - 修复：日志改读 `episodes[0]['obs'][...]`；`adr079_history_smoke.py` 增加源码契约断言（禁止旧的扁平访问）→ 重跑 7/7。提交 `c721449`，随后从零重启训练。
 
+## 2026-12-18 ADR-079 训练完成，20 局 eval 被游戏离线阻塞（待重跑）
+- 训练 `BvqJQb`（1h14m37s）✅：80 eps / 27,926 步，`--history-k 8`；LOO 80 折 acc mean **0.5213** / median 0.5206（ADR-078 0.4268/0.4343）、macro-F1 **0.3982**（0.3167）、copy_prev 0.4362 → **首次超过 copy_prev**；final 14 epochs → `artifacts/adr079_history_v3/bc_policy.pt` + `bc_train_evidence.json`。
+- 评估 `7sJHH1`（8s 即退出）：游戏 TCP 127.0.0.1:8765 不可连接（`probe_game` 失败），未执行任何 episode、未写 `bc_eval_20ep.json`、未覆盖旧证据；需用户启动游戏（选 Pilot、进 1-1、按 F4）后从零重跑 20 局冻结 eval。
+
