@@ -35,6 +35,7 @@ from etg_gym.bc_data import (  # noqa: E402
 from etg_gym.env import EtgGymEnv  # noqa: E402
 from etg_gym.history import HistoryBuffer  # noqa: E402
 from etg_gym.recorder import SessionRecorder  # noqa: E402
+from etg_gym.threat import ThreatTracker  # noqa: E402
 from etg_gym.telemetry import Telemetry  # noqa: E402
 from etg_gym.wrappers import DemoAActionWrapper, TelemetryWrapper  # noqa: E402
 
@@ -46,8 +47,8 @@ from train_ppo import MAX_EVAL_STEPS, ReconnectWrapper, resolve_device  # noqa: 
 def load_policy(ckpt: Path, device: torch.device) -> tuple[BCPolicy, dict[str, Any]]:
     payload = torch.load(str(ckpt), map_location=device, weights_only=False)
     obs_version = str(payload.get("obs_version", "v2"))
-    if obs_version == "v3":
-        default_grid, default_rays = 4, 80
+    if obs_version in ("v3", "v4"):
+        default_grid, default_rays = 4, (104 if obs_version == "v4" else 80)
     else:
         default_grid, default_rays = 7, 32
     obs_space = make_obs_space(
@@ -153,12 +154,20 @@ def main() -> int:
         raise SystemExit("[eval_bc] ADR-079: history_k incompatible with "
                          "mask_velocity/prev_action_feature")
     history = HistoryBuffer(history_k) if history_k else None
+    threat_features = bool(meta.get("threat_features", False))
+    if threat_features and obs_version != "v4":
+        raise SystemExit("[eval_bc] ADR-081: threat_features requires obs_version v4")
+    if threat_features and mask_velocity:
+        raise SystemExit("[eval_bc] ADR-081: threat_features incompatible with mask_velocity")
+    tracker = ThreatTracker() if threat_features else None
     try:
         for index in range(int(args.episodes)):
             deterministic = bool(index % 2 == 0) if not args.deterministic else True
             obs, info = env.reset()
             if history is not None:
                 history.reset()
+            if tracker is not None:
+                tracker.reset()
             prev_onehot = np.zeros(N_ACTIONS, dtype=np.float32)
             total_reward = 0.0
             total_dt = 0.0
@@ -176,7 +185,10 @@ def main() -> int:
             for _ in range(MAX_EVAL_STEPS):
                 # ADR-072: mask player velocity columns when the checkpoint was
                 # trained with --mask-velocity (same transform as training).
-                if history is not None:
+                if threat_features:
+                    tracked = tracker.push(obs)
+                    model_obs = history.push(tracked) if history is not None else tracked
+                elif history is not None:
                     model_obs = history.push(obs)
                 elif mask_velocity or prev_action_feature:
                     scalars = np.asarray(obs["scalars"], dtype=np.float32).copy()
@@ -320,7 +332,8 @@ def main() -> int:
         "model_meta": {k: meta.get(k) for k in (
             "final_epochs", "train_steps", "train_episodes", "features_dim",
             "scalar_dim", "obs_version", "grid_channels", "rays_dim",
-            "history_k", "prev_action_feature", "idle_weight", "relabel_warmup_idle",
+            "history_k", "threat_features", "prev_action_feature",
+            "idle_weight", "relabel_warmup_idle",
             "mask_velocity", "bot_only", "bot_steps", "bot_relabel_steps",
         )},
     }

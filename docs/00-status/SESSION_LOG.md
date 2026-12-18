@@ -1456,3 +1456,9 @@
 - 用户方向：「学 AiTerra 的计算逻辑，但最终以 RL 呈现；它能实时有效躲避，但战斗中额外逻辑难有接口做」。即：把威胁量前置到 obs，决策仍由学习策略产出，不做任务级规则引擎、不引入 RuleBot 运行时接管（与 ADR-080 互斥）。
 - 只读核对字段：raw obs 有弹幕 x/y/vx/vy/radius、玩家 hp/max_hp、敌人同字段；弹幕无 damage（严格伤害占比需改 C#）；挨打热点可从 hp 差分在 Python 侧推断。写 ADR-081 草案，未改代码，待用户批准训练方式/特征范围/是否改 C#。
 
+## 2026-12-18 ADR-081 obs v4 威胁前置阶段 0 ✅（用户批准 BC 先行）
+- 用户方向：「学 AiTerra 的计算逻辑，但最终以 RL 呈现；它能实时有效躲避，但战斗中额外逻辑难有接口做」。批准 ADR-081：训练方式 BC 蒸馏先行、特征 ETA+挨打热点、伤害占比用 `0.5/hp` 代理（用户确认子弹固定扣 0.5 血）、不改 C#。
+- 实现：`obs.py` v4 单帧层（ETA/urgency 排序/每弹幕威胁/伤害占比；scalars 19、rays 104）、`threat.py` `ThreatTracker`（挨打热点+掉血，19→23，训练推理共用）、env/bc_train/eval_bc 接线。
+- smoke `scripts/adr081_threat_features_smoke.py` 10/10：致命弹幕排 slot 0、伤害占比 0.167→1.0、offline==online、真实回放 5 次掉血、旧证据不变；既有 4 组 smoke 回归全绿。
+- 阶段 1 训练待启动（80 eps / 27,926 步，`--obs-version v4 --history-k 8`，新根 `artifacts/adr081_threat_obs_v4/`）。
+

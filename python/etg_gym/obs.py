@@ -36,7 +36,17 @@ V3_BULLET_VEL_SCALE = 20.0
 V3_ENEMY_VEL_SCALE = 10.0
 V3_CENTER_SCALE = 10.0
 V3_WALL_CAP = 5.0
-OBS_VERSIONS = ("v2", "v3")
+V4_BULLET_FEATURES = 7   # dx, dy, vx, vy, dist, urgency, threat
+V4_SINGLE_EXTRA = 3      # max_urgency, max_threat, dmg_proxy (single-frame)
+V4_TRACKER_EXTRA = 4     # hp_loss, hot_dx, hot_dy, hot_freshness (episode tracker)
+V4_EXTRA_SCALARS = V4_SINGLE_EXTRA + V4_TRACKER_EXTRA  # 7
+V4_SCALAR_DIM = V3_SCALAR_DIM + V4_SINGLE_EXTRA        # 19 (env output)
+V4_MODEL_SCALAR_DIM = V3_SCALAR_DIM + V4_EXTRA_SCALARS  # 23 (after tracker)
+V4_RAYS_DIM = V3_BULLET_SLOTS * V4_BULLET_FEATURES + V3_ENEMY_SLOTS * V3_FEATURES_PER_SLOT  # 104
+V4_PLAYER_RADIUS = 0.35
+V4_ETA_SCALE = 1.0       # urgency = 1/(1+eta/ETA_SCALE); 1s -> 0.5
+V4_BULLET_DAMAGE = 0.5   # ADR-081: user confirms each bullet costs 0.5 HP
+OBS_VERSIONS = ("v2", "v3", "v4")
 
 
 def grid_obs(raw: dict[str, Any]) -> np.ndarray:
@@ -360,10 +370,135 @@ def pack_obs_v3(raw: dict[str, Any]) -> dict[str, np.ndarray]:
     }
 
 
+# ---- ADR-081 obs v4: threat-forward features (single-frame part) ----
+
+def bullet_eta(bx: float, by: float, bvx: float, bvy: float, bradius: float,
+               px: float, py: float, pradius: float = V4_PLAYER_RADIUS) -> float:
+    """Seconds until the bullet's collision circle reaches the player.
+
+    Linear extrapolation along the line of sight (same idea as AiTerra
+    FramesToReach and RuleBot._bullet_risk). Returns ``inf`` when the bullet is
+    not approaching, 0.0 when already overlapping.
+    """
+    dx, dy = bx - px, by - py
+    dist = math.hypot(dx, dy)
+    if dist < 1e-6:
+        return 0.0
+    closing = -(bvx * dx + bvy * dy) / dist
+    if closing <= 1e-6:
+        return math.inf
+    gap = max(0.0, dist - (bradius + pradius))
+    return gap / closing
+
+
+def v4_bullet_rows(raw: dict[str, Any], px: float, py: float,
+                   dmg_ratio: float) -> list[tuple[float, int, float, float, float, float, float, float]]:
+    """Bullet rows sorted by urgency descending (most lethal first).
+
+    Each row: (urgency, idx, dx, dy, vx, vy, dist, threat). Sorting by urgency
+    instead of distance keeps a fast distant bullet from being pushed out of
+    the 12 slots (ADR-081 / AiTerra ProjJson rationale).
+    """
+    rows: list[tuple[float, int, float, float, float, float, float, float]] = []
+    for idx, item in enumerate(_raw_items(
+        (raw.get("projectiles") or {}).get("items")
+        if isinstance(raw.get("projectiles"), dict) else raw.get("projectiles")
+    )):
+        try:
+            bx = float(item.get("x", 0.0)); by = float(item.get("y", 0.0))
+            vx = float(item.get("vx", 0.0)); vy = float(item.get("vy", 0.0))
+            br = float(item.get("radius", 0.15))
+        except (TypeError, ValueError, AttributeError):
+            continue
+        dx, dy = bx - px, by - py
+        dist = math.hypot(dx, dy)
+        eta = bullet_eta(bx, by, vx, vy, br, px, py)
+        urgency = 0.0 if math.isinf(eta) else 1.0 / (1.0 + eta / V4_ETA_SCALE)
+        threat = urgency * dmg_ratio
+        rows.append((urgency, idx, dx, dy, vx, vy, dist, threat))
+    rows.sort(key=lambda t: (-t[0], t[1]))
+    return rows
+
+
+def ray_obs_v4(raw: dict[str, Any], rows: list | None = None) -> np.ndarray:
+    """12 bullets x 7 features + 4 enemies x 5 features = 104."""
+    player = raw.get("player") or {}
+    px = float(player.get("x", 0.0))
+    py = float(player.get("y", 0.0))
+    hp = max(float(player.get("hp", 0.0)), 0.1)
+    dmg_ratio = min(V4_BULLET_DAMAGE / hp, 1.0)
+    if rows is None:
+        rows = v4_bullet_rows(raw, px, py, dmg_ratio)
+    out = np.zeros(V4_RAYS_DIM, dtype=np.float32)
+    for slot, (_u, _idx, dx, dy, vx, vy, dist, threat) in enumerate(rows[:V3_BULLET_SLOTS]):
+        base = slot * V4_BULLET_FEATURES
+        out[base:base + V4_BULLET_FEATURES] = (
+            dx / V3_POS_SCALE, dy / V3_POS_SCALE,
+            vx / V3_BULLET_VEL_SCALE, vy / V3_BULLET_VEL_SCALE,
+            dist / V3_POS_SCALE, _u, threat,
+        )
+    enemies: list[tuple[float, int, float, float, float, float]] = []
+    for idx, item in enumerate(_raw_enemies(raw)):
+        try:
+            ex = float(item.get("x", 0.0)); ey = float(item.get("y", 0.0))
+            evx = float(item.get("vx", 0.0)); evy = float(item.get("vy", 0.0))
+        except (TypeError, ValueError, AttributeError):
+            continue
+        dx, dy = ex - px, ey - py
+        enemies.append((math.hypot(dx, dy), idx, dx, dy, evx, evy))
+    enemies.sort(key=lambda t: (t[0], t[1]))
+    enemy_base = V3_BULLET_SLOTS * V4_BULLET_FEATURES
+    for slot, (dist, _idx, dx, dy, vx, vy) in enumerate(enemies[:V3_ENEMY_SLOTS]):
+        base = enemy_base + slot * V3_FEATURES_PER_SLOT
+        out[base:base + V3_FEATURES_PER_SLOT] = (
+            dx / V3_POS_SCALE, dy / V3_POS_SCALE,
+            vx / V3_ENEMY_VEL_SCALE, vy / V3_ENEMY_VEL_SCALE,
+            dist / V3_POS_SCALE,
+        )
+    return np.clip(out, -1.0, 1.0)
+
+
+def scalar_obs_v4(raw: dict[str, Any], rows: list | None = None) -> np.ndarray:
+    """v3's 16 scalars + 3 single-frame threat scalars (-> 19).
+
+    The remaining 4 (hp_loss, hot_dx, hot_dy, hot_freshness) are appended by
+    ThreatTracker so they can use cross-frame history; see threat.py.
+    """
+    base = scalar_obs_v3(raw)
+    player = raw.get("player") or {}
+    px = float(player.get("x", 0.0)); py = float(player.get("y", 0.0))
+    hp = max(float(player.get("hp", 0.0)), 0.1)
+    dmg_ratio = min(V4_BULLET_DAMAGE / hp, 1.0)
+    if rows is None:
+        rows = v4_bullet_rows(raw, px, py, dmg_ratio)
+    max_urgency = max((r[0] for r in rows), default=0.0)
+    max_threat = max((r[7] for r in rows), default=0.0)
+    extra = np.asarray([max_urgency, max_threat, dmg_ratio], dtype=np.float32)
+    return np.concatenate([base, np.clip(extra, -1.0, 1.0)]).astype(np.float32)
+
+
+def pack_obs_v4(raw: dict[str, Any]) -> dict[str, np.ndarray]:
+    """ADR-081 obs v4 single-frame output (grid/scalars 19/rays 104)."""
+    grid = np.nan_to_num(grid_obs_v3(raw), nan=0.0, posinf=1.0, neginf=0.0)
+    player = raw.get("player") or {}
+    px = float(player.get("x", 0.0)); py = float(player.get("y", 0.0))
+    hp = max(float(player.get("hp", 0.0)), 0.1)
+    rows = v4_bullet_rows(raw, px, py, min(V4_BULLET_DAMAGE / hp, 1.0))
+    scalars = np.nan_to_num(scalar_obs_v4(raw, rows), nan=0.0, posinf=1.0, neginf=-1.0)
+    rays = np.nan_to_num(ray_obs_v4(raw, rows), nan=0.0, posinf=1.0, neginf=-1.0)
+    return {
+        "grid": grid.astype(np.float32, copy=False),
+        "scalars": scalars.astype(np.float32, copy=False),
+        "rays": rays.astype(np.float32, copy=False),
+    }
+
+
 def pack_obs(raw: dict[str, Any], version: str = "v2") -> dict[str, np.ndarray]:
     """Pack the Dict obs for the requested schema version (ADR-075)."""
     if version == "v3":
         return pack_obs_v3(raw)
+    if version == "v4":
+        return pack_obs_v4(raw)
     if version in ("v2", None):
         return pack_obs_v2(raw)
     raise ValueError(f"unknown obs version: {version!r}")

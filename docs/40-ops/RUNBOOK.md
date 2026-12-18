@@ -1276,3 +1276,31 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_deploy.ps1
 
 **结果（2026-12-18）**：训练 1h14m37s（LOO 80 折 acc 0.5213 / macro-F1 0.3982，首次 > copy_prev 0.4362）→ 20 局冻结 eval `det_median=28.8825s`（+18.1% vs ADR-078 24.4625s）、`det_mean=31.1057s`、`det_max=50.898s`、`smp_mean=26.3315s`、`death_rate=1.0`、环境完整性全过 → `bc_pass=false`（门 ≥30s 差 1.12s）。首次训练 `kvC9GW` 因日志读错 obs 结构 exit=1（已修复 `c721449`、未覆盖证据），从零重跑 `BvqJQb` 成功。证据 `artifacts/adr079_history_v3/{bc_train_evidence.json,bc_eval_20ep.json,stage0_smoke.json}`。
 
+---
+
+## 43. ADR-081 obs v4 威胁前置（2026-12-18，阶段 0 ✅）
+
+**阶段 0 smoke**：
+```bash
+./.venv/Scripts/python.exe ./scripts/adr081_threat_features_smoke.py
+```
+→ 10/10，`artifacts/adr081_threat_obs_v4/stage0_smoke.json`（ETA 语义、urgency 排序保留致命弹幕、伤害占比 0.5/hp、offline==online tracker、旧证据不变）。
+
+**训练（复用 ADR-079 数据 80 eps / 27,926 步 + v4 + K=8）**：
+```bash
+./.venv/Scripts/python.exe ./scripts/bc_train.py --bot-only \
+  --bot-root ./artifacts/adr071_rule_bot/sessions/eval_20ep \
+  --bot-relabel-root ./artifacts/adr075_obs_v3/sessions/eval_20ep \
+  --bot-relabel-root ./artifacts/adr076_dagger_v3/sessions/eval_20ep \
+  --bot-relabel-root ./artifacts/adr077_dagger_v3_round2/sessions/eval_20ep \
+  --obs-version v4 --history-k 8 --out-dir ./artifacts/adr081_threat_obs_v4 --device auto
+```
+
+**20 局冻结 eval（ckpt meta 自动带出 threat_features + history_k=8）**：
+```bash
+./.venv/Scripts/python.exe ./scripts/eval_bc.py \
+  --ckpt ./artifacts/adr081_threat_obs_v4/bc_policy.pt --episodes 20 \
+  --out ./artifacts/adr081_threat_obs_v4/bc_eval_20ep.json \
+  --record --record-root ./artifacts/adr081_threat_obs_v4/sessions/eval_20ep --device cuda
+```
+
