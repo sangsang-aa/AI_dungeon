@@ -1,6 +1,6 @@
 # START HERE — 当前唯一路径
 
-> 更新时间：2026-12-17
+> 更新时间：2026-12-18
 > 本文件只做导航，不存状态。状态以 `docs/00-status/STATE.md` + `docs/00-status/NEXT.md` + `docs/00-status/DECISIONS.md` 为准。
 
 ---
@@ -11,9 +11,13 @@
 P3 ✅ 完成（ADR-045~048）
   -> P4 ✅ 完成（ADR-049，最后一个插件任务）
   -> 固定 runtime 战斗房间（✅ 实机验收通过，ADR-050）
-  -> S3 重训（ADR-051：阶段 0/1/2 ✅ / 阶段 3 训练 ✅ + 20 局 eval ❌ 未达标，续训待决策）
+  -> S3 重训（ADR-051：阶段 0/1/2 ✅ / 阶段 3 训练 ✅ + 20 局 eval ❌ 未达标）
   -> 启动快捷键（ADR-052：✅ 已实现，桌面图标待用户本地生成）
-  -> 从零 100k 分块训练 + 20 局（阶段 3）
+  -> ADR-053~059：真禁翻滚 [9,1] / 反蹲坑 reward / 窗口净位移 / 方向一致性因子；1000 局重训完成，20 局 det=21.805s，性能 ❌
+  -> ADR-060 Stage 0 ✅ / Stage 1 ❌ 未过门（几何脱离减少贴墙，但伤害搬入场内）
+  -> ADR-061 Stage A ✅ / Stage B INVALID / INCONCLUSIVE（威胁评分实机恒为零，raw obs 形状不匹配）
+  -> ADR-062 Stage 0/A′ ✅ / Stage B′ ❌ 未过结果门（威胁语义生效，总命中 97→99、det_median +15.76% < +30%）
+  -> 当前决策点：等待用户决定下一步；Stage C 未批准，不自动执行
 ```
 
 关键事实：
@@ -25,7 +29,8 @@ P3 ✅ 完成（ADR-045~048）
 - 固定房（ADR-050）：✅ **实机验收通过**（2026-12-17 11:45）——3 次独立启动（PID 13460/9232/11128）base/dims/玩家/3 敌 local 全一致，截图 + TCP 45s smoke（1155 obs/0 重连/0 `arena_escape`）通过，无 fallback；DLL SHA256 `8898197B…D4B5303`。证据 `artifacts/fixed_arena_live/20261217_1145_final/acceptance_summary.json`。C# Debug/Release 0 错 0 警。
 - S3 重训（ADR-051）：✅ 阶段 0/1/2 全完成；阶段 3 从零 100k 训练 ✅（end_step=100352、曲线健康、escape=0/fallback=0/NaN=0，`artifacts/ppo_retrain/train_100k_evidence.json`），20 局 eval ❌ **未达标**（环境判据全过、性能判据全败：smp=19.5s/det=13.7s/ratio=0.70/s3c_pass=false/death_rate=1.0，干净的能力失败非卡门假阳性；`artifacts/ppo_retrain/s3_eval_20ep_acceptance.json`），续训到 500k 待用户决策。发现 escape/camping 从未进 Python 评估链，已补 C# additive `fixed`/`escape_count` + Python eval 硬判据；`artifacts/s3_retrain_smoke.json` 8/8、回归全绿、Debug/Release 0 错 0 警。阶段 2 实机 PASS（12:19，PID 7288）：只读 TCP 抓真实 raw obs 含 `fixed=True escape_count=0 base=(263,6) dims=(20,20)`，383 obs/0 重连/0 NaN/0 fallback；证据 `artifacts/fixed_arena_live/20261217_1219_phase2_verify/acceptance_summary.json`。方案见 `docs/20-tasks/S3-retrain.md` + RUNBOOK §21。
 - 启动快捷键（ADR-052）：✅ 已实现，`scripts/launch_console.bat`（Ctrl+Alt+C）/ `launch_train.bat`（Ctrl+Alt+T，固化从零 100k）/ `create_shortcuts.ps1`，`artifacts/launcher_smoke.json` 7/7。桌面 `.lnk` 需用户本地跑 `powershell -File .\scripts\create_shortcuts.ps1` 生成（沙箱禁 COM）。见 RUNBOOK §20。
-- 固定房间跑通前：不训练、不跑 20 局正式 eval。
+- 当前决策点（ADR-062）：Stage B′ 威胁语义生效、存活中位数改善，但总命中 97→99、`det_median=20.2065s` 仅 +15.76%（< +30% 门槛），`pass=false`；S3 未达标，Stage C 未批准。证据 `artifacts/adr062_threat_fix/adr062_stage_b_prime_verdict.json`。
+- 当前限制：Stage C 不自动执行；不调 reward / `ent_coef` 重跑 1000 局；不覆盖 ADR-060/061 旧证据。
 
 ---
 
@@ -34,9 +39,10 @@ P3 ✅ 完成（ADR-045~048）
 1. `AGENTS.md` — 工作协议
 2. `docs/00-status/STATE.md` — 现在在哪
 3. `docs/00-status/NEXT.md` — 下一步做什么
-4. `docs/00-status/DECISIONS.md` — 最近 ADR（P3：ADR-045~048；P4：ADR-049；固定房方向：ADR-044；固定房实现/验收：ADR-050；S3 重训：ADR-051；启动快捷键：ADR-052）
+4. `docs/00-status/DECISIONS.md` — 最近 ADR（P3：ADR-045~048；P4：ADR-049；固定房方向：ADR-044；固定房实现/验收：ADR-050；S3 重训：ADR-051；启动快捷键：ADR-052；真禁翻滚/反作弊：ADR-055~059；墙边脱离：ADR-060；威胁感知：ADR-061/062）
 5. 当前任务文档：
-   - S3 重训：`docs/20-tasks/S3-retrain.md`（ADR-051 四阶段 + 验收）
+   - 当前决策点：`docs/00-status/NEXT.md` + `DECISIONS.md` ADR-062（B′ 部分改善但未过门，Stage C 待用户决定）
+   - S3 重训（历史）：`docs/20-tasks/S3-retrain.md`（ADR-051 四阶段 + 验收）
    - 固定房：`docs/20-tasks/S3-fixed-arena.md`；实机验收步骤 `docs/40-ops/RUNBOOK.md` §19
    - P4（已完成）：`docs/20-tasks/S2.5-console.md` §7
 6. 证据：
@@ -53,7 +59,7 @@ P3 ✅ 完成（ADR-045~048）
 | 我想知道 | 看哪里 |
 |---|---|
 | 现在做到哪了 | `docs/00-status/STATE.md` |
-| 下一个任务是什么 | `docs/00-status/NEXT.md`（当前：S3 重训阶段 3 训练 ✅ / 20 局 eval ❌ 未达标，续训到 500k 待用户决策） |
+| 下一个任务是什么 | `docs/00-status/NEXT.md`（当前：ADR-062 B′ 部分改善但未过门，Stage C 未批准、等待用户新决策） |
 | S3 重训做了什么、四阶段与验收 | `docs/20-tasks/S3-retrain.md`；ADR-051；`artifacts/s3_retrain_smoke.json` |
 | 怎么一键开控制台/训练、快捷键 | RUNBOOK §20；ADR-052；`scripts/launch_console.bat` / `launch_train.bat` / `create_shortcuts.ps1`；`artifacts/launcher_smoke.json` |
 | 固定房做了什么、怎么实机验收 | `docs/20-tasks/S3-fixed-arena.md`；ADR-044/050；`docs/40-ops/RUNBOOK.md` §19 |
@@ -81,6 +87,7 @@ P3 ✅ 完成（ADR-045~048）
 | S3 重训阶段 2 实机验收 | `artifacts/fixed_arena_live/20261217_1219_phase2_verify/acceptance_summary.json`（verdict=PASS，真实 raw obs `fixed=True escape_count=0`）；部署备份 `artifacts/deploy_backup/20261217_120818/`（旧 `8898197B…`），当前 Release `4f61a9e0…04efbf` |
 | S3 重训阶段 3 训练 | `artifacts/ppo_retrain/train_100k_evidence.json`（从零 100k，end_step=100352，曲线健康、escape=0/NaN=0）+ `train_100k.log`；ckpt `50176`/`100352` 在 `artifacts/ppo_retrain/` |
 | S3 重训阶段 3 20 局 eval | `artifacts/ppo_retrain/s3_eval_20ep_100352.json` + `s3_eval_20ep_acceptance.json`（❌ 未达标：环境判据全过、性能判据全败）；首次误关游戏中断归档 `eval_20ep_interrupted_20261217_1336/` |
+| ADR-062 B′ 20 局 eval / verdict | `artifacts/adr062_threat_fix/s3_eval_20ep.json` + `adr062_stage_b_prime_verdict.json`（❌ 未过门：威胁语义生效，总命中 97→99、`det_median` +15.76% < +30%） |
 | 启动快捷键离线验收 | `artifacts/launcher_smoke.json`（7/7 `pass=true`）；桌面图标待用户本地生成 |
 | 固定房实机验收日志/截图 | 最终验收汇总 `artifacts/fixed_arena_live/20261217_1145_final/acceptance_summary.json`；3 次独立启动日志分别归档 `artifacts/fixed_arena_live/20261217_113350/`、`20261217_1140_tcp_smoke/`、`20261217_1145_final/`；步骤见 RUNBOOK §19 |
 | P2 控制台回归 | `artifacts/p2_console_smoke.json` |
@@ -117,3 +124,5 @@ P3 ✅ 完成（ADR-045~048）
 - ❌ 按 Ctrl+Alt+T 训练快捷键前须确认 8765 空闲 + 阶段 2 实机验证通过；该快捷键不带 `--stop-file`，不受控制台 Stop 控制。
 - ❌ 阶段 3 不续用旧 `ckpt_1501789`（学了卡门）、不覆盖旧 eval JSON；新输出走 `artifacts/ppo_retrain/`。
 - ❌ 不要运行时换角色、`QuickRestart` 重置、写存档。
+- ❌ 不要在 ADR-062 B′ 未过门的情况下自动进入 Stage C；Stage C 必须单独批准。
+- ❌ 不要调 reward 权重 / `ent_coef` 重跑 1000 局，也不要覆盖 ADR-060/061 旧证据。

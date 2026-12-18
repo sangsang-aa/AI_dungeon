@@ -1216,3 +1216,9 @@
 - **威胁语义生效**：B′ 回放 `steps_with_bullets_near=540`、`steps_with_nearest_bullet=1097`，`raw_shape_probe` 1187 行丢失 0（ADR-061 为 1015/1015 丢失）。证据 `adr062_stage_b_prime_threat_diagnosis.json`。
 - **同口径回放**：det pinned 67.01%→39.88%、贴墙命中 42→24；总命中 97→99。几何→B′ 非 pinned 命中 56→54、改写后 3 步命中率 8.40%→6.63%。`scripts/adr062_stage_b_gate.py` → `adr062_stage_b_prime_verdict.json`：`threat_semantics_active ✅`、`total_hits_down ❌`（97→99）、`det_median_gain_ge_30pct ❌`（+15.76%），`pass=false`。
 - **结论**：威胁感知已真实生效并带来部分改善，但未达 ADR-062 预注册结果门槛；不宣称成功、不进入 Stage C、不改 reward/`ent_coef`。证据全部在新根 `artifacts/adr062_threat_fix/`，旧证据未覆盖。
+
+## 2026-12-18 文档状态头同步
+
+- **问题**：ADR-060/061/062 头部仍写草案/待批；`STATE.md` / `NEXT.md` 顶部仍停在 ADR-051/100k 重训；`START_HERE.md` 与 `docs/README.md` 入口过时；RUNBOOK §28/29/30 残留“待执行 / 草案待批”。
+- **改动**：只改状态表述与入口摘要，不改 ADR 结论、证据口径或生产代码。ADR-060 标“已批准 Stage 0/1、Stage 2/3 未授权”；ADR-061 标“已批准、Stage A ✅ / Stage B INVALID”；ADR-062 标“已批准、Stage 0/A′ ✅ / B′ 未过门”；`STATE.md` 当前阶段改为 ADR-062 B′ 部分改善但未过门、等待用户决策；`NEXT.md` 任务 3 明确 Stage C 未批准、不自动执行；`START_HERE.md` / `docs/README.md` 同步到 ADR-062；RUNBOOK 清掉同类状态残留。
+- **保留**：`SESSION_LOG.md` 历史条目（当时确为草案/待批）不改写；`.workbuddy/` 不提交。

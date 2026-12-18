@@ -1457,9 +1457,9 @@
 
 ---
 
-## ADR-060 墙边脱离 / 动作语义 / obs 表达：修复 DET 退化为右墙贴墙（草案，待用户拍板）
+## ADR-060 墙边脱离 / 动作语义 / obs 表达：修复 DET 退化为右墙贴墙（已批准 Stage 0 + Stage 1；Stage 2/3 未授权）
 
-- **日期**：2026-12-18　**状态**：用户复核后**批准 Stage 0 + Stage 1**（2026-12-18）；**Stage 2 / Stage 3 待 Stage 1 结果再批**。用户补充的 5 点细节已并入下方「用户复核补充」。本 ADR 在草案阶段未改 reward / ent_coef / obs / 动作空间 / C# / DLL / 60s 截断 / 通过判据，未启动训练，未连接 TCP。　**前置**：ADR-059 阶段 1 结果 + 死亡逐帧只读诊断。
+- **日期**：2026-12-18　**状态**：已批准并完成 Stage 0 ✅（29/29）与 Stage 1 ❌（未过预注册门：det pinned 67.01%→32.67%、贴墙命中 42→21，但 `det_median` 仅 +0.34%、`smp` -11.98%，伤害搬入场内）；**Stage 2 / Stage 3 未授权**。用户补充的 5 点细节已并入下方「用户复核补充」。全程未改 reward / ent_coef / obs / 动作空间 / C# / DLL / 60s 截断 / 通过判据，未重训。　**前置**：ADR-059 阶段 1 结果 + 死亡逐帧只读诊断。
 - **用户本轮硬约束**：
   1. **不再直接调 reward 权重或 ent_coef 重跑 1000 局**；现有证据已经说明问题不在「奖励不够重」。
   2. 先写 ADR-060，目标是**墙边脱离 / 动作语义 / obs 表达**，优先于继续加 reward 惩罚。
@@ -1551,7 +1551,7 @@
 - 代码：`python/etg_gym/wrappers.py` 新增 `wall_distance()` / `_move_hits_wall()` / `_safe_wall_escape_dir8()` 与默认关闭的 `WallEscapeActionWrapper`；包装顺序为 `TelemetryWrapper(WallEscapeActionWrapper(DemoAActionWrapper(base)))`，`pushing_wall` 基于**实际执行动作**，additive 记录 `near_wall/wall_dist/pushing_wall/wall_escape_enabled/wall_escape_applied/wall_escape_original_move/wall_escape_effective_move`；`telemetry.py` 白名单透传；`train_ppo.py` / `eval_ppo.py` 加 `--wall-escape`（默认 off）。obs / reward / ent_coef / 动作空间 `[9,1]` / C# / DLL / 判据全未动。
 - 阈值标定：在 ADR-059 正式 eval 的 5537 步回放上，`positive_pinned = local x>18.0` 共 3443 步，`near_wall = wall_dist<=0.75m` 共 3512 步；pinned 召回 **100%**、非 pinned 误报 **3.3%**、near_wall 对 pinned 精确率 **98.04%**。边界不一致样本全部在 x=17.75–17.94（未用调宽阈值换召回）。证据 `artifacts/wall_escape_smoke.json`。
 - 离线验收：`scripts/wall_escape_smoke.py` **29/29 pass=true**（纯函数/几何安全方向不读子弹/默认关闭逐项等价/开启后原动作→安全动作与 info 语义/not-near 与 non-push 不干预/回放阈值/telemetry additive/旧证据哈希/无 TCP）；既有 anti_camp 19/19、antipace 20/20、coherence 25/25、move_only 11/11、roll_ablation 13/13、s3_retrain 8/8、P2/P3/P4 全绿，unittest **18/18**。未启动训练、未连 8765、未覆盖旧证据。
-- Stage 1 就绪：在 `ckpt_214760.zip` 上跑 `--move-only --wall-escape` 20 局冻结 eval，与已有 `s3_eval_final_20ep.json` 基线同口径对比；Stage 2/3 仍待 Stage 1 结果再批。
+- Stage 1 就绪（历史记录，已执行）：在 `ckpt_214760.zip` 上跑 `--move-only --wall-escape` 20 局冻结 eval，与已有 `s3_eval_final_20ep.json` 基线同口径对比；Stage 1 已执行且未过门，Stage 2/3 未授权。
 
 **阶段 1 实施与结果（2026-12-18，动作语义诊断完成，❌ 未过预注册门槛）**：
 - 命令：`eval_ppo.py --ckpt ckpt_214760.zip --move-only --wall-escape --episodes 20`，exit=1（未达标正常信号）；`artifacts/adr060_wall_escape/s3_eval_wall_escape_20ep.json` + 回放 `sessions/eval_wall_escape_20ep/20261218_074714_193424/`。frozen_split=20、escape=0+additive、all_fixed、0 重连 / 0 NaN / 0 roll，death_rate=1.0。
@@ -1567,9 +1567,9 @@
 - **脱离方向缺乏威胁信息**：wrapper 改写 952 步，改写后 3 步内命中 80 次（**8.4%**），而全程命中率 99/4998≈2.0%，即改写步后续命中风险约 **4.24×**；47 次右半场非墙命中中 35 次发生在最近一次改写后 3 步内。命中前一行最近弹幕均值约 **0.8m**（接近玩家半径 0.5 + 弹幕半径 0.188），来源判为弹幕接触 25 / 未知 31 / 敌人 0。
 - **结论**：ADR-060 的纯几何脱离把策略推离右墙，但推入了右墙内侧的弹幕通道；「安全方向」只看墙不够。下一步不应继续加 reward 权重，而应让脱离决策看见弹幕/敌人威胁，或让策略 obs 显式表达威胁；Stage 2 原方案（只加 wall obs）尚无充分依据。
 
-## ADR-061 威胁感知脱离：让墙边脱离决策看见弹幕/敌人（草案，待用户拍板）
+## ADR-061 威胁感知脱离：让墙边脱离决策看见弹幕/敌人（已批准；Stage A ✅ / Stage B INVALID / INCONCLUSIVE）
 
-- **日期**：2026-12-18　**状态**：草案，**待用户拍板**；未改代码 / reward / ent_coef / obs / 动作空间 / C# / DLL / 判据，未启动训练。　**前置**：ADR-060 Stage 1 未过门 + 伤害搬场只读诊断。
+- **日期**：2026-12-18　**状态**：已批准；Stage A ✅（离线 21/21）、Stage B 首次 INTERRUPTED、重跑完整但 **INVALID / INCONCLUSIVE**（威胁评分实机恒为零，raw obs 形状不匹配）；**Stage C 未批准**，修复复验见 ADR-062。　**前置**：ADR-060 Stage 1 未过门 + 伤害搬场只读诊断。
 - **背景**：见上方 Stage 1 与伤害搬场证据。核心事实：几何安全方向使贴墙命中减半，却把伤害搬到 x≥12 的右半场；改写步后续 3 步命中率是全程 4.24×；命中前弹幕距离约 0.8m。
 - **问题定义**：B1 第一版刻意只看墙/房间几何以避免归因污染；现在数据已证明「只看几何」本身是失败点——脱离方向没有排除弹幕通路，策略 obs 也没有显式威胁信号。
 - **候选方向**：
@@ -1605,22 +1605,22 @@
 - Stage A 的 -26.29% 标定用的是**已扁平化的遥测回放行**（`projectiles` 为 list），smoke 的纯函数夹具也是 list；telemetry 夹具虽单独包成 `{"items": [...]}` 但只测透传，未测 wrapper 读取路径。因此 21/21 smoke 未覆盖实机 raw 形状，不能作为 `--threat-aware` 实机生效的证据。
 - 处置：**不把 Stage B 解释为“威胁策略失败”**，也不启动 Stage C；不改 wrapper 生产代码、不改 reward/ent_coef/obs/动作空间/C#/DLL/判据、不重训。本轮只新增诊断脚本与只读 JSON（另给 `damage_relocation_diagnosis.py` 增加可选 label/stage 参数以避免误标证据）。修复与复验必须先行 ADR 与用户批准。
 
-## ADR-062 威胁感知 raw obs 形状修复与重新验收（草案，待用户拍板）
+## ADR-062 威胁感知 raw obs 形状修复与重新验收（已批准；Stage 0/A′ ✅ / Stage B′ ❌ 未过结果门）
 
-- **日期**：2026-12-18　**状态**：草案，**未批准、未实施**；未改 wrapper / reward / ent_coef / obs / 动作空间 / C# / DLL / 判据，未启动训练。
+- **日期**：2026-12-18　**状态**：用户已批准并完成 Stage 0 ✅ / A′ ✅ / B′ ❌ 未过预注册结果门（威胁语义生效，但总命中 97→99、`det_median` +15.76% < +30%）；整体 `pass=false`，部分改善，**不进 Stage C**。已修 wrapper 读取兼容（默认仍关闭），未改 reward / ent_coef / obs / 动作空间 / C# / DLL / 判据，未重训。
 - **问题**：ADR-061 Stage B 实机中威胁评分恒为零，根因是 `_point_threat()` 假设 `projectiles`/`enemies` 为顶层 list，与 `env.last_raw_obs` 的真实容器形状不一致；Stage A 标定也不具备实机形状覆盖。
 - **候选方向**：
   1. **归一化读取（推荐）**：在 `_point_threat()` 内新增纯函数读取器，`projectiles` 同时接受 list 与 `{"items":[...]}`；敌人优先读 `room.enemies`，兼容顶层 `enemies`。不改 obs/reward/动作空间，旧 ckpt 仍可加载；开启后动作语义会真正改变，必须重新做 A/B。
   2. 在 `EtgGymEnv` / wrapper 边界统一扁平化 raw obs：改动面更大，可能影响遥测/回放一致性，不推荐。
   3. 只改 Stage A 标定口径但保持生产 wrapper 不变：❌ 不能修复实机失效。
-- **预注册验收（若批准）**：
+- **预注册验收（已批准并执行）**：
   - 阶段 0：新增 live-shape 单测/smoke，断言扁平行与 `{"items":...}` 重包行得到相同 `bullet_risk`；断言 `threat_bullets_near>0` 与 `threat_nearest_bullet>=0` 在含近弹夹具中真实出现；旧证据 SHA256 不变；不连 TCP / 不训练。
   - 阶段 A′：用 live-shape 输入重跑回放标定，报告方向改变率、平均弹幕风险下降、严格更低风险比例、选入墙格数；与 ADR-061 Stage A 的旧数并列，不覆盖旧证据。
   - 阶段 B′：仅在 Stage 0/A′ 通过后，用同一 `ckpt_214760.zip` 跑新根 `artifacts/adr062_threat_fix/s3_eval_20ep.json`，20 局冻结 eval；门槛仍为**总命中下降 + det_median 实质提升**，并同时报 pinned / 贴墙命中 / 非墙带搬场 / DET 坍缩指标。
   - 不得用 ADR-061 Stage B 的零威胁结果代表威胁感知效果；不得直接进 Stage C（`wall+threat` obs 从零重训）或调 reward / `ent_coef`。
 - **不做**：不改 C# / DLL / 固定房 / 60s 截断 / S3 判据；不覆盖 ADR-060/061 旧证据；不在未批准前跑实机或训练。
 
-**ADR-062 实施记录（2026-12-18，用户已批准；阶段 0 / A′ 完成，阶段 B′ 执行中）**：
+**ADR-062 实施记录（2026-12-18，用户已批准；阶段 0 / A′ / B′ 全部完成，B′ 未过结果门）**：
 - **代码**：`python/etg_gym/wrappers.py` 新增纯函数 `_projectile_items()` / `_enemy_items()`，`_point_threat()` 改为从这两个读取器取数：`projectiles` 接受 list 与 `{"items":[...]}`，敌人优先 `room.enemies` 并兼容顶层 `enemies`。`threat_aware` 默认仍关闭；reward / ent_coef / obs / 动作空间 `[9,1]` / C# / DLL / 判据未动。
 - **阶段 0**：`scripts/threat_aware_smoke.py` 增 `--out` 以避免覆盖旧证据，新增 3 项 live-shape 断言（bullet_risk 等价、`bullets_near>0`、`room.enemies` 可见）。新根 `artifacts/adr062_threat_fix/threat_aware_smoke.json` **24/24 pass**；旧 `artifacts/threat_aware_smoke.json` 与 ADR-060/061 旧证据 SHA256 不变；unittest 18/18 通过；无 TCP / 无训练。
 - **阶段 A′**：新增 `scripts/adr062_live_shape_calibration.py` → `artifacts/adr062_threat_fix/adr062_stage_a_prime.json` **pass**：965 改写步，live-shape 与扁平行评分一致率 100%，方向改变 17.82%、严格更低弹幕风险 16.89%、平均弹幕风险 0.1437→0.1060（-26.29%）、选入墙格 0；与 ADR-061 Stage A 旧数逐项一致（首次修敌人容器时曾得 93.26% 等价，修正 `room.enemies` 搬运后为 100%）。这证明修复后实机 raw 形状的评分与离线标定一致。

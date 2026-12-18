@@ -762,11 +762,11 @@ echo "EVAL_EXIT=$?"
 
 **实测结果（2026-12-17）**：19/20 死，94 次命中中弹幕接触 60 / 敌人本体 4 / 未知 30。更上游的失败是右墙卡死：死亡局 57.4% 步在 local x>18 的右墙带，80/94 命中（85.1%）发生于此，贴墙命中率 2.95% vs 非贴墙 0.70%（4.24×），16/19 死亡精确停在 x=18.563；49 次入墙全部继续深入、仅 2.04% 同时挨打（非击退）。贴墙时动作 3（≈向右）1971/3442 步、位移≈0，`reward_effective_dt=0.0253` vs 非贴墙 0.0559。摘要 `artifacts/adr059_death_diagnosis_summary.json`。下一步写 ADR-060 决定干预点（墙边脱离/动作语义/obs 表达），不在本轮改 reward 或重训。
 
-## 28. ADR-060 墙边脱离 / 动作语义 / obs 表达（草案，待用户拍板）
+## 28. ADR-060 墙边脱离 / 动作语义 / obs 表达（已批准 Stage 0/1；Stage 2/3 未授权）
 
-**当前状态：Stage 0 + Stage 1 已批准（2026-12-18），Stage 2 / Stage 3 待 Stage 1 结果再批。** 详见 `DECISIONS.md` ADR-060。用户硬约束：不再直接调 reward 权重或 `ent_coef` 重跑 1000 局；不能用 quick eval `det=35.16s` 或单局 60s 判断 DET 恢复；Stage 1 只是动作语义诊断，不外推到 obs 方案。
+**当前状态：Stage 0 ✅ / Stage 1 ❌ 已执行但未过门（2026-12-18），Stage 2 / Stage 3 未授权。** 详见 `DECISIONS.md` ADR-060。用户硬约束：不再直接调 reward 权重或 `ent_coef` 重跑 1000 局；不能用 quick eval `det=35.16s` 或单局 60s 判断 DET 恢复；Stage 1 只是动作语义诊断，不外推到 obs 方案。
 
-推荐顺序（Stage 0+1 已批；Stage 2/3 待 Stage 1 结果再批）：
+推荐顺序（Stage 0/1 已执行；Stage 2/3 未授权，需另行批准）：
 1. **阶段 0 离线**：`positive_pinned = local x>18.0` 与 `near_wall = wall_dist<=标定阈值` 分开报告召回/误报及边界不一致样本（pinned 召回≥95%、误报≤5%，不调宽换召回）；实现默认关闭的 `WallEscapeActionWrapper`，顺序 `DemoA → WallEscape → Telemetry`，`pushing_wall` 基于实际执行动作，B1 安全方向只读墙/房间几何、不读子弹；不连 TCP、不训练。
 2. **阶段 1 A/B（仅动作语义诊断）**：在当前 `ckpt_214760.zip` 上跑 20 局冻结 eval，wrapper on vs 基线；预注册门槛：`det_median` 相对 17.455s 提升≥30%、右墙带步占比降到 <20%、贴墙命中减半、smp 退化≤10%；同时记录 `det_move_entropy/det_single_action_ratio/det_action_change_count/det_pinned_fraction/det_wall_hits`。**不能用 on 结果推断 Stage 2 的 off 结果**；不过则不进入重训。
 3. **阶段 2 结构重训（需另行批准）**：新增固定 `wall=Box(0,1,shape=(3,))` obs 分支（Python 从 raw `room.walls` + `player` 推导，C# / DLL 不动，`EtgFeaturesExtractor` 同步），旧 ckpt 不兼容，新根 `artifacts/ppo_no_roll_1000ep_wallobs/` 从零 1000 局 move-only；reward / ent_coef 冻结为 ADR-059 现值。
@@ -774,7 +774,7 @@ echo "EVAL_EXIT=$?"
 
 **Stage 0 实测（2026-12-18）**：阈值 `near_wall = wall_dist<=0.75m`；ADR-059 正式 eval 回放 5537 步中 pinned 3443、near 3512，pinned 召回 100% / 非 pinned 误报 3.3% / near_wall 精确率 98.04%；边界不一致只在 x=17.75–17.94。`artifacts/wall_escape_smoke.json` 29/29，既有 smoke + unittest 全绿；无 TCP / 无训练 / 旧证据哈希不变。
 
-**Stage 1 命令（待执行）**：
+**Stage 1 命令（已执行）**：
 ```bash
 ./.venv/Scripts/python.exe ./scripts/eval_ppo.py \
   --ckpt ./artifacts/ppo_no_roll_1000ep_coherence/ckpt_214760.zip \
@@ -791,7 +791,7 @@ echo "EVAL_EXIT=$?"
 
 **ADR-061 Stage A 实测（2026-12-18）**：`--threat-aware` 默认关闭；965 改写步中方向改变 17.82%、平均弹幕风险 0.1437→0.1060（-26.29%）、严格更低风险 16.89%、选入墙格 0；`artifacts/threat_aware_smoke.json` 21/21 + 全量回归绿，无 TCP/训练。
 
-**Stage B 命令（待执行）**：
+**Stage B 命令（首次已执行，重跑见 §29）**：
 ```bash
 ./.venv/Scripts/python.exe ./scripts/eval_ppo.py \
   --ckpt ./artifacts/ppo_no_roll_1000ep_coherence/ckpt_214760.zip \
@@ -849,7 +849,7 @@ echo "EVAL_EXIT=$?"
 
 **关键失效**：Stage B 5014 步中 `threat_aware_enabled_steps=5014`、`wall_escape_applied_steps=1016`，但 `steps_with_bullets_near=0` / `steps_with_nearest_bullet=0`。原因：实机 raw obs 是 `projectiles={"items":[...]}` 且敌人在 `room.enemies`，而 `_point_threat()` 遍历顶层 list；`scripts/threat_aware_stage_b_diagnosis.py` 的 `raw_shape_probe` 把 1015 行原本有弹幕风险的扁平行按 raw 形状重包后全部归零。Stage B **INVALID / INCONCLUSIVE**，不能当作威胁策略失败证据，也不进入 Stage C。
 
-**后续**：ADR-062 草案待批准；修复后必须补 live-shape smoke，重跑 Stage A′ 标定与新根 Stage B′，门槛不变。未批准前不改 wrapper 生产代码 / reward / `ent_coef` / obs / 动作空间 / C# / DLL / 判据，不训练、不覆盖旧证据。
+**后续**：ADR-062 已批准并完成 Stage 0 / A′ / B′；B′ 未过结果门，Stage C 未批准。修复与复验见 §30；门槛不变，不调 reward / `ent_coef`，不重训，不覆盖旧证据。
 
 ## 30. ADR-062 raw obs 形状修复与 B′ 复验（2026-12-18，用户已批准）
 
