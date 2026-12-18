@@ -1275,3 +1275,10 @@
 - **阶段 1 探针**：`record_human_teleop.py --episodes 1` → `episode 1: success (timeout, 60.052s, steps=859, nonzero=594, roll=0)`。回放：`human_move` 9 方向全覆盖、`human_roll` 859/859=0、玩家 x 跨 15.31m/y 跨 13.81m、记录 action 与 human_move 对齐；日志 `[pix:tick] fade=1.000 sat=1.000 paused=False focusField=True ts=1.00`，`[MODE] HumanTeleop=ON` 生效、断开自动 OFF。证据 `artifacts/adr065_human_teleop/stage1_probe_summary.json`、`sessions_probe/20261218_095602_065157/`。
 - **补充**：`record_human_teleop.py` 增加 F9 全局轮询（`GetAsyncKeyState`，只读不抢焦点）主动放弃当前局记 `aborted_failure`；smoke 14/14；unittest 18/18。
 - **下一步**：阶段 2 正式 5 局（≥2 失败、≥3 成功、`human_roll=0`、`nonzero_action_steps>0`）。
+
+## 2026-12-18 ADR-065 阶段 2 正式 5 局（gate ❌：仅缺失败样本）
+
+- **命令**：`record_human_teleop.py --episodes 5`（5m01s）；session `artifacts/adr065_human_teleop/sessions/20261218_095755_602130/`，summary `human_teleop_summary.json`。
+- **逐局**：5 局全 `success (timeout)`（60.044/60.016/60.010/60.021/60.026s；857/857/858/857/857 步；nonzero=546/461/515/417/475），`human_roll=0`（4286/4286）、`escape_count=0`、`fixed=True`、9 方向覆盖、x span 7.69–15.75m、HP 最低 1.0。
+- **gate**：`episodes_eq_5 ✅ / successes_ge_3 ✅ / no_interrupted ✅ / no_invalid_arena ✅ / human_roll_all_zero ✅ / nonzero_action_steps_gt_0 ✅ / failures_ge_2 ❌` → `pass=false`。
+- **说明**：数据本身有效且质量高，但按预注册 gate 缺 ≥2 失败样本；未覆盖旧证据；未训练/未写 BC。下一步待用户决定：补一轮含 ≥2 失败的 5 局（F9 主动放弃或自然死亡）或写 ADR 修改 gate。

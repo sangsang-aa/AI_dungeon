@@ -5,7 +5,7 @@
 > 当前入口：`START_HERE.md`。
 
 - **更新时间**：2026-12-18
-- **当前阶段**：ADR-065 已部署；阶段 0 离线 ✅（14/14 + 18/18）；阶段 1 探针 ✅（1 局 60.052s/nonzero=594/roll=0）；下一步阶段 2 正式 5 局采集（F9 可放弃当前局记 failure）。
+- **当前阶段**：ADR-065 阶段 0/1 ✅；阶段 2 5 局完成但 gate ❌（5/5 成功、0 失败缺 `failures_ge_2`）；等待用户选择补 5 局含 ≥2 失败或改 gate。
 - **总目标**：部署 ADR-065 DLL → 阶段 1 探针（1 局）→ 阶段 2 5 局 move-only 达标采集（≥2 失败、≥3 局 60s 无 escape、`human_roll=0`、`nonzero_action_steps>0`）；过门后才讨论 BC；不调 reward / `ent_coef`，不覆盖旧证据。
 - **最新路线（2026-12-18）**：ADR-063 human demo 方向 + ADR-064 四项人工决策 + **ADR-065 C# 侧采集真人输入（已批准，阶段 0 离线 ✅）**；详见 `docs/20-tasks/S3-human-demo.md` 与 `DECISIONS.md` ADR-064/065。
 
@@ -17,7 +17,7 @@
 
 1. ✅ **ADR-062 raw obs 形状修复（已完成）**：`_point_threat()` 已归一化 `projectiles` list / `{"items":[...]}` 与 `room.enemies` / 顶层 `enemies`；live-shape smoke 24/24（含 `bullets_near>0`、风险等价断言），旧证据未覆盖，未连 TCP / 未训练。
 2. ✅ **ADR-062 阶段 A′ / ❌ B′ 结果门**：A′ live-shape 重包回放 965 改写步，方向改变 17.82%、弹幕风险 0.1437→0.1060（-26.29%）、选入墙格 0；B′ 20 局冻结 eval 威胁语义已生效（540 步见弹幕、raw-shape 丢失 0/1187），`det_median=20.2065s`（+15.76%），但总命中 97→99、未达 +30% 门槛，`pass=false`；证据 `artifacts/adr062_threat_fix/adr062_stage_b_prime_verdict.json`。
-3. 🟡 **ADR-065 已批准，阶段 0 离线 ✅，待部署与实机**：实现 C# 侧 `human=1` 协商（不注入、读 `BraveInput.ActiveActions.Move` 量化 Dir8、obs additive `human`）+ Python 只读记录器 `scripts/record_human_teleop.py`；smoke 13/13、unittest 18/18、旧 smoke 全绿；DLL SHA256 `e19eba5f…` 待部署（游戏运行中锁文件）。部署后先阶段 1 探针（1 局），再阶段 2 5 局（沿用 ADR-064 gate + `human_roll=0` + `nonzero_action_steps>0`）；不训练、不写 BC。
+3. 🟡 **ADR-065 阶段 2 gate ❌（仅缺 ≥2 失败）**：5/5 局均 60s 成功（`human_roll=0`、`nonzero=2414`、0 escape/0 NaN/0 重连）；`gate.pass=false` 仅因 `failures_ge_2`。待用户选择：补一轮 5 局含 ≥2 失败（F9 或自然死亡，新目录），或写 ADR 修改 gate；过门后才讨论 BC。不训练、不写 BC。
 
 ---
 
