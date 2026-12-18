@@ -32,6 +32,7 @@ from etg_gym.bc_data import (  # noqa: E402
     majority_baseline,
     reconstruct_obs,
     reconstruct_raw,
+    relabel_warmup_idle,
 )
 from bc_train import BCPolicy, make_obs_space  # noqa: E402
 
@@ -121,6 +122,23 @@ def main() -> int:
         and sorted(val for _, val in folds) == list(range(len(episodes)))
     )
     check("loo_no_leakage", fold_ok, {"folds": len(folds)})
+
+    # ADR-068: leading warmup idle relabel contract (does not mutate inputs).
+    fake_eps = [
+        {"actions": np.array([0, 0, 3, 0, 5], dtype=np.int64)},
+        {"actions": np.array([0, 0, 0], dtype=np.int64)},
+        {"actions": np.array([7, 0, 2], dtype=np.int64)},
+    ]
+    relabeled, changed = relabel_warmup_idle(fake_eps)
+    relabel_ok = (
+        relabeled[0]["actions"].tolist() == [3, 3, 3, 0, 5]
+        and relabeled[1]["actions"].tolist() == [0, 0, 0]
+        and relabeled[2]["actions"].tolist() == [7, 0, 2]
+        and changed == 2
+        and fake_eps[0]["actions"].tolist() == [0, 0, 3, 0, 5]
+    )
+    check("relabel_warmup_idle", relabel_ok,
+          {"changed": changed, "first": relabeled[0]["actions"].tolist()})
 
     maj = majority_baseline(actions)
     cp = copy_prev_baseline(episodes)

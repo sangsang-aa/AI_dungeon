@@ -1813,3 +1813,26 @@
 - **失败形态**：**10 局 det 全部从第 1 帧就输出 `move=0`（idle）并保持到死亡**（每局 moves={'0':120..155}，ep1 回放 120 步全是 (0,0)，玩家钉在出生点）；smp 也是 idle 为主、最多 8 个不同动作，同样全部死亡。
 - **根因（数据侧）**：人类数据中 **出生点附近（<0.25m）的样本几乎全是 idle**（180 行里 178 行 action=0，仅 1 行 6、1 行 7）——来自 ep1 开局 84 步、ep6 开局 124 步的“人类还没开始操作”的 warmup idle；模型在出生点 obs 上给 idle 概率 0.996，确定性 argmax 锁死。离线 LOO 准确率 96.9% 只是“沿人类轨迹教师强制”的指标，**没暴露自由 rollout 下的分布偏移 + 出生点 idle 吸引子**。次要差异：`room.sealed`/`invuln` 标量在重建与实机间不一致，但敏感性实验显示不影响预测（flip 后 acc 0.977→0.976）。
 - **判定**：BC 阶段不过门；不调 reward/`ent_coef`；下一步待用户选择修复方向（清洗/重标 warmup idle、DAgger、或其它）。
+
+---
+
+## ADR-068 BC warmup-idle 重标修正（已批准；针对出生点 idle 吸引子）
+
+- **日期**：2026-12-18　**状态**：用户批准「**重标重训**」（2026-12-18）；已实施代码，重训 + 20 局冻结 eval 进行中。前置 ADR-067 阶段 3 负结果。
+- **背景**：ADR-067 BC 的 20 局冻结 eval 未过门：`det_median=9.857s`、`det_move_entropy=0.0`、`death_rate=1.0`；**10/10 确定性局从第 1 帧起输出 `move=0` 直到死亡**（玩家钉在出生点）。只读诊断：
+  - 人类数据出生点附近（<0.25m）样本 **178/180 是 idle**——来自 ep1 开局 84 步、ep6 开局 124 步的“人类还没开始操作”的 warmup idle；出生点 obs 上模型 P(idle)=0.996。
+  - 离线对照：trim 掉 warmup idle → 出生点仍预测 idle（0.992），因为出生点状态变成 OOD；**relabel warmup idle 为该局首个非 0 动作（212 帧）→ 10/10 折出生点都预测非 idle（move=5, P≈0.99）、LOO acc 0.9604**。
+  - 次要差异 `room.sealed`/`invuln` 敏感性测试无影响（acc 0.977→0.976）。证据 `artifacts/adr067_bc/diagnosis_warmup_idle.json`。
+- **决定**：
+  1. **数据重标**：对每局开头连续 `action==0` 的前缀（到首个非 0 动作为止）重标为该局首个非 0 动作；全 0 局不动；原始 JSONL **不修改**（只在 BC 加载时应用）。
+  2. **实现**：`python/etg_gym/bc_data.py::relabel_warmup_idle()`；`scripts/bc_train.py --relabel-warmup-idle`；`adr067_bc_smoke.py` 增重标契约断言（11 项）。
+  3. **新根隔离**：重训输出到 **`artifacts/adr068_bc_relabel/`**（`bc_policy.pt`、`bc_train_evidence.json`），不覆盖 ADR-067 的 `artifacts/adr067_bc/` 旧模型与证据；评估同样落新根。
+  4. **口径不变**：`EtgFeaturesExtractor(256)` + 9 类头、plain CE、LOO 10 折（LOO 选 epoch）、final 全 10 局；`eval_bc.py` 20 局冻结（10 det + 10 smp）；**过门仍是 `det_median ≥ 30s` + 环境完整性**（escape additive=0、fixed、0 reconnect、0 NaN、`frozen_split`）。
+  5. 若重评仍不过门：如实归档为负结果，不调 reward/`ent_coef`；下一方向（DAgger / 补采 / 其他）另行批准。
+- **不做**：不改 reward / `ent_coef` / obs 空间 / 动作空间 / C# / 固定房 / 60s 截断 / S3 判据；不覆盖 ADR-067 旧证据；不写 DAgger/PPO 训练；不自动进入 Stage C。
+
+**ADR-068 实施记录（2026-12-18）**：
+- 代码：`python/etg_gym/bc_data.py::relabel_warmup_idle()`（复制 episodes、把首段 `action==0` 前缀改成首个非 0 动作，不改原 JSONL）；`scripts/bc_train.py` 新增 `--relabel-warmup-idle`；`scripts/adr067_bc_smoke.py` 增重标契约断言（**11/11 pass**）。
+- 重训（新根 `artifacts/adr068_bc_relabel/`）：`bc_train.py --relabel-warmup-idle ...`；重标 212 步；LOO acc **0.9616**（median 0.9621）／macro-F1 0.9168／non-idle acc 0.96 级；基线 majority 0.336、copy_prev 0.7684；final model 24 epochs（LOO best_epoch 中位数）→ `bc_policy.pt`，证据 `bc_train_evidence.json`。
+- 出生点实机 obs 检查：新模型 `argmax=5`（P=0.997），不再 idle。
+- 在线评估：`eval_bc.py --ckpt artifacts/adr068_bc_relabel/bc_policy.pt --episodes 20` 运行中（`bc_eval_20ep.json`），过门 `det_median ≥ 30s`；结果待落盘。

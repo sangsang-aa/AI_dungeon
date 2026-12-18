@@ -178,6 +178,33 @@ def load_dataset(
     return episodes
 
 
+def relabel_warmup_idle(
+    episodes: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], int]:
+    """ADR-068: relabel leading all-zero (warmup) steps -> first nonzero move.
+
+    Human episodes 1 and 6 open with long stretches of no input before the
+    player starts operating; those frames dominate the near-spawn labels and
+    teach BC "idle at spawn" (see diagnosis_warmup_idle.json). This function
+    copies each episode, replaces its leading run of action 0 with the first
+    nonzero action, and returns (new_episodes, changed_step_count). The raw
+    JSONL files are not modified.
+    """
+    out: list[dict[str, Any]] = []
+    changed = 0
+    for ep in episodes:
+        actions = np.asarray(ep["actions"], dtype=np.int64).copy()
+        nz = np.flatnonzero(actions != 0)
+        if len(nz) and int(nz[0]) > 0:
+            first = int(actions[int(nz[0])])
+            actions[: int(nz[0])] = first
+            changed += int(nz[0])
+        new_ep = dict(ep)
+        new_ep["actions"] = actions
+        out.append(new_ep)
+    return out, changed
+
+
 def leave_one_out(n_episodes: int) -> list[tuple[list[int], int]]:
     """LOO folds: (train episode indices, held-out episode index)."""
     if n_episodes < 2:

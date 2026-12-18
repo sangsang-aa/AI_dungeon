@@ -1310,3 +1310,9 @@
 - **形态**：10 局 det 全是从首帧起 `move=0` 直到死亡；ep1 回放 120 步全 (0,0)、玩家钉在出生点，伤害 2.5 后死亡。
 - **诊断**：出生点 <0.25m 训练样本 178/180 是 idle（ep1 84 步 + ep6 124 步 warmup idle）；出生点 obs 上模型 P(idle)=0.996；离线 LOO 0.9691 未暴露 rollout 分布偏移。sealed/invuln 差异敏感性测试无影响。
 - **下一步**：待用户决定修复方向（先做了 warmup 重标/trim 的离线对照实验）。
+
+## 2026-12-18 ADR-068 warmup-idle 重标重训
+
+- 实施 `relabel_warmup_idle()` + `bc_train.py --relabel-warmup-idle` + smoke 11/11；重标 212 步（ep1 84 + ep6 124 + ep9 1 + ep10 3）。
+- 重训（新根 `artifacts/adr068_bc_relabel/`）：LOO acc mean 0.9616 / median 0.9621、macro-F1 0.9168；final 24 epochs；新模型在实机出生点 obs 上 `argmax=5`（P=0.997），不再预测 idle。
+- 启动 20 局冻结 eval（`bc_eval_20ep.json`），结果待落盘；未改 reward/`ent_coef`/obs/动作空间/C#；未覆盖 ADR-067 旧证据。

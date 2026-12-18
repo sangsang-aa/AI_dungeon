@@ -38,6 +38,7 @@ from etg_gym.bc_data import (  # noqa: E402
     leave_one_out,
     load_dataset,
     majority_baseline,
+    relabel_warmup_idle,
 )
 from etg_gym.obs import GRID_CHANNELS, GRID_SIZE, RADAR_CELLS  # noqa: E402
 from etg_gym.policies import EtgFeaturesExtractor  # noqa: E402
@@ -208,12 +209,19 @@ def main() -> int:
     ap.add_argument("--features-dim", type=int, default=256)
     ap.add_argument("--seed", type=int, default=20261218)
     ap.add_argument("--device", default="auto", help="auto | cuda | cpu")
+    ap.add_argument("--relabel-warmup-idle", action="store_true",
+                    help="ADR-068: relabel leading all-zero (warmup) steps to the "
+                         "episode's first nonzero move; raw JSONL untouched")
     args = ap.parse_args()
 
     device = resolve_device(args.device)
     episodes = load_dataset(args.sessions_root)
     if len(episodes) < 3:
         raise SystemExit(f"[bc_train] need at least 3 human episodes, found {len(episodes)}")
+    relabeled_steps = 0
+    if args.relabel_warmup_idle:
+        episodes, relabeled_steps = relabel_warmup_idle(episodes)
+        print(f"[bc_train] ADR-068 relabeled leading warmup-idle steps: {relabeled_steps}")
     all_actions = np.concatenate([ep["actions"] for ep in episodes])
     total_steps = int(all_actions.size)
     print(f"[bc_train] episodes={len(episodes)} steps={total_steps} device={device}")
@@ -338,6 +346,10 @@ def main() -> int:
             "lr": float(args.lr),
             "seed": int(args.seed),
             "loss": "cross_entropy(plain)",
+        },
+        "data_cleaning": {
+            "relabel_warmup_idle": bool(args.relabel_warmup_idle),
+            "relabeled_steps": int(relabeled_steps),
         },
         "tcp_used": False,
         "game_control_used": False,

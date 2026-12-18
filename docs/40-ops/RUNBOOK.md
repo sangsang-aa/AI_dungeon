@@ -971,6 +971,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_deploy.ps1
 ```bash
 ./.venv/Scripts/python.exe ./scripts/adr067_bc_smoke.py
 ./.venv/Scripts/python.exe ./scripts/bc_train.py --device auto
+# ADR-068 重标 warmup idle 重训（新根，不覆盖 ADR-067）：
+./.venv/Scripts/python.exe ./scripts/bc_train.py --relabel-warmup-idle \
+  --out-dir ./artifacts/adr068_bc_relabel --device auto
 ```
 输出：`artifacts/adr067_bc/stage0_smoke.json`、`bc_train_evidence.json`、`bc_policy.pt`。
 

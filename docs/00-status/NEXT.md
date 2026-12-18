@@ -5,7 +5,7 @@
 > 当前入口：`START_HERE.md`。
 
 - **更新时间**：2026-12-18
-- **当前阶段**：ADR-067 阶段 0 ✅（10 局/8604 步）、阶段 1 BC ✅（LOO acc 0.9691）；阶段 3 在线评估运行中（20 局冻结 eval，过门 `det_median ≥ 30s`）；评估结果落盘后判定是否过门。
+- **当前阶段**：ADR-067 BC ❌（det_median 9.857s，出生点 idle）；ADR-068 重标重训完成（LOO 0.9616，新根 `adr068_bc_relabel/`）；20 局冻结 eval 运行中，过门 `det_median ≥ 30s`。
 - **总目标**：先补采到 10 局 human teleop（不覆盖第一轮），再按 ADR-067 做 BC（LOO + EtgFeaturesExtractor；回放重建 obs；20 局 frozen det `det_median ≥ 30s` 过门）；不自动进入 DAgger/PPO/Stage C，不调 reward / `ent_coef`，不覆盖旧证据。
 - **最新路线（2026-12-18）**：ADR-063 human demo 方向 + ADR-064 四项人工决策 + **ADR-065 C# 侧采集真人输入（已批准，阶段 0 离线 ✅）**；详见 `docs/20-tasks/S3-human-demo.md` 与 `DECISIONS.md` ADR-064/065。
 
@@ -17,7 +17,7 @@
 
 1. ✅ **ADR-062 raw obs 形状修复（已完成）**：`_point_threat()` 已归一化 `projectiles` list / `{"items":[...]}` 与 `room.enemies` / 顶层 `enemies`；live-shape smoke 24/24（含 `bullets_near>0`、风险等价断言），旧证据未覆盖，未连 TCP / 未训练。
 2. ✅ **ADR-062 阶段 A′ / ❌ B′ 结果门**：A′ live-shape 重包回放 965 改写步，方向改变 17.82%、弹幕风险 0.1437→0.1060（-26.29%）、选入墙格 0；B′ 20 局冻结 eval 威胁语义已生效（540 步见弹幕、raw-shape 丢失 0/1187），`det_median=20.2065s`（+15.76%），但总命中 97→99、未达 +30% 门槛，`pass=false`；证据 `artifacts/adr062_threat_fix/adr062_stage_b_prime_verdict.json`。
-3. 🟡 **ADR-067 BC 预热（阶段 0/1 ✅，阶段 3 评估中）**：补采 5 局完成（合计 10 局 8604 步）；BC 训练完成（LOO acc 0.9691 / macro-F1 0.9341 / baseline 0.3606；final 22 epochs → `artifacts/adr067_bc/bc_policy.pt`）；`eval_bc.py --episodes 20` 冻结评估运行中，过门标准 `det_median ≥ 30s` + 环境完整性；未过不调 reward/`ent_coef`，结果出来后再定是否 DAgger/补采。
+3. 🟡 **ADR-068 BC 重标重训（评估中）**：ADR-067 评估 ❌（`det_median=9.857s`，出生点 idle 吸引子，10/10 det 全 `move=0`）；ADR-068 将 warmup idle 212 步重标为首次移动动作，重训 LOO 0.9616、final 24 epochs → `artifacts/adr068_bc_relabel/bc_policy.pt`；20 局冻结 eval 运行中（过门 `det_median ≥ 30s` + 环境完整性）；若再不过门，如实归档、方向另行批准。
 
 ---
 
