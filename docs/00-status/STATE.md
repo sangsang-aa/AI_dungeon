@@ -4,7 +4,7 @@
 > 每次会话结束更新；新会话先读它，不要靠聊天记录回忆。
 
 - **更新时间**：2026-12-18
-- **当前阶段**：S3 move-only 已收尾（ADR-074，规则 bot 交付）；用户提出新方向「**建立新 obs，去玩家自身速度、显式相对位置**」→ **ADR-075 obs v3 草案待批准**（grid 4×64×64 + scalars 16 无速度含相对中心/四面墙净空 + rays 80＝12 弹幕×5 + 4 敌人×5）；批准后实现 + smoke + bot 示范蒸馏 + 20 局冻结 eval。Stage C 冻结。
+- **当前阶段**：ADR-074 收尾后用户提出并批准 **ADR-075 obs v3**（grid 4ch + scalars 16 无速度含相对中心/四向墙净空 + rays 80＝12 弹幕×5＋4 敌人×5）；已实现，smoke 11/11、回归全绿；**v3 下 bot 示范蒸馏训练中**（新根 `artifacts/adr075_obs_v3/`），之后 20 局冻结 eval（过门 `det_median ≥ 30s`）。Stage C 冻结。
 - **一句话**：P3/P4/固定房 ✅；S3 固定房 move-only 收口 = 规则 bot 20/20 局 60s（ADR-071，`bot_pass=true`）作为最终下界/交付；PPO（ADR-057/059/062）与 BC/DAgger/蒸馏（ADR-067/068/069/072/073）均未过门并归档；ADR-070 速度照抄捷径是 BC 失败的根因；Stage C 不批准，不调 reward/`ent_coef`。
 
 - **ADR-061 Stage B 重跑（2026-12-18）**：环境正常，20 局 eval 完整落盘；表面指标 `det_median=17.535s`（基线 +0.46% / 几何版 +0.11%）、总命中 97→99，`det_mean=17.3148s`、`death_rate=1.0`。同口径回放发现**威胁评分在实机恒为零**：raw obs 的 `projectiles={"items":[...]}` / `room.enemies` 与 `_point_threat()` 的 list 假设不符，1015 行原本可见弹幕风险全部丢失；因此本轮 **INVALID / INCONCLUSIVE**，不能解释为“威胁策略失败”，也不启动 Stage C。已写 ADR-062 Stage 0/A′ ✅、Stage B′ ❌ 未过门（威胁语义生效但总命中未降、det_median +15.76%<+30%）；未改生产代码 / reward / obs / C# / DLL / 训练。证据 `artifacts/adr061_threat_aware/adr061_stage_b_threat_diagnosis.json`。

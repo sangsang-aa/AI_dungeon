@@ -1386,3 +1386,8 @@
 - 用户选择「规则 bot 收尾归档」：以 ADR-071 规则 bot（20/20 局 60.0s、0 死亡、`mean_damage=0.725`、`det_median=60.0`、`bot_pass=true`）作为 S3 固定房 move-only 最终下界/交付；PPO（ADR-057/059/062）、BC（ADR-067/068/069）、DAgger（ADR-070）、蒸馏（ADR-072）、离线 DAgger（ADR-073）全部归档负结果（证据保留、未覆盖）。
 - 更新 `DECISIONS.md` 新增 ADR-074；同步 `STATE.md`（顶部当前阶段/一句话 + 最终结论 + 看板 ADR-065~074 行）、`NEXT.md`（无进行中任务/归档索引）、`START_HERE.md`（路径链与当前状态）、`docs/README.md` 顶部状态、`RUNBOOK.md` §38。
 - 无进行中任务、无训练/评估运行中；未改 reward/`ent_coef`/obs/动作空间/C#/判据；未训练；`.workbuddy/` 未提交。
+
+## 2026-12-18 ADR-075 obs v3 实施与训练启动
+- 用户批准 obs v3（相对位置、去玩家自身速度）；新增 `pack_obs_v3`（grid 4ch、scalars 16 无速度含相对中心/四向墙净空、rays 80＝12 弹幕×5＋4 敌人×5），v2 保留可复现；env `obs_version` 切换、extractor 动态通道、bc_data/bc_train/eval_bc 支持 `--obs-version v3`。
+- `obs_v3_smoke.py` 11/11（`artifacts/adr075_obs_v3/stage0_smoke.json`）；回归 adr065/067/070/072/073/rule_bot/unittest 全绿。
+- 启动 v3 蒸馏训练 `SYrTgH`（bot 20 局示范，LOO 20 折 + final，新根 `artifacts/adr075_obs_v3/`）。

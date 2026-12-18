@@ -48,13 +48,16 @@ class EtgFeaturesExtractor(BaseFeaturesExtractor):
             raise KeyError(f"EtgFeaturesExtractor missing observation keys: {missing}")
 
         grid_space = observation_space.spaces[GRID_KEY]
-        if len(grid_space.shape) != 3 or int(grid_space.shape[0]) != 7:
+        if len(grid_space.shape) != 3:
             raise ValueError(
-                f"expected grid shape (7,H,W), got {tuple(grid_space.shape)}"
+                f"expected grid shape (C,H,W), got {tuple(grid_space.shape)}"
             )
+        # ADR-075: derive the channel count from the declared space so both the
+        # archived v2 (7ch) and new v3 (4ch) observations are supported.
+        grid_channels = int(grid_space.shape[0])
 
         self.cnn = nn.Sequential(
-            nn.Conv2d(7, 32, kernel_size=3, stride=2),
+            nn.Conv2d(grid_channels, 32, kernel_size=3, stride=2),
             nn.ReLU(),
             nn.Conv2d(32, 64, kernel_size=3, stride=2),
             nn.ReLU(),

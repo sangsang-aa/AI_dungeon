@@ -2058,3 +2058,13 @@
   2. 规则 bot 示范（沿用 ADR-071 20 局回放）在 v3 下 `bc_train.py --bot-only --obs-version v3` 从零重训（不加 mask-velocity/prev-action；LOO 20 折 + final，新根 `artifacts/adr075_obs_v3/`）；
   3. 20 局冻结 eval `eval_bc.py --obs-version v3 --episodes 20`，过门不变：`frozen_split + det_median ≥ 30s + 环境完整性`；与 ADR-072（v2+遮蔽 12.162s）直接对比，判断“相对位置 obs”是否更可学。
 - **不做 / 硬约束**：不改 reward / `ent_coef` / 动作空间 / C# / 固定房 / 60s 截断 / S3 判据；不写 PPO；不覆盖旧证据；不自动进入 Stage C。若 v3 蒸馏仍不过门，如实归档并另行讨论（如帧堆叠/更多示范）。
+
+**ADR-075 实施记录（2026-12-18）**：
+- **obs.py**：新增 v3 常量（`V3_GRID_CHANNELS=4 / V3_SCALAR_DIM=16 / V3_BULLET_SLOTS=12 / V3_ENEMY_SLOTS=4 / V3_FEATURES_PER_SLOT=5 / V3_RAYS_DIM=80`）、`grid_obs_v3 / scalar_obs_v3 / ray_obs_v3 / _wall_clearances_v3 / pack_obs_v3`；原打包保留为 `pack_obs_v2`；`pack_obs(raw, version="v2")` 默认仍 v2（旧脚本可复现），显式 `"v3"` 走新结构。墙净空按墙格 `[cx±0.5, cy±0.5]` 与玩家轴向/垂直重叠计算，上限 5m（/10 → 0..0.5）。
+- **env.py**：`EtgGymEnv(obs_version="v2")` + `set_obs_version()`；v3 空间 `grid(4,64,64)/scalars(16)/rays(80)`；`_pack_obs` 改成实例方法按 `self.obs_version` 打包。
+- **policies.py**：`EtgFeaturesExtractor` 从 `observation_space.grid.shape[0]` 动态推导卷积输入通道（v2 7ch / v3 4ch 都可用，旧权重形状不变）。
+- **bc_data.py**：`reconstruct_obs / load_dataset / load_dagger_corrections / load_bot_dataset / load_bot_relabel_dataset` 均新增 `obs_version="v2"` 参数。
+- **bc_train.py**：新增 `--obs-version {v2,v3}`（默认 v2）；v3 下 `base_scalar_dim=16 / grid_channels=4 / rays_dim=80`；`--mask-velocity` 与 v3 互斥（报错）；ckpt meta 与 evidence 写 `obs_version/grid_channels/rays_dim`。`--prev-action-feature` 仍可叠加（20→29 / 16→25）。
+- **eval_bc.py**：按 ckpt meta `obs_version` 自动构建模型空间并 `EtgGymEnv(obs_version=...)`；v3+`mask_velocity` 报错；payload 增加 `obs_version/model_meta`（含 `grid_channels/rays_dim`）。
+- **阶段 0 离线 smoke**：新增 `scripts/obs_v3_smoke.py` → **11/11 pass**（`artifacts/adr075_obs_v3/stage0_smoke.json`：形状/范围/有限性、改 vx/vy/speed 对 v3 无影响且 v2 会变、相对中心与四向墙净空手算校验、12 弹幕槽排序/5 特征/缺槽补 0、4 敌人槽、网格 4 通道（含中心看不到墙/靠墙可见的校验）、v2 输出不变、extractor v2/v3 前向有限、env obs_version 切换、旧证据 SHA256 不变）。回归 adr065 16/16、adr067 13/13、adr070 12/12、adr072 5/5、adr073 7/7、rule_bot 9/9、unittest 18/18。
+- **训练（进行中）**：`bc_train.py --bot-only --bot-root ./artifacts/adr071_rule_bot/sessions/eval_20ep --obs-version v3 --out-dir ./artifacts/adr075_obs_v3 --device auto`（20 折 LOO + final），结果待落盘。

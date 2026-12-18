@@ -46,7 +46,14 @@ from etg_gym.bc_data import (  # noqa: E402
     mask_velocity,
     relabel_warmup_idle,
 )
-from etg_gym.obs import GRID_CHANNELS, GRID_SIZE, RADAR_CELLS  # noqa: E402
+from etg_gym.obs import (  # noqa: E402
+    GRID_CHANNELS,
+    GRID_SIZE,
+    RADAR_CELLS,
+    V3_GRID_CHANNELS,
+    V3_RAYS_DIM,
+    V3_SCALAR_DIM,
+)
 from etg_gym.policies import EtgFeaturesExtractor  # noqa: E402
 
 from gymnasium import spaces  # noqa: E402
@@ -57,11 +64,16 @@ SCALARS_LOW = -1.0
 SCALARS_HIGH = 1.0
 
 
-def make_obs_space(scalar_dim: int = SCALAR_DIM) -> spaces.Dict:
+def make_obs_space(
+    scalar_dim: int = SCALAR_DIM,
+    *,
+    grid_channels: int = GRID_CHANNELS,
+    rays_dim: int = RADAR_CELLS * 4,
+) -> spaces.Dict:
     return spaces.Dict({
-        "grid": spaces.Box(0.0, 1.0, shape=(GRID_CHANNELS, GRID_SIZE, GRID_SIZE), dtype=np.float32),
+        "grid": spaces.Box(0.0, 1.0, shape=(int(grid_channels), GRID_SIZE, GRID_SIZE), dtype=np.float32),
         "scalars": spaces.Box(SCALARS_LOW, SCALARS_HIGH, shape=(int(scalar_dim),), dtype=np.float32),
-        "rays": spaces.Box(-1.0, 1.0, shape=(RADAR_CELLS * 4,), dtype=np.float32),
+        "rays": spaces.Box(-1.0, 1.0, shape=(int(rays_dim),), dtype=np.float32),
     })
 
 
@@ -240,13 +252,29 @@ def main() -> int:
     ap.add_argument("--bot-relabel-root", type=Path, default=None,
                     help="ADR-073: on-policy replay root relabelled by RuleBot "
                          "(DAgger aggregate states); only with --bot-only")
+    ap.add_argument("--obs-version", choices=["v2", "v3"], default="v2",
+                    help="ADR-075: observation schema (v2 archived default, v3 relative-position)")
     args = ap.parse_args()
 
     if args.bot_only and args.bot_root is None:
         raise SystemExit("[bc_train] --bot-only requires --bot-root")
-    if args.bot_only and args.mask_velocity is False:
+    if args.obs_version == "v3" and args.mask_velocity:
+        raise SystemExit("[bc_train] ADR-075: --mask-velocity is v2-only; "
+                         "obs v3 has no player velocity columns")
+    if args.bot_only and args.obs_version == "v2" and args.mask_velocity is False:
         print("[bc_train] warning: ADR-072 bot distillation without --mask-velocity "
               "keeps the ADR-070 velocity shortcut risk", file=sys.stderr)
+    obs_version = args.obs_version
+    if obs_version == "v3":
+        base_scalar_dim = V3_SCALAR_DIM
+        grid_channels = V3_GRID_CHANNELS
+        rays_dim = V3_RAYS_DIM
+    else:
+        base_scalar_dim = SCALAR_DIM
+        grid_channels = GRID_CHANNELS
+        rays_dim = RADAR_CELLS * 4
+    print(f"[bc_train] obs_version={obs_version} grid_ch={grid_channels} "
+          f"base_scalar={base_scalar_dim} rays={rays_dim}")
 
     device = resolve_device(args.device)
     relabeled_steps = 0
@@ -257,34 +285,34 @@ def main() -> int:
     relabel_episodes = 0
     relabel_steps = 0
     if args.bot_only:
-        episodes = load_bot_dataset(args.bot_root)
+        episodes = load_bot_dataset(args.bot_root, obs_version=obs_version)
         bot_episodes = len(episodes)
         bot_steps = sum(int(ep["steps"]) for ep in episodes)
         print(f"[bc_train] ADR-072 bot-only dataset: {bot_episodes} episodes "
               f"{bot_steps} steps from {args.bot_root}")
         if args.bot_relabel_root is not None:
-            relabeled = load_bot_relabel_dataset(args.bot_relabel_root)
+            relabeled = load_bot_relabel_dataset(args.bot_relabel_root, obs_version=obs_version)
             relabel_episodes = len(relabeled)
             relabel_steps = sum(int(ep["steps"]) for ep in relabeled)
             episodes = episodes + relabeled
             print(f"[bc_train] ADR-073 DAgger relabel: {relabel_episodes} episodes "
                   f"{relabel_steps} steps from {args.bot_relabel_root}")
     else:
-        episodes = load_dataset(args.sessions_root)
+        episodes = load_dataset(args.sessions_root, obs_version=obs_version)
         if len(episodes) < 3:
             raise SystemExit(f"[bc_train] need at least 3 human episodes, found {len(episodes)}")
         if args.relabel_warmup_idle:
             episodes, relabeled_steps = relabel_warmup_idle(episodes)
             print(f"[bc_train] ADR-068 relabeled leading warmup-idle steps: {relabeled_steps}")
         if args.extra_dagger_root is not None:
-            corrections = load_dagger_corrections(args.extra_dagger_root)
+            corrections = load_dagger_corrections(args.extra_dagger_root, obs_version=obs_version)
             dagger_episodes = len(corrections)
             dagger_steps = sum(int(ep["steps"]) for ep in corrections)
             episodes = episodes + corrections
             print(f"[bc_train] ADR-070 dagger corrections: {dagger_episodes} episodes "
                   f"{dagger_steps} human-takeover steps from {args.extra_dagger_root}")
         if args.bot_root is not None:
-            bot_eps = load_bot_dataset(args.bot_root)
+            bot_eps = load_bot_dataset(args.bot_root, obs_version=obs_version)
             bot_episodes = len(bot_eps)
             bot_steps = sum(int(ep["steps"]) for ep in bot_eps)
             episodes = episodes + bot_eps
@@ -299,8 +327,8 @@ def main() -> int:
     if prev_action_feature:
         episodes = add_prev_action_feature(episodes)
         print(f"[bc_train] ADR-069 prev-action feature on: scalars "
-              f"{SCALAR_DIM}->{SCALAR_DIM_PREV_ACTION}")
-    scalar_dim = SCALAR_DIM_PREV_ACTION if prev_action_feature else SCALAR_DIM
+              f"{base_scalar_dim}->{base_scalar_dim + N_ACTIONS}")
+    scalar_dim = (base_scalar_dim + N_ACTIONS) if prev_action_feature else base_scalar_dim
     idle_weight = float(args.idle_weight)
     class_weight = None
     if abs(idle_weight - 1.0) > 1e-9:
@@ -311,7 +339,7 @@ def main() -> int:
     total_steps = int(all_actions.size)
     print(f"[bc_train] episodes={len(episodes)} steps={total_steps} device={device}")
 
-    obs_space = make_obs_space(scalar_dim)
+    obs_space = make_obs_space(scalar_dim, grid_channels=grid_channels, rays_dim=rays_dim)
     loo_folds = leave_one_out(len(episodes))
     fold_results: list[dict[str, Any]] = []
     best_epochs: list[int] = []
@@ -390,6 +418,9 @@ def main() -> int:
         "features_dim": int(args.features_dim),
         "n_actions": int(N_ACTIONS),
         "scalar_dim": int(scalar_dim),
+        "obs_version": obs_version,
+        "grid_channels": int(grid_channels),
+        "rays_dim": int(rays_dim),
         "prev_action_feature": bool(prev_action_feature),
         "idle_weight": float(idle_weight),
         "relabel_warmup_idle": bool(args.relabel_warmup_idle),
@@ -413,6 +444,7 @@ def main() -> int:
         "created_at": datetime.now().isoformat(timespec="seconds"),
         "device": str(device),
         "sessions_root": str(args.sessions_root),
+        "obs_version": obs_version,
         "dataset": {
             "n_episodes": len(episodes),
             "n_steps": total_steps,

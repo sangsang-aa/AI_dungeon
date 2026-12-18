@@ -1132,3 +1132,31 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_deploy.ps1
 **归档负结果索引**：`DECISIONS.md` ADR-057/059/062（PPO）、ADR-067/068/069（BC）、ADR-070（速度捷径诊断）、ADR-072（蒸馏 12.162s）、ADR-073（离线 DAgger 14.384s）；最新收尾决定见 ADR-074。
 
 **状态**：无进行中任务、无训练/评估运行中；Stage C 冻结；不改 reward / `ent_coef` / obs 空间 / 动作空间 / C# / 固定房 / 60s 截断 / S3 判据；如重启学习路线需新 ADR。
+
+---
+
+## 39. ADR-075 obs v3（2026-12-18，已批准，训练中）
+
+**结构**：`grid (4,64,64)`（墙/敌/弹/玩家中心）、`scalars (16,)`（无玩家速度；含相对中心 `(cx-px)/10,(cy-py)/10` 与左/右/下/上墙净空 `/10`）、`rays (80,)`（12 弹幕×`dx/8,dy/8,vx/20,vy/20,dist/8` + 4 敌人×`dx/8,dy/8,vx/10,vy/10,dist/8`）。v2 保留可复现（`pack_obs(raw, version="v2")` 默认）。
+
+**阶段 0 离线 smoke**：
+```bash
+./.venv/Scripts/python.exe ./scripts/obs_v3_smoke.py
+```
+→ 11/11，`artifacts/adr075_obs_v3/stage0_smoke.json`。
+
+**v3 蒸馏训练（bot 示范；不加 --mask-velocity / --prev-action-feature）**：
+```bash
+./.venv/Scripts/python.exe ./scripts/bc_train.py --bot-only \
+  --bot-root ./artifacts/adr071_rule_bot/sessions/eval_20ep \
+  --obs-version v3 --out-dir ./artifacts/adr075_obs_v3 --device auto
+```
+
+**20 局冻结 eval（obs_version 自动读自 ckpt meta）**：
+```bash
+./.venv/Scripts/python.exe ./scripts/eval_bc.py \
+  --ckpt ./artifacts/adr075_obs_v3/bc_policy.pt --episodes 20 \
+  --out ./artifacts/adr075_obs_v3/bc_eval_20ep.json \
+  --record --record-root ./artifacts/adr075_obs_v3/sessions/eval_20ep --device cuda
+```
+**禁止**：不改 reward / `ent_coef` / 动作空间 / C# / 固定房 / 60s 截断 / S3 判据；不覆盖旧证据；不写 PPO；不自动进入 Stage C。

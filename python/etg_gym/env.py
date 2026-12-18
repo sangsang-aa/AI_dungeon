@@ -149,12 +149,17 @@ class EtgGymEnv(gym.Env):
         port: int = 8765,
         max_episode_seconds: float = 60.0,
         timeout: float = 5.0,
+        obs_version: str = "v2",
     ) -> None:
         super().__init__()
         self.host = host
         self.port = port
         self.max_episode_seconds = float(max_episode_seconds)
         self.timeout = float(timeout)
+        if obs_version not in obs_pack.OBS_VERSIONS:
+            raise ValueError(f"unknown obs_version: {obs_version!r}")
+        # ADR-075: obs schema selector ("v2" archived default, "v3" relative-position).
+        self.obs_version = obs_version
 
         self.client = EtgClient(host, port, timeout=timeout)
         # ADR-065: when True the C# plugin negotiates read-only human teleop
@@ -172,20 +177,9 @@ class EtgGymEnv(gym.Env):
         # is available; reset() seeds it with the spawn position.
         self._pos_history: deque[tuple[float, float]] = deque(maxlen=PACE_WINDOW + 1)
 
-        # S2 observation: 7-channel 64x64 grid, 20 normalized scalars, 32 ray values.
-        self.observation_space = spaces.Dict(
-            {
-                "grid": spaces.Box(
-                    low=0.0, high=1.0, shape=(7, 64, 64), dtype=np.float32
-                ),
-                "scalars": spaces.Box(
-                    low=-1.0, high=1.0, shape=(20,), dtype=np.float32
-                ),
-                "rays": spaces.Box(
-                    low=-1.0, high=1.0, shape=(32,), dtype=np.float32
-                ),
-            }
-        )
+        # ADR-075: observation space depends on obs_version (v2 archived, v3 default
+        # for new work: 4-channel grid, 16 scalars, 80 relative ray features).
+        self.observation_space = self._obs_space_for(self.obs_version)
         self.action_space = spaces.MultiDiscrete([9, 16, 2, 2, 2, 2])
 
         self._start_time = 0.0
@@ -234,6 +228,33 @@ class EtgGymEnv(gym.Env):
         the private ``_last_obs``. Returns None before the first reset/step.
         """
         return self._last_obs
+
+    @staticmethod
+    def _obs_space_for(obs_version: str) -> spaces.Dict:
+        if obs_version == "v3":
+            return spaces.Dict({
+                "grid": spaces.Box(0.0, 1.0,
+                                   shape=(obs_pack.V3_GRID_CHANNELS, obs_pack.GRID_SIZE,
+                                          obs_pack.GRID_SIZE), dtype=np.float32),
+                "scalars": spaces.Box(-1.0, 1.0, shape=(obs_pack.V3_SCALAR_DIM,),
+                                      dtype=np.float32),
+                "rays": spaces.Box(-1.0, 1.0, shape=(obs_pack.V3_RAYS_DIM,),
+                                   dtype=np.float32),
+            })
+        return spaces.Dict({
+            "grid": spaces.Box(0.0, 1.0, shape=(obs_pack.GRID_CHANNELS, obs_pack.GRID_SIZE,
+                                                 obs_pack.GRID_SIZE), dtype=np.float32),
+            "scalars": spaces.Box(-1.0, 1.0, shape=(20,), dtype=np.float32),
+            "rays": spaces.Box(-1.0, 1.0, shape=(obs_pack.RADAR_CELLS * 4,),
+                               dtype=np.float32),
+        })
+
+    def set_obs_version(self, version: str) -> None:
+        """ADR-075: switch obs schema and rebuild the observation space."""
+        if version not in obs_pack.OBS_VERSIONS:
+            raise ValueError(f"unknown obs_version: {version!r}")
+        self.obs_version = version
+        self.observation_space = self._obs_space_for(version)
 
     def set_human_teleop(self, enabled: bool = True, takeover: bool = False) -> None:
         """ADR-065: opt into C#-side read-only human teleop negotiation.
@@ -451,9 +472,8 @@ class EtgGymEnv(gym.Env):
     # ------------------------------------------------------------------
     # Observation conversion
     # ------------------------------------------------------------------
-    @staticmethod
-    def _pack_obs(raw: dict[str, Any]) -> dict[str, np.ndarray]:
-        return obs_pack.pack_obs(raw)
+    def _pack_obs(self, raw: dict[str, Any]) -> dict[str, np.ndarray]:
+        return obs_pack.pack_obs(raw, version=self.obs_version)
 
     @staticmethod
     def _info(

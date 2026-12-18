@@ -123,9 +123,10 @@ def reconstruct_raw(
 def reconstruct_obs(
     row: dict[str, Any],
     constants: dict[str, Any] | None = None,
+    obs_version: str = "v2",
 ) -> dict[str, np.ndarray]:
-    """Reconstructed frozen Dict obs for one replay row."""
-    return pack_obs(reconstruct_raw(row, constants))
+    """Reconstructed Dict obs for one replay row (ADR-075: v2 or v3)."""
+    return pack_obs(reconstruct_raw(row, constants), version=obs_version)
 
 
 def episode_files(sessions_root: Path | str) -> list[Path]:
@@ -140,6 +141,7 @@ def episode_files(sessions_root: Path | str) -> list[Path]:
 def load_dataset(
     sessions_root: Path | str,
     constants: dict[str, Any] | None = None,
+    obs_version: str = "v2",
 ) -> list[dict[str, Any]]:
     """Load every human episode as obs arrays + move actions.
 
@@ -163,7 +165,7 @@ def load_dataset(
             info = row.get("info") or {}
             if "human_move" not in info:
                 raise ValueError(f"{path}: row missing info.human_move (not human teleop?)")
-            obs = reconstruct_obs(row, constants)
+            obs = reconstruct_obs(row, constants, obs_version=obs_version)
             grids.append(obs["grid"])
             scalars.append(obs["scalars"])
             rays.append(obs["rays"])
@@ -185,6 +187,7 @@ def load_dataset(
 def load_dagger_corrections(
     dagger_root: Path | str,
     constants: dict[str, Any] | None = None,
+    obs_version: str = "v2",
 ) -> list[dict[str, Any]]:
     """ADR-070: human-correction rows from hybrid DAgger episodes.
 
@@ -212,7 +215,7 @@ def load_dagger_corrections(
                 continue
             if "human_move" not in info:
                 raise ValueError(f"{path}: takeover row missing info.human_move")
-            obs = reconstruct_obs(row, constants)
+            obs = reconstruct_obs(row, constants, obs_version=obs_version)
             grids.append(obs["grid"])
             scalars.append(obs["scalars"])
             rays.append(obs["rays"])
@@ -259,6 +262,7 @@ def mask_velocity(episodes: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def load_bot_dataset(
     bot_root: Path | str,
     constants: dict[str, Any] | None = None,
+    obs_version: str = "v2",
 ) -> list[dict[str, Any]]:
     """ADR-072: load rule-bot demonstration episodes as obs arrays + move labels.
 
@@ -285,7 +289,7 @@ def load_bot_dataset(
             move = int(action[0])
             if not (0 <= move < N_ACTIONS):
                 continue
-            obs = reconstruct_obs(row, constants)
+            obs = reconstruct_obs(row, constants, obs_version=obs_version)
             grids.append(obs["grid"])
             scalars.append(obs["scalars"])
             rays.append(obs["rays"])
@@ -310,6 +314,7 @@ def load_bot_dataset(
 def load_bot_relabel_dataset(
     replay_root: Path | str,
     constants: dict[str, Any] | None = None,
+    obs_version: str = "v2",
 ) -> list[dict[str, Any]]:
     """ADR-073: offline DAgger relabel of on-policy replay episodes by RuleBot.
 
@@ -336,7 +341,7 @@ def load_bot_relabel_dataset(
         for row in rows:
             raw = reconstruct_raw(row, constants)
             move = bot.select(raw)
-            obs = pack_obs(raw)
+            obs = pack_obs(raw, version=obs_version)
             grids.append(obs["grid"])
             scalars.append(obs["scalars"])
             rays.append(obs["rays"])

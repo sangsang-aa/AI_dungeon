@@ -44,7 +44,16 @@ from train_ppo import MAX_EVAL_STEPS, ReconnectWrapper, resolve_device  # noqa: 
 
 def load_policy(ckpt: Path, device: torch.device) -> tuple[BCPolicy, dict[str, Any]]:
     payload = torch.load(str(ckpt), map_location=device, weights_only=False)
-    obs_space = make_obs_space(int(payload.get("scalar_dim", 20)))
+    obs_version = str(payload.get("obs_version", "v2"))
+    if obs_version == "v3":
+        default_grid, default_rays = 4, 80
+    else:
+        default_grid, default_rays = 7, 32
+    obs_space = make_obs_space(
+        int(payload.get("scalar_dim", 20)),
+        grid_channels=int(payload.get("grid_channels", default_grid)),
+        rays_dim=int(payload.get("rays_dim", default_rays)),
+    )
     model = BCPolicy(
         obs_space,
         n_actions=int(payload.get("n_actions", N_ACTIONS)),
@@ -69,8 +78,9 @@ def act(model: BCPolicy, obs: dict[str, np.ndarray], deterministic: bool,
     return int(torch.multinomial(probs, num_samples=1).item())
 
 
-def build_env(args: argparse.Namespace) -> ReconnectWrapper:
-    base = EtgGymEnv(host=args.host, port=args.port, timeout=args.timeout)
+def build_env(args: argparse.Namespace, obs_version: str = "v2") -> ReconnectWrapper:
+    base = EtgGymEnv(host=args.host, port=args.port, timeout=args.timeout,
+                     obs_version=obs_version)
     telemetry = Telemetry(enabled=not args.no_udp, port=args.udp_port, run_kind="eval")
     record_root = (
         Path(args.record_root).expanduser()
@@ -128,7 +138,10 @@ def main() -> int:
 
     device = resolve_device(args.device)
     model, meta = load_policy(ckpt, device)
-    env = build_env(args)
+    obs_version = str(meta.get("obs_version", "v2"))
+    if obs_version == "v3" and bool(meta.get("mask_velocity", False)):
+        raise SystemExit("[eval_bc] ADR-075: v3 checkpoints must not use mask_velocity")
+    env = build_env(args, obs_version=obs_version)
     records: list[dict[str, Any]] = []
     prev_action_feature = bool(meta.get("prev_action_feature", False))
     mask_velocity = bool(meta.get("mask_velocity", False))
@@ -291,10 +304,12 @@ def main() -> int:
             and sum(int(not r["deterministic"]) for r in records) == 10
         ),
         "bc_gate_rule": "frozen_split + det_median >= 30s + additive escape=0 + all_fixed + 0 reconnects + 0 nonfinite",
+        "obs_version": obs_version,
         "model_meta": {k: meta.get(k) for k in (
             "final_epochs", "train_steps", "train_episodes", "features_dim",
-            "scalar_dim", "prev_action_feature", "idle_weight", "relabel_warmup_idle",
-            "mask_velocity", "bot_only", "bot_steps",
+            "scalar_dim", "obs_version", "grid_channels", "rays_dim",
+            "prev_action_feature", "idle_weight", "relabel_warmup_idle",
+            "mask_velocity", "bot_only", "bot_steps", "bot_relabel_steps",
         )},
     }
     verdict = compute_bc_verdict(payload)
