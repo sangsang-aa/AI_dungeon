@@ -1400,3 +1400,8 @@
 ## 2026-12-18 ADR-076 v3 + 离线 DAgger 重标（训练中）
 - 用户选择「v3 + 离线 DAgger 迭代」；v3 回放 20 局 3909 步 → RuleBot 重标（`load_bot_relabel_dataset(..., obs_version="v3")`）；`adr076_dagger_v3_smoke.py` 7/7（`artifacts/adr076_dagger_v3/stage0_smoke.json`）。
 - 启动训练 `ocxasU`：bot 20 局 + 重标 20 局（合计 18261 步，40 折 LOO + final，`--obs-version v3`），新根 `artifacts/adr076_dagger_v3/`。
+
+## 2026-12-18 ADR-076 v3 + 离线 DAgger 评估 ❌（det_median 19.376s，BC 系列最佳）
+- 训练 `ocxasU`（27m29s）：40 eps/18,261 步（bot 14352 + 重标 3909）、`--obs-version v3`；LOO 0.4092 / macro-F1 0.2773；final 12 epochs、train-fit 0.4791 → `artifacts/adr076_dagger_v3/bc_policy.pt`。
+- 评估 `KfFKvF`（3m33s）：`det_median=19.3755s`（v3 14.658s，+32.2%）、`det_mean=20.133s`、`det_max=25.364s`、`det_move_entropy=1.9525`、`smp_mean=19.0834s`、`smp_max=27.582s`、`det_smp_ratio=1.055`、`death_rate=1.0`、env 完整性全过 → `bc_pass=false`。
+- 结论：v3+离线 DAgger 提升明显但未达 30s；未改 reward/`ent_coef`/动作空间/C#/判据；未写 PPO。
