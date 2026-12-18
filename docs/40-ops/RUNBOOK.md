@@ -912,16 +912,42 @@ B′ 诊断脚本同 §29，只把输出根换到 `artifacts/adr062_threat_fix/`
 - `OcyWbk`（3m47s，用户报告焦点冲突后中止）：落 `sessions/20261218_093446_283462/` 两局，`episode_0001.jsonl` 75 行 / `episode_0002.jsonl` 78 行，**动作全部 `[0,0]`**、`nonzero_action_steps=0`、`demo_move` 全 0；玩家 `x` 仅 3 个值、HP 3.0→0.5。
 - 根因：`Plugin.cs:1606-1610 ApplyTcpAction` 每 tick `usingForcedInput=true; forcedInput=Dir8(action.Move)`，`[0,0]` 把真人 WASD 覆盖清零；pygame 与游戏窗口**焦点互斥**（`FocusPausePatch` 仅 `TrainingEnabled` 时生效）；日志刷屏 `[pix:tick] fade=0.000 sat=0.000 paused=True ... overridePause=True`（ADR-031 黑屏态），并有 `fade=0.000 sat=1.000 paused=False`（世界黑但游戏在跑）。
 - 判定：离线 9/9 只覆盖纯逻辑，未覆盖实机输入/焦点语义；两局数据**作废，不得作为 BC 数据**。证据 `artifacts/adr064_human_demo/stage0_live_invalid_diagnosis.json`。
-- **后续**：修复方向由 ADR-065（C# 侧采集真人输入）接手，草案待批准；批准前不重跑上方命令、不改 C# / Python 生产代码、不部署 DLL、不训练。
+- **后续**：修复方向由 ADR-065（C# 侧采集真人输入）接手并已批准实施，见 §32；§31 上方命令永久停用，不要重跑。
 
 ---
 
-## 32. ADR-065 C# 侧采集真人输入（2026-12-18，草案待批准，未实施）
+## 32. ADR-065 C# 侧采集真人输入（2026-12-18，已批准；阶段 0 离线 ✅）
 
-**方向**：用户在**游戏窗口**正常 WASD 手操、保持焦点与画面；插件游戏内直接读 `BraveInput.GetInstanceForPlayer(player.PlayerIDX).ActiveActions.Move` 量化 Dir8，随 15Hz obs additive 发布；Python 退化为只读观测记录器，不注入动作。详见 `DECISIONS.md` ADR-065。
+**方向**：用户在**游戏窗口**正常 WASD 手操、保持焦点与画面；插件通过 TCP `human=1` 协商进入只读 human 模式：**不注入 forcedInput**，每帧读 `BraveInput.GetInstanceForPlayer(player.PlayerIDX).ActiveActions.Move.Vector` 与 `DodgeRollAction.IsPressed`，在 15Hz obs 里追加 additive `"human":{"active":true,"move":Dir8,"x":..,"y":..,"roll":0|1}`；Python 只读观测记录器 `scripts/record_human_teleop.py`（无 pygame 窗口、自动逐局 reset）。详见 `DECISIONS.md` ADR-065「已拍板细节」。
 
-**待拍板 4 项细节**：① `HumanTeleop` 开关形式（BepInEx 配置项 vs TCP 协商）；② 该模式下 `TrainingEnabled` 是否保持 ON（影响 `FocusPausePatch` / watchdog / ADR-031 入场复位）；③ 连续向量 → Dir8 的量化误差上限与死区；④ 阶段 1 探针是否复用 canonical 固定房与 3 敌配置。
+**已拍板 4 项**：① 开关 = TCP `human=1` 协商（默认 0，训练/eval payload 不变）；② `TrainingEnabled` 保持 ON，但 human 模式 `ActiveTimescaleTarget=1x` 且 `TickFocusKeeper` 跳过（不抢焦点）；③ 连续向量原值随 obs 发布，Dir8 量化死区 **0.20**（边界含等号）；④ 探针复用 canonical 固定房 + 3 敌。
 
-**预注册验收**：阶段 0 离线（量化纯函数 / additive schema / 只读 JSONL / gate 正反例 / `human_roll!=0` 拒绝 / 旧证据 SHA256 不变，不连 TCP）→ 阶段 1 实机 1 局探针（`fade=1 / paused=False / ts=1`、焦点在游戏窗口、`human_move` 非全零、坐标随按键移动、`human_roll=0`）→ 阶段 2 正式 5 局（沿用 ADR-064 gate，并新增 `human_roll` 全 0 与 `nonzero_action_steps>0` 硬门槛）。
+**部署（先关闭运行中的游戏，否则 DLL 被锁）**：
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_deploy.ps1
+# 或只构建不覆盖：-NoDeploy
+```
+**离线验收**：
+```bash
+./.venv/Scripts/python.exe ./scripts/adr065_human_teleop_smoke.py
+./.venv/Scripts/python.exe -m unittest discover -s tests -v
+```
+**阶段 1 探针（1 局，部署 + 重启游戏进入固定房后）**：
+```bash
+./.venv/Scripts/python.exe ./scripts/record_human_teleop.py \
+  --episodes 1 --hz 15 \
+  --out-root ./artifacts/adr065_human_teleop/sessions \
+  --summary ./artifacts/adr065_human_teleop/stage1_probe_summary.json
+```
+**阶段 2 正式 5 局**：
+```bash
+./.venv/Scripts/python.exe ./scripts/record_human_teleop.py \
+  --episodes 5 --hz 15 \
+  --out-root ./artifacts/adr065_human_teleop/sessions \
+  --summary ./artifacts/adr065_human_teleop/human_teleop_summary.json
+```
+**操作**：运行命令后在**游戏窗口**里用 WASD/方向键移动；死亡或 60s 后脚本自动 `reset` 进入下一局（无需切窗口按键）。没有 roll 按键要求，若按了 roll 会记 `human_roll=1` 并使 gate 失败。
 
-**禁止**：ADR-065 批准前改 C# / Python 生产代码、部署 DLL、重跑实机、训练或正式 eval；不覆盖 ADR-060~064 旧证据；不自动进入 Stage C。
+**验收**：阶段 0 离线 13/13（`artifacts/adr065_human_teleop/stage0_smoke.json`）；阶段 1 探针需 `fade=1 / paused=False / ts=1`、`human_move` 非全零、玩家坐标随按键移动、`human_roll=0`；阶段 2 gate = ADR-064 5 局达标制 + `human_roll_all_zero` + `nonzero_action_steps_gt_0`。
+
+**禁止**：不覆盖 ADR-060~064 旧证据；不改 reward / `ent_coef` / 训练 obs 空间 / 动作空间 / 固定房 / 60s 截断 / S3 判据；不训练、不写 BC、不自动进入 Stage C。

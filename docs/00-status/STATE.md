@@ -4,8 +4,8 @@
 > 每次会话结束更新；新会话先读它，不要靠聊天记录回忆。
 
 - **更新时间**：2026-12-18
-- **当前阶段**：ADR-064 阶段 0 实机采集 ❌ INVALID（双窗口焦点互斥 + TCP 强制输入覆盖 + 黑屏复现，两局全零动作作废）；用户已选「C# 侧采集真人输入」方向，ADR-065 草案待批准；本轮不改代码、不重跑，Stage C 冻结。
-- **一句话**：P3/P4/固定房 ✅；S3 重训与 ADR-060~062 均未达标；ADR-063 human demo 方向，ADR-064 离线 ✅ / 实机 ❌ INVALID；ADR-065 拟改为 C# 侧采集真人输入（草案待批）；Stage C 冻结，训练/评估暂停。
+- **当前阶段**：ADR-065 已批准并完成阶段 0 离线（smoke 13/13、unittest 18/18、旧 smoke 全绿）；C# 已编译（DLL SHA256 `e19eba5f…`），因运行中游戏锁文件待部署；下一步：关闭游戏→部署 DLL→重启进固定房→阶段 1 探针（1 局）→阶段 2 5 局采集。Stage C 冻结。
+- **一句话**：P3/P4/固定房 ✅；S3 重训与 ADR-060~062 均未达标；ADR-063 human demo 方向，ADR-064 离线 ✅ / 实机 ❌ INVALID；ADR-065 C# 侧采集真人输入已批准、阶段 0 离线 ✅、待部署与实机；Stage C 冻结，训练/评估暂停。
 
 - **ADR-061 Stage B 重跑（2026-12-18）**：环境正常，20 局 eval 完整落盘；表面指标 `det_median=17.535s`（基线 +0.46% / 几何版 +0.11%）、总命中 97→99，`det_mean=17.3148s`、`death_rate=1.0`。同口径回放发现**威胁评分在实机恒为零**：raw obs 的 `projectiles={"items":[...]}` / `room.enemies` 与 `_point_threat()` 的 list 假设不符，1015 行原本可见弹幕风险全部丢失；因此本轮 **INVALID / INCONCLUSIVE**，不能解释为“威胁策略失败”，也不启动 Stage C。已写 ADR-062 Stage 0/A′ ✅、Stage B′ ❌ 未过门（威胁语义生效但总命中未降、det_median +15.76%<+30%）；未改生产代码 / reward / obs / C# / DLL / 训练。证据 `artifacts/adr061_threat_aware/adr061_stage_b_threat_diagnosis.json`。
 
@@ -62,9 +62,9 @@
 | ADR-060 墙边脱离 / 动作语义 | ⛔ Stage 0 ✅ / Stage 1 完成但未过门 | `wall_escape_smoke.json` 29/29、阈值 0.75m；Stage 1 det pinned 67.01%→32.67%、贴墙命中 42→21，但 `det_median` 仅 +0.34%、`smp` -11.98%，伤害搬入场内；预注册门 2/4 失败。证据 `artifacts/adr060_wall_escape/adr060_stage1_ab_diagnosis.json`；Stage 2/3 未授权 |
 | ADR-061 威胁感知 Stage A / B | ⛔ Stage A ✅（离线）/ Stage B INVALID | Stage A 21/21、扁平回放弹幕风险 -26.29%；Stage B 20 局 eval 完整但威胁评分实机恒为零（raw obs 形状不匹配，1015 行风险丢失），表面指标总命中 97→99、`det_median=17.535s`，预注册门失败且结果无效。证据 `artifacts/adr061_threat_aware/adr061_stage_b_threat_diagnosis.json`；ADR-062 已实施，Stage B′ 未过结果门，Stage C 未批准 |
 | ADR-062 raw obs 形状修复 | ⛔ Stage 0 ✅ / A′ ✅ / B′ ❌ 未过结果门 | 用户已批准；`_point_threat()` 新增 `_projectile_items()` / `_enemy_items()` 归一化读取；smoke 24/24，A′ 965 步方向改变 17.82%、弹幕风险 -26.29%，与扁平行完全一致。B′ 20 局威胁语义生效（540 步见弹幕、raw 形状丢失 0/1187），`det_median=20.2065s`（+15.76% 基线 / +15.37% 几何版），但总命中 97→99、未达 +30% 结果门，`pass=false`；证据 `artifacts/adr062_threat_fix/adr062_stage_b_prime_verdict.json`。不进 Stage C、不动 reward/ent_coef |
-| ADR-063 human demonstration 路线 | 🟡 方向已确认；ADR-064 实机失败，ADR-065 草案待批 | 绕圈只作 lower bound，不做 BC 范式；以用户手操为核心；详见 `docs/20-tasks/S3-human-demo.md`；Stage C 冻结 |
+| ADR-063 human demonstration 路线 | 🟡 方向已确认；ADR-064 实机失败；ADR-065 已批准、阶段 0 离线 ✅ | 绕圈只作 lower bound，不做 BC 范式；以用户手操为核心；详见 `docs/20-tasks/S3-human-demo.md`；Stage C 冻结 |
 | ADR-064 move-only teleop 记录器 | ⛔ 离线 ✅ / 实机 ❌ INVALID | 阶段 0 离线 9/9 + unittest 18/18；实机两次（`n67gee` 0 局、`OcyWbk` 2 局全零动作）暴露双窗口焦点互斥 + `ApplyTcpAction` 的 `usingForcedInput` 覆盖真人键盘 + ADR-031 黑屏复现；两局数据作废、不得进入 BC。证据 `artifacts/adr064_human_demo/stage0_live_invalid_diagnosis.json` |
-| ADR-065 C# 侧采集真人输入 | 📝 草案待批准；未实施 | 用户已选修复方向与「先写 ADR 再动代码」边界；拟新增 opt-in `HumanTeleop` 模式、读 `BraveInput.ActiveActions.Move` 量化 Dir8、additive obs 字段、Python 只读记录器；4 项细节待拍板。批准前不改 C# / Python 生产代码、不部署 DLL、不重跑实机、不训练 |
+| ADR-065 C# 侧采集真人输入 | 🟡 已批准；阶段 0 离线 ✅，待部署与实机 | 4 项细节按推荐拍板：TCP `human=1` 协商、`TrainingEnabled` 保持 ON 但 human 模式强制 1x 且不抢焦点、Dir8 量化死区 0.20、探针复用固定房 3 敌。实现：`TcpServer` human 字段、`Plugin` `_humanTeleop`/`SampleHumanInput`/`QuantizeDir8`/obs additive `human`；Python `ipc/env/telemetry/wrappers/human_demo` + `record_human_teleop.py` + smoke 13/13。DLL 构建成功 SHA256 `e19eba5f871aed135bc4434918d0c62b662354ca575347cad101a4e13a224c1d`，待部署（游戏运行中锁文件） |
 
 ---
 

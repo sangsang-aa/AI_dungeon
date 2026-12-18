@@ -19,6 +19,10 @@ namespace EtgGym.Net
         public int Reload;
         public int Interact;
         public int Reset;
+        // ADR-065: opt-in human teleop negotiation. 0 (default) keeps the exact
+        // training/eval injection path; 1 switches the plugin to read the real
+        // in-game input and publish it as additive obs fields without injecting.
+        public int Human;
         public int Seq;
         public long ClientTimeMs;
         public long RecvTicks;
@@ -138,6 +142,7 @@ namespace EtgGym.Net
             action.Reload = Clamp(JsonInt(line, "reload", 0), 0, 1);
             action.Interact = Clamp(JsonInt(line, "interact", 0), 0, 1);
             action.Reset = Clamp(JsonInt(line, "reset", 0), 0, 1);
+            action.Human = Clamp(JsonInt(line, "human", 0), 0, 1); // ADR-065
             action.Seq = JsonInt(line, "seq", 0);
             action.ClientTimeMs = JsonLong(line, "client_time", 0);
             action.ParseMs = (DateTime.UtcNow.Ticks - parseStartTicks) / 10000.0;

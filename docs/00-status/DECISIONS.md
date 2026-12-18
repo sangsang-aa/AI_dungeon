@@ -1692,9 +1692,9 @@
 
 ---
 
-## ADR-065 Human teleop 改为 C# 侧采集真人输入（草案，待用户批准）
+## ADR-065 Human teleop 改为 C# 侧采集真人输入（已批准；阶段 0 ✅ 离线完成，待实机）
 
-- **日期**：2026-12-18　**状态**：**草案，待用户拍板；未改任何代码、未重跑、未训练**。前置 ADR-064 实机 INVALID + 用户两项选择（修复方向 = C# 侧采集真人输入；边界 = 先写 ADR 再动代码）。
+- **日期**：2026-12-18　**状态**：用户“做吧”**已批准**（2026-12-18），4 项细节按推荐默认拍板（见文末「已拍板细节」）；阶段 0 离线 smoke **13/13**、unittest 18/18、旧 smoke 回归全绿；C# 已编译（DLL SHA256 `e19eba5f…`），待用户关闭游戏后部署 + 实机 Stage 1 探针 / Stage 2 5 局。前置 ADR-064 实机 INVALID + 用户两项选择（修复方向 = C# 侧采集真人输入；边界 = 先写 ADR 再动代码）。
 - **目标**：让用户在**游戏窗口本尊**里正常 WASD 手操、画面正常、焦点不被抢，由插件在游戏内直接读取真人输入并随 15Hz obs 一起发布；Python 侧退化为**只读观测记录器**，不再注入任何动作。
 - **为什么改 C# 侧**：ADR-064 的死结是「焦点在 pygame 窗口 → 游戏失焦黑屏；焦点在游戏窗口 → 收不到键 + TCP 把人锁死」。只有把输入采集放进游戏进程才能同时满足「游戏保持焦点」与「拿到真人动作」。全局键盘钩子虽不改 C#，但仍需 Python 注入同样的动作到 TCP，会被 `ApplyTcpAction` 的 `usingForcedInput` 语义覆盖真人手感（且 15Hz 量化 + 输入注入时序难以与原生一致），用户明确选择 C# 侧旁路。
 
@@ -1725,9 +1725,18 @@
 - 不自动进入 Stage C；阶段 2 过门后仍需单独批准 BC 方案。
 - **本 ADR 未经批准前不修改任何 C# / Python 生产代码、不部署 DLL、不重跑实机**。
 
-### 待用户拍板的细节
+### 已拍板细节（2026-12-18 用户“做吧”批准，按推荐默认）
 
-1. `HumanTeleop` 开关形式：BepInEx 配置项（改配置需重启游戏）还是 TCP 连接期协商（无需重启，但要在 `TcpServer` 增加字段）。
-2. `TrainingEnabled` 在 human 模式下保持 ON 还是拆独立模式（影响 `FocusPausePatch` / watchdog / ADR-031 入场复位的覆盖）。
-3. 连续向量 `human_move_x/y` 与 Dir8 量化误差的容许上限；量化前是否做死区。
-4. 阶段 1 探针是否复用 canonical 固定房 seed 与 3 敌配置（建议复用）。
+1. **开关形式 = TCP 连接期协商**：action JSON 新增 `"human": 1` 字段（默认缺省/0）；Python 只在 human_teleop=True 时发送该键，训练/eval payload 逐字节不变；C# `TcpServer.OnActionLine` 解析后写日志 `[MODE] HumanTeleop=ON/OFF reason=tcp-human`，断连/训练态关闭时自动复位。
+2. **`TrainingEnabled` 在 human 模式下保持 ON**（TCP 连着即 ON）：保留 `FocusPausePatch`、watchdog 与 ADR-031 入场复位；但新增两条 human 专用约束——`ActiveTimescaleTarget` 在 human 模式强制 **1x**（忽略 cfg 的 2x），`TickFocusKeeper` 在 human 模式 **直接 return**（不抢用户焦点）。
+3. **量化**：连续向量 `human.x/human.y` 原值随 obs 发布；Dir8 按 45° 扇区最近邻量化，**死区 `HumanDeadzone = 0.20`**（`x²+y² < 0.2²` → 0），边界含等号（0.2,0 → 3）；Python `quantize_move()` 与 C# `QuantizeDir8()` 同公式对拍。量化误差自然上限为半扇区 22.5°（等价向量误差 ≤ 0.39），不在记录器里额外拒绝，只报告 `human.x/y` 与 `human.move`。
+4. **阶段 1 探针复用 canonical 固定房 + 3 敌配置**（seed 20261108、base=(263,6)、dims=(20,20)）；探针 = 1 局实机 15Hz 观测检查（`fade=1/paused=False/ts=1`、焦点在游戏窗口、`human.move` 非全零、玩家坐标随按键移动、`human.roll=0`）。
+
+### 实施记录（2026-12-18，阶段 0 ✅ 离线）
+
+- **C#**：`TcpServer.cs` 增 `TcpAction.Human` + JSON 解析；`Plugin.cs` 增 `_humanTeleop` / `_humanX` `_humanY` / `_humanRollLatched`、`QuantizeDir8()`、`SampleHumanInput()`（读 `BraveInput.GetInstanceForPlayer(pid).ActiveActions.Move.Vector` 与 `DodgeRollAction.IsPressed`）、`ResetHumanTeleop()`、`ActiveTimescaleTarget`；`TickTcp` 在 human 模式跳过 `ApplyTcpAction` 并仍推进 `last_action_seq`；`BuildObservation` 在 human 模式追加 `"human":{"active":true,"move":Dir8,"x":..,"y":..,"roll":0|1}`（不启用时不输出，旧 payload 不变）。
+- **Python**：`ipc.send_action(..., human=0)` 仅非零时写 `"human"`；`EtgGymEnv.set_human_teleop(True)` 把 `human=1` 带入 reset/step，`_info` 透传 `human_active/human_move/human_x/human_y/human_roll`；`telemetry.pack_step` 白名单同步；`TelemetryWrapper.step` 在 `human_active` 时把记录/遥测 action 改为 `[human_move, 0]`（策略/eval 不受影响）；`human_demo.quantize_move()` / `compute_gate_v2()` / `HumanTeleopInfoWrapper`。
+- **新工具**：`scripts/record_human_teleop.py`（无 pygame 窗口；自动逐局 reset；死亡/60s 结束一局；输出 `artifacts/adr065_human_teleop/sessions/` 与 `human_teleop_summary.json`）；`scripts/adr065_human_teleop_smoke.py`（13/13）。
+- **构建**：`dotnet build -c Release` 成功，`EtgGym.dll` SHA256 `e19eba5f871aed135bc4434918d0c62b662354ca575347cad101a4e13a224c1d`（81,408 bytes）。
+- **回归**：`adr065_human_teleop_smoke` 13/13；`unittest` 18/18；`human_demo_smoke` 9/9、`threat_aware_smoke` 24/24、`wall_escape_smoke` 29/29、`env/human_demo/move_only/anti_camp/antipace/coherence/p1/p2` 全 exit 0。
+- **待办（实机）**：用户关闭游戏 → 部署新 DLL → 重启进入 canonical 固定房 → 阶段 1 探针（1 局）→ 阶段 2 5 局；部署失败已确认原因 = 运行中游戏锁住旧 DLL（`Copy-Item` 报“无法在使用用户映射区域打开的文件上执行”），不是构建问题。

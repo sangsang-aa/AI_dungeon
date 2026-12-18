@@ -65,6 +65,7 @@ class EtgClient:
         reload_: int = 0,
         interact: int = 0,
         reset: int = 0,
+        human: int = 0,
     ) -> dict[str, Any]:
         if self.sock is None:
             raise ConnectionError("not connected")
@@ -80,5 +81,9 @@ class EtgClient:
             "reset": int(reset),
             "client_time": int(time.time() * 1000),
         }
+        # ADR-065: only emit the human-teleop negotiation key when enabled so
+        # training/eval payloads stay byte-identical to the old protocol.
+        if human:
+            action["human"] = int(human)
         self.sock.sendall((json.dumps(action, separators=(",", ":")) + "\n").encode("utf-8"))
         return action

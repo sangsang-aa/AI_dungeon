@@ -678,9 +678,16 @@ class TelemetryWrapper(gym.Wrapper):
 
         raw = self.last_raw_obs
         if raw is not None:
-            self.telemetry.send_step(raw, action, reward, info,
+            # ADR-065: in human teleop the TCP action is only a heartbeat; the
+            # expert action to record is the game-observed human input
+            # (move-only [move, 0]). Policy/eval runs never set human_active,
+            # so recorded actions stay unchanged there.
+            record_action = action
+            if isinstance(info, dict) and info.get("human_active"):
+                record_action = [int(info.get("human_move", 0)), 0]
+            self.telemetry.send_step(raw, record_action, reward, info,
                                     episode=self.episode, policy=policy)
-            self.recorder.write_step(raw, action, reward, info,
+            self.recorder.write_step(raw, record_action, reward, info,
                                      episode=self.episode, policy=policy)
 
         return obs, reward, terminated, truncated, info

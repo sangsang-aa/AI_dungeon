@@ -1258,3 +1258,12 @@
 - **用户两项选择**：修复方向 = **C# 侧采集真人输入**；边界 = **先写 ADR-065 再动代码**。
 - **本轮改动**：仅新增只读诊断证据 JSON 与文档同步（`DECISIONS.md` ADR-064 实机记录 + ADR-065 草案、`STATE.md`、`NEXT.md`、`SESSION_LOG.md`、`RUNBOOK.md` §31/§32、`START_HERE.md`、`docs/README.md`、`docs/20-tasks/S3-human-demo.md`）。
 - **边界**：未改 C# / Python 生产代码、未部署 DLL、未重跑实机、未动 reward / `ent_coef` / obs / 动作空间 / 固定房 / 判据，未训练；Stage C 仍冻结；`.workbuddy/` 未提交。
+
+## 2026-12-18 ADR-065 批准与阶段 0 实施（C# 侧采集真人输入）
+
+- **用户指令**：`做吧` → 批准 ADR-065，4 项细节按推荐默认拍板（TCP `human=1` 协商；`TrainingEnabled` 保持 ON 但 human 模式 1x 且不抢焦点；Dir8 量化死区 0.20；探针复用固定房 3 敌）。
+- **C# 改动**：`TcpServer.cs` 增 `TcpAction.Human` 与 JSON `human` 解析；`Plugin.cs` 增 `_humanTeleop/_humanX/_humanY/_humanRollLatched`、`QuantizeDir8()`、`SampleHumanInput()`、`ResetHumanTeleop()`、`ActiveTimescaleTarget`；`TickTcp` human 模式跳过 `ApplyTcpAction` 并仍推进 `last_action_seq`；`BuildObservation` 追加 additive `"human"`；`TickFocusKeeper` human 模式跳过；`ApplyTrainingTimescale`/`TickPauseWatchdog` 用 1x 目标。
+- **Python 改动**：`ipc.send_action(..., human=0)`；`env.py` `set_human_teleop()` + `human=1` 带进 reset/step + `_info` 透传；`telemetry.py` 白名单；`wrappers.TelemetryWrapper.step` 在 `human_active` 时把记录 action 改为 `[human_move,0]`；`human_demo.py` `quantize_move()` / `compute_gate_v2()` / `HumanTeleopInfoWrapper`；新增 `scripts/record_human_teleop.py`、`scripts/adr065_human_teleop_smoke.py`。
+- **阶段 0 离线验收**：`adr065_human_teleop_smoke.py` **13/13 pass** → `artifacts/adr065_human_teleop/stage0_smoke.json`；`unittest` **18/18 OK**；旧 smoke 回归（env/human_demo/threat_aware/wall_escape/move_only/anti_camp/antipace/coherence/p1/p2）全 exit 0；旧证据 SHA256 不变。
+- **构建**：`dotnet build -c Release` 成功；DLL SHA256 `e19eba5f871aed135bc4434918d0c62b662354ca575347cad101a4e13a224c1d`（81,408 bytes）。**部署失败（预期）**：运行中游戏锁定旧 DLL（`Copy-Item` 报“无法在使用用户映射区域打开的文件上执行”），需用户关闭游戏后再部署。
+- **未做**：未训练、未写 BC、未改 reward/`ent_coef`/obs 训练空间/动作空间/固定房/60s 截断/判据；未覆盖旧证据；`.workbuddy/` 未提交。

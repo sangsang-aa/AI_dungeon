@@ -10,6 +10,7 @@ dimension has size 1); roll is never produced.
 
 from __future__ import annotations
 
+import math
 import time
 from typing import Any, Iterable
 
@@ -25,6 +26,8 @@ SUCCESS_TOLERANCE = 0.5
 MIN_EPISODES = 5
 MIN_FAILURES = 2
 MIN_SUCCESSES = 3
+# ADR-065: mirrors Plugin.cs HumanDeadzone / QuantizeDir8.
+HUMAN_DEADZONE = 0.20
 
 # Normalized key names produced by scripts/record_human_demo.py.
 _UP = {"w", "up"}
@@ -44,6 +47,24 @@ MOVE_TO_VECTOR: dict[int, tuple[float, float]] = {
     7: (-1.0, 0.0),
     8: (-0.7071, 0.7071),
 }
+
+
+def quantize_move(x: float, y: float, deadzone: float = HUMAN_DEADZONE) -> int:
+    """ADR-065: mirror of C# ``QuantizeDir8`` (same frozen Dir8 enum).
+
+    Continuous game move vector -> Dir8 index; vectors shorter than
+    ``deadzone`` map to 0 (no move). Python ``round`` and Unity
+    ``Mathf.RoundToInt`` both use round-half-to-even, keeping the two
+    implementations aligned.
+    """
+    if x * x + y * y < deadzone * deadzone:
+        return 0
+    angle = math.degrees(math.atan2(y, x))  # 0 = +x, CCW positive
+    sector = int(round(angle / 45.0))
+    if sector < 0:
+        sector += 8
+    sector %= 8
+    return {0: 3, 1: 2, 2: 1, 3: 8, 4: 7, 5: 6, 6: 5, 7: 4}[sector]
 
 
 def normalize_keys(keys: Iterable[str] | None) -> set[str]:
@@ -163,6 +184,70 @@ def compute_gate(episodes: list[dict[str, Any]]) -> dict[str, Any]:
         "checks": checks,
         "pass": all(checks.values()),
     }
+
+
+def compute_gate_v2(episodes: list[dict[str, Any]]) -> dict[str, Any]:
+    """ADR-065 gate = ADR-064 gate + human-input validity hard checks.
+
+    Adds ``human_roll_all_zero`` (move-only: the human must never roll) and
+    ``nonzero_action_steps_gt_0`` (the recorded expert actions cannot be all
+    zero like the invalid ADR-064 live run).
+    """
+    base = compute_gate(episodes)
+    roll_steps = sum(int(ep.get("roll_steps", 0)) for ep in episodes)
+    nonzero = sum(int(ep.get("nonzero_action_steps", 0)) for ep in episodes)
+    checks = dict(base["checks"])
+    checks["human_roll_all_zero"] = roll_steps == 0
+    checks["nonzero_action_steps_gt_0"] = nonzero > 0
+    out = dict(base)
+    out["stage"] = "ADR-065 human teleop baseline"
+    out["checks"] = checks
+    out["roll_steps"] = roll_steps
+    out["nonzero_action_steps"] = nonzero
+    out["pass"] = all(checks.values())
+    return out
+
+
+class HumanTeleopInfoWrapper(gym.Wrapper):
+    """ADR-065: additive demo metadata for C#-observed human input.
+
+    Sits inside ``TelemetryWrapper`` and wraps ``EtgGymEnv(human_teleop=True)``
+    directly (no pygame, no action remap). The expert action is read from the
+    obs additive ``human_move``; ``demo_move`` is filled after the step so it
+    is never stale.
+    """
+
+    def __init__(self, env: gym.Env) -> None:
+        super().__init__(env)
+        self.episode = 0
+        self.outcome_hint = "running"
+
+    def set_episode(self, episode: int, outcome_hint: str = "running") -> None:
+        self.episode = int(episode)
+        self.outcome_hint = str(outcome_hint)
+
+    def step(self, action: Any):
+        obs, reward, terminated, truncated, info = self.env.step(action)
+        info = dict(info)
+        move = int(info.get("human_move", 0))
+        info.update(
+            build_demo_info(move, self.episode, outcome_hint=self.outcome_hint)
+        )
+        info["demo_move_origin"] = "game_input"
+        return obs, reward, terminated, truncated, info
+
+    @property
+    def last_raw_obs(self) -> dict[str, Any] | None:
+        inner: Any = self.env
+        for _ in range(8):
+            if inner is None:
+                break
+            if hasattr(inner, "last_raw_obs"):
+                raw = getattr(inner, "last_raw_obs")
+                if isinstance(raw, dict):
+                    return raw
+            inner = getattr(inner, "env", None)
+        return None
 
 
 class HumanInfoWrapper(gym.Wrapper):

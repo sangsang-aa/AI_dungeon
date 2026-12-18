@@ -157,6 +157,10 @@ class EtgGymEnv(gym.Env):
         self.timeout = float(timeout)
 
         self.client = EtgClient(host, port, timeout=timeout)
+        # ADR-065: when True the C# plugin negotiates read-only human teleop
+        # (action.human=1): no forced input is applied, the game's real input
+        # drives the player, and human_* additive fields appear in info.
+        self.human_teleop = False
 
         # ADR-057: previous player world position for anti-camping displacement.
         self._prev_pos: tuple[float, float] | None = None
@@ -228,6 +232,10 @@ class EtgGymEnv(gym.Env):
         """
         return self._last_obs
 
+    def set_human_teleop(self, enabled: bool = True) -> None:
+        """ADR-065: opt into C#-side read-only human teleop negotiation."""
+        self.human_teleop = bool(enabled)
+
     # ------------------------------------------------------------------
     # Gym API
     # ------------------------------------------------------------------
@@ -236,7 +244,8 @@ class EtgGymEnv(gym.Env):
         self._ensure_connected()
 
         request = self.client.send_action(
-            move=0, aim=0, shoot=0, roll=0, reload_=0, interact=0, reset=1
+            move=0, aim=0, shoot=0, roll=0, reload_=0, interact=0, reset=1,
+            human=1 if self.human_teleop else 0,
         )
         deadline = time.monotonic() + self.timeout
         raw: dict[str, Any] | None = None
@@ -295,6 +304,7 @@ class EtgGymEnv(gym.Env):
             roll=int(action[3]),
             reload_=int(action[4]),
             interact=int(action[5]),
+            human=1 if self.human_teleop else 0,
         )
         raw = self._sanitize_raw(self._wait_for_action(int(request["seq"])))
         self._last_obs = raw
@@ -469,7 +479,7 @@ class EtgGymEnv(gym.Env):
             escape_source = "unavailable"
             arena_fixed = bool(room.get("fixed", False)) if has_fixed else False
             arena_escape_count = -1  # sentinel: not reported by this DLL
-        return {
+        result = {
             "seq": int(raw.get("seq", -1)),
             "game_time": float(raw.get("time", 0.0)),
             "last_action_seq": int(raw.get("last_action_seq", -1)),
@@ -500,3 +510,13 @@ class EtgGymEnv(gym.Env):
             "coherence_8": (-1.0 if coherence_8 is None else float(coherence_8)),
             "coherence_factor": float(coherence_factor),
         }
+        # ADR-065: additive human teleop input, only present when the C# plugin
+        # negotiated human mode (old payloads stay byte-compatible).
+        human = raw.get("human")
+        if isinstance(human, dict):
+            result["human_active"] = bool(human.get("active", False))
+            result["human_move"] = int(human.get("move", 0))
+            result["human_x"] = float(human.get("x", 0.0))
+            result["human_y"] = float(human.get("y", 0.0))
+            result["human_roll"] = int(human.get("roll", 0))
+        return result

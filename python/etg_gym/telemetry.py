@@ -154,6 +154,17 @@ def pack_step(
     ):
         if info is not None and key in info:
             payload["info"][key] = info[key]
+    # ADR-065: additive human teleop observed input, only present when the
+    # plugin negotiated human mode; old payloads stay byte-compatible.
+    for key in (
+        "human_active",
+        "human_move",
+        "human_x",
+        "human_y",
+        "human_roll",
+    ):
+        if info is not None and key in info:
+            payload["info"][key] = info[key]
     # ADR-045: additive only. Existing consumers (and receiver.validate) keep
     # working when this field is absent, so no schema version bump is needed.
     if policy is not None:

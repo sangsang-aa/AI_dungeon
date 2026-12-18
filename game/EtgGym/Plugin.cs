@@ -79,6 +79,17 @@ namespace EtgGym
         private int _tcpResetAckSeq = -1;
         private bool _tcpResetOk;
 
+        // ADR-065: C#-side human teleop (TCP action.human=1). Default off; when off
+        // every training/eval path is unchanged. When on, TickTcp skips
+        // ApplyTcpAction (no forced input), samples real game input and emits
+        // additive "human" obs fields at 15 Hz.
+        private bool _humanTeleop;
+        private float _humanX;
+        private float _humanY;
+        private bool _humanRollLatched;
+        private float _lastHumanErrorLog;
+        private const float HumanDeadzone = 0.20f;
+
         // S2.5-P0 runtime TrainingMode (ADR-029)
         private bool _trainingModeInit;
         private bool _tcpWasConnectedForMode;
@@ -453,7 +464,28 @@ namespace EtgGym
                 + " (watchdog=" + (enabled && _pauseWatchdog ? "active" : "idle") + ")");
             LogPixelator("mode-after:" + reason);
             if (enabled) RestoreTrainingRenderState(reason);
-            else ClearTrainingTimescale();
+            else
+            {
+                ResetHumanTeleop("training-off");
+                ClearTrainingTimescale();
+            }
+        }
+
+        // ADR-065: leave human teleop mode and clear its per-session state.
+        private void ResetHumanTeleop(string reason)
+        {
+            if (!_humanTeleop) return;
+            _humanTeleop = false;
+            _humanRollLatched = false;
+            _humanX = 0f;
+            _humanY = 0f;
+            Logger.LogInfo("[MODE] HumanTeleop=OFF reason=" + reason);
+        }
+
+        // ADR-065: human teleop always plays at 1x real time; training keeps cfg.
+        private float ActiveTimescaleTarget
+        {
+            get { return _humanTeleop ? 1f : _configuredTimescale; }
         }
 
         // ADR-036: BraveTime recomputes Time.timeScale from its multiplier list, so a
@@ -462,12 +494,13 @@ namespace EtgGym
         // plugin GameObject; clear it when training stops so normal play is untouched.
         private void ApplyTrainingTimescale()
         {
+            float target = ActiveTimescaleTarget;
             BraveTime.ClearAllMultipliers();
-            if (_configuredTimescale > 1.001f)
+            if (target > 1.001f)
             {
-                BraveTime.RegisterTimeScaleMultiplier(_configuredTimescale, gameObject);
+                BraveTime.RegisterTimeScaleMultiplier(target, gameObject);
             }
-            Time.timeScale = _configuredTimescale;
+            Time.timeScale = target;
         }
 
         private void ClearTrainingTimescale()
@@ -549,8 +582,10 @@ namespace EtgGym
 
             // ADR-029 handled the 0f freeze; ADR-036 also covers the 2x->1x drift
             // seen in the first S3-B run (69/77 tick samples were ts=1.00). Any
-            // deviation from the configured training timescale is a fault here.
-            if (Mathf.Abs(Time.timeScale - _configuredTimescale) <= 0.01f) return;
+            // deviation from the active target (1x in human teleop, cfg otherwise)
+            // is a fault here.
+            float timescaleTarget = ActiveTimescaleTarget;
+            if (Mathf.Abs(Time.timeScale - timescaleTarget) <= 0.01f) return;
 
             bool log = Time.realtimeSinceStartup - _lastWatchdogLog > 2f;
             string kind = Time.timeScale <= 0.001f ? "unfreeze" : "restore";
@@ -559,7 +594,7 @@ namespace EtgGym
                 _lastWatchdogLog = Time.realtimeSinceStartup;
                 Logger.LogInfo("[BOOT] watchdog " + kind + " paused=False"
                     + " timescale=" + Time.timeScale.ToString("F2")
-                    + " -> ApplyTrainingTimescale, target=" + _configuredTimescale.ToString("F2"));
+                    + " -> ApplyTrainingTimescale, target=" + timescaleTarget.ToString("F2"));
                 LogPixelator("watchdog-before");
             }
             ApplyTrainingTimescale();
@@ -585,6 +620,7 @@ namespace EtgGym
         private void TickFocusKeeper()
         {
             if (!_keepFocus) return;
+            if (_humanTeleop) return; // ADR-065: never steal focus from a human player
             if (Time.realtimeSinceStartup - _lastFocusTime < 2f) return;
             _lastFocusTime = Time.realtimeSinceStartup;
 
@@ -1531,6 +1567,7 @@ namespace EtgGym
             // Training mode owns forced-input injection. When off, never drive the player.
             if (!TrainingEnabled)
             {
+                ResetHumanTeleop("training-off");
                 if (_tcpWasConnected)
                 {
                     ClearTcpAction(player);
@@ -1553,6 +1590,7 @@ namespace EtgGym
 
             if (!_tcp.HasClient)
             {
+                ResetHumanTeleop("tcp-disconnect");
                 if (_tcpWasConnected)
                 {
                     ClearTcpAction(player);
@@ -1579,6 +1617,22 @@ namespace EtgGym
             TcpAction action;
             if (_tcp.TryGetAction(out action))
             {
+                // ADR-065: action.human=1 switches to read-only human teleop. The
+                // mode is only toggled by the TCP client (never implicit); on the
+                // ON transition we clear any forced input left by a prior session.
+                bool wantHuman = action.Human != 0;
+                if (wantHuman != _humanTeleop)
+                {
+                    _humanTeleop = wantHuman;
+                    _humanRollLatched = false;
+                    _humanX = 0f;
+                    _humanY = 0f;
+                    if (wantHuman) ClearTcpAction(player);
+                    ApplyTrainingTimescale();
+                    Logger.LogInfo("[MODE] HumanTeleop=" + (wantHuman ? "ON" : "OFF")
+                        + " reason=tcp-human seq=" + action.Seq);
+                }
+
                 if (action.Reset != 0 && action.Seq != _lastResetSeq)
                 {
                     _lastResetSeq = action.Seq;
@@ -1588,9 +1642,23 @@ namespace EtgGym
                     Logger.LogInfo("[S1-D] TCP reset seq=" + action.Seq + " ok=" + resetOk);
                 }
 
-                ApplyTcpAction(player, action);
+                if (_humanTeleop)
+                {
+                    // ADR-065: never call ApplyTcpAction in human mode; the game's
+                    // own input drives the player. We still advance the ack seq so
+                    // the Python observer's _wait_for_action returns on time.
+                    SampleHumanInput(player);
+                }
+                else
+                {
+                    ApplyTcpAction(player, action);
+                }
                 _lastAction = action;
                 _hasLastAction = true;
+            }
+            else if (_humanTeleop)
+            {
+                SampleHumanInput(player);
             }
 
             float gameNow = Time.time; // scaled: 2x -> 15 decisions per GAME second
@@ -1652,6 +1720,68 @@ namespace EtgGym
             _tcpResetAckSeq = -1;
             _tcpResetOk = false;
             Logger.LogInfo("[S1-C] client gone; cleared TCP action overrides");
+        }
+
+        // ADR-065: map the continuous game move vector to the frozen Dir8 index
+        // (same enum as Dir8(): 1=up, 2=up-right, 3=right, ...). Vectors shorter
+        // than HumanDeadzone map to 0 (no move).
+        private static int QuantizeDir8(float x, float y)
+        {
+            if (x * x + y * y < HumanDeadzone * HumanDeadzone) return 0;
+            float angle = Mathf.Atan2(y, x) * Mathf.Rad2Deg; // 0=+x, CCW positive
+            int sector = Mathf.RoundToInt(angle / 45f);
+            if (sector < 0) sector += 8;
+            switch (sector % 8)
+            {
+                case 0: return 3;
+                case 1: return 2;
+                case 2: return 1;
+                case 3: return 8;
+                case 4: return 7;
+                case 5: return 6;
+                case 6: return 5;
+                default: return 4;
+            }
+        }
+
+        // ADR-065: read-only sampling of the human's real input while the TCP
+        // client negotiated human teleop. Never writes player input.
+        private void SampleHumanInput(PlayerController player)
+        {
+            try
+            {
+                int pid = player != null ? player.PlayerIDX : 0;
+                if (pid < 0) pid = 0;
+                BraveInput bi = BraveInput.GetInstanceForPlayer(pid);
+                GungeonActions actions = bi != null ? bi.ActiveActions : null;
+                if (actions == null)
+                {
+                    _humanX = 0f;
+                    _humanY = 0f;
+                    return;
+                }
+                if (actions.Move != null)
+                {
+                    Vector2 v = actions.Move.Vector;
+                    _humanX = v.x;
+                    _humanY = v.y;
+                }
+                if (actions.DodgeRollAction != null && actions.DodgeRollAction.IsPressed)
+                {
+                    _humanRollLatched = true;
+                }
+            }
+            catch (Exception ex)
+            {
+                // Never let input sampling break the game loop.
+                _humanX = 0f;
+                _humanY = 0f;
+                if (Time.realtimeSinceStartup - _lastHumanErrorLog > 5f)
+                {
+                    _lastHumanErrorLog = Time.realtimeSinceStartup;
+                    Logger.LogWarning("[ADR-065] human input sample failed: " + ex.Message);
+                }
+            }
         }
 
         private string BuildObservation(PlayerController player)
@@ -1783,6 +1913,21 @@ namespace EtgGym
             sb.Append("]}");
 
             sb.Append(",\"events\":{\"death_count\":").Append(ArenaController.DeathCount).Append("}");
+
+            // ADR-065: additive human teleop input (opt-in; absent when off so
+            // policy/eval payloads stay byte-compatible). move is the Dir8
+            // quantization of the continuous game input; roll is a latch since
+            // the previous published observation.
+            if (_humanTeleop)
+            {
+                int humanMove = QuantizeDir8(_humanX, _humanY);
+                sb.Append(",\"human\":{\"active\":true,\"move\":").Append(humanMove)
+                  .Append(",\"x\":").Append(F(_humanX))
+                  .Append(",\"y\":").Append(F(_humanY))
+                  .Append(",\"roll\":").Append(_humanRollLatched ? "1" : "0")
+                  .Append("}");
+                _humanRollLatched = false;
+            }
 
             sb.Append(",\"last_action_seq\":").Append(_hasLastAction ? _lastAction.Seq : -1);
             sb.Append(",\"last_action_latency_ms\":");
