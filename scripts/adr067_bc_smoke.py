@@ -23,6 +23,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from etg_gym.bc_data import (  # noqa: E402
     DEFAULT_HUMAN_CONSTANTS,
     N_ACTIONS,
+    add_prev_action_feature,
     classification_report,
     compute_bc_verdict,
     copy_prev_baseline,
@@ -103,7 +104,7 @@ def main() -> int:
     total_steps = sum(ep["steps"] for ep in episodes)
     actions = np.concatenate([ep["actions"] for ep in episodes])
     ds_ok = (
-        len(episodes) == 10
+        len(episodes) >= 10
         and total_steps >= 8000
         and int(actions.min()) >= 0
         and int(actions.max()) < N_ACTIONS
@@ -139,6 +140,33 @@ def main() -> int:
     )
     check("relabel_warmup_idle", relabel_ok,
           {"changed": changed, "first": relabeled[0]["actions"].tolist()})
+
+    # ADR-069: previous-action one-hot feature (20 -> 29) contract.
+    pe = [{"actions": np.array([0, 3, 5, 0], dtype=np.int64),
+           "obs": {"scalars": np.zeros((4, 20), dtype=np.float32),
+                   "grid": np.zeros((4, 7, 64, 64), dtype=np.float32),
+                   "rays": np.zeros((4, 32), dtype=np.float32)}}]
+    pe2 = add_prev_action_feature(pe)
+    sc = pe2[0]["obs"]["scalars"]
+    feat_ok = (
+        sc.shape == (4, 29)
+        and np.allclose(sc[0, 20:], 0.0)
+        and int(sc[1, 20 + 0]) == 1
+        and int(sc[2, 20 + 3]) == 1
+        and int(sc[3, 20 + 5]) == 1
+        and float(np.abs(sc[:, 20:]).sum()) == 3.0
+        and pe[0]["obs"]["scalars"].shape == (4, 20)
+    )
+    check("prev_action_feature", feat_ok, {"shape": list(sc.shape)})
+
+    pol29 = BCPolicy(make_obs_space(29), n_actions=N_ACTIONS, features_dim=32)
+    out29 = pol29({
+        "grid": torch.zeros(2, 7, 64, 64),
+        "scalars": torch.zeros(2, 29),
+        "rays": torch.zeros(2, 32),
+    })
+    check("bc_policy_scalar29_forward", tuple(out29.shape) == (2, N_ACTIONS),
+          list(out29.shape))
 
     maj = majority_baseline(actions)
     cp = copy_prev_baseline(episodes)

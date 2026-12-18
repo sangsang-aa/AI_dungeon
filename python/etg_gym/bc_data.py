@@ -205,6 +205,32 @@ def relabel_warmup_idle(
     return out, changed
 
 
+def add_prev_action_feature(
+    episodes: list[dict[str, Any]],
+    n_actions: int = N_ACTIONS,
+) -> list[dict[str, Any]]:
+    """ADR-069: append previous-action one-hot to BC scalars (20 -> 29).
+
+    Works per episode so concatenation in ``flatten_episodes`` keeps the right
+    history: step 0 gets zeros(n_actions) (no previous action), step t>0 gets
+    one-hot(actions[t-1]). Input episodes/obs arrays are not mutated.
+    """
+    out: list[dict[str, Any]] = []
+    for ep in episodes:
+        actions = np.asarray(ep["actions"], dtype=np.int64)
+        scalars = ep["obs"]["scalars"]
+        t = int(len(actions))
+        prev = np.zeros((t, n_actions), dtype=np.float32)
+        if t > 1:
+            prev[1:, :] = np.eye(n_actions, dtype=np.float32)[actions[:-1]]
+        new_obs = dict(ep["obs"])
+        new_obs["scalars"] = np.concatenate([scalars, prev], axis=1).astype(np.float32)
+        new_ep = dict(ep)
+        new_ep["obs"] = new_obs
+        out.append(new_ep)
+    return out
+
+
 def leave_one_out(n_episodes: int) -> list[tuple[list[int], int]]:
     """LOO folds: (train episode indices, held-out episode index)."""
     if n_episodes < 2:

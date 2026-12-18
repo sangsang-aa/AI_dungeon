@@ -1322,3 +1322,11 @@
 - **结果**：`det_median=12.723s`（+29% vs ADR-067 9.857s，仍 <30s）、`det_mean=12.6077s`、`smp_mean=17.8105s`、`death_rate=1.0`、`det_move_entropy=0.4869`、`smp_move_entropy=1.0694`、`det_smp_ratio=0.7079`；环境完整性全过 → `bc_pass=false`。证据 `artifacts/adr068_bc_relabel/bc_eval_20ep.json`。
 - **形态**：10/10 det 局开局 `move=5` 直走 15 步到 y=8.1 底墙，之后 102 步全 `move=0` idle；`bullet<1.5m` 的 29 步全是 idle（人类 32%）；贴墙状态实机预测 idle（p(idle) 均值 0.873），但人类贴墙状态教师强制 acc 93.8% → covariate shift。
 - **下一步**：待用户决定方向（DAgger / BC 改进 / BC 预热 PPO / 停止）。
+
+## 2026-12-18 ADR-069 第 3 轮补采 + prev-action/idle-weight 重训
+
+- **补采无效两次**：`round3`/`round3b`（全 `nonzero=0`，用户没来得及切窗口）→ 移入 `invalid_sessions/` 归档；记录器新增 `--start-delay`、`--wait-for-input`（按下首个移动键才开局）。
+- **round3c 成功**：5/5 成功 60s、nonzero=3158、roll=0、gate pass；session `20261218_105403_973645`，summary `human_teleop_summary_round3c.json`；贴墙步 18–54%。合计 15 局 / 12976 步（idle 33.3%）。
+- **代码**：`add_prev_action_feature()`（20→29）、`--prev-action-feature`、`--idle-weight 0.3`、eval_bc prev-onehot 同步、smoke 13/13。
+- **训练**：LOO 15 折 acc mean 0.9624 / median 0.968、macro-F1 0.932、final 19 epochs → `artifacts/adr069_bc_improved/bc_policy.pt`；出生点 `move=5`（P=0.986）。
+- **评估**：启动 20 局冻结 eval（`artifacts/adr069_bc_improved/bc_eval_20ep.json`），结果待落盘。

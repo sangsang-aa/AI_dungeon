@@ -52,6 +52,12 @@ def make_parser() -> argparse.ArgumentParser:
                     default=ROOT / "artifacts" / "adr065_human_teleop" / "sessions")
     ap.add_argument("--summary", type=Path,
                     default=ROOT / "artifacts" / "adr065_human_teleop" / "human_teleop_summary.json")
+    ap.add_argument("--start-delay", type=float, default=0.0,
+                    help="ADR-069: seconds to wait after probe before episode 1 "
+                         "(lets the operator focus the game window)")
+    ap.add_argument("--wait-for-input", action="store_true",
+                    help="ADR-069: idle-wait (reset on death) until the operator "
+                         "presses a movement key, then start episode 1 with recording")
     return ap
 
 
@@ -158,6 +164,35 @@ def main() -> int:
     base.set_human_teleop(True)
     human_info = HumanTeleopInfoWrapper(base)
     env = TelemetryWrapper(human_info, telemetry=telemetry, recorder=recorder)
+
+    if args.start_delay > 0:
+        print(
+            f"[record_human_teleop] starting in {args.start_delay:.0f}s - "
+            "focus the game window and get ready (WASD to move)",
+            flush=True,
+        )
+        time.sleep(float(args.start_delay))
+
+    if args.wait_for_input:
+        # ADR-069: wait until the operator is actually playing. Uses the base
+        # env (no recorder yet) so idle-wait frames never pollute episode 1.
+        print(
+            "[record_human_teleop] waiting for first WASD input: focus the game "
+            "window and press a direction to start episode 1",
+            flush=True,
+        )
+        base.reset()
+        while True:
+            _, _, terminated, truncated, info = base.step([0, 0, 0, 0, 0, 0])
+            if int(info.get("human_move", 0)) != 0:
+                print(
+                    f"[record_human_teleop] input detected (move="
+                    f"{int(info.get('human_move', 0))}) - starting episode 1",
+                    flush=True,
+                )
+                break
+            if bool(terminated) or bool(truncated):
+                base.reset()
 
     episodes: list[dict[str, Any]] = []
     aborted = False

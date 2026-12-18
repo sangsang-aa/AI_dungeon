@@ -40,7 +40,7 @@ from train_ppo import MAX_EVAL_STEPS, ReconnectWrapper, resolve_device  # noqa: 
 
 def load_policy(ckpt: Path, device: torch.device) -> tuple[BCPolicy, dict[str, Any]]:
     payload = torch.load(str(ckpt), map_location=device, weights_only=False)
-    obs_space = make_obs_space()
+    obs_space = make_obs_space(int(payload.get("scalar_dim", 20)))
     model = BCPolicy(
         obs_space,
         n_actions=int(payload.get("n_actions", N_ACTIONS)),
@@ -126,10 +126,12 @@ def main() -> int:
     model, meta = load_policy(ckpt, device)
     env = build_env(args)
     records: list[dict[str, Any]] = []
+    prev_action_feature = bool(meta.get("prev_action_feature", False))
     try:
         for index in range(int(args.episodes)):
             deterministic = bool(index % 2 == 0) if not args.deterministic else True
             obs, info = env.reset()
+            prev_onehot = np.zeros(N_ACTIONS, dtype=np.float32)
             total_reward = 0.0
             total_dt = 0.0
             damage = 0.0
@@ -144,7 +146,20 @@ def main() -> int:
             escape_source = "unavailable"
             arena_fixed = False
             for _ in range(MAX_EVAL_STEPS):
-                move = act(model, obs, deterministic, device)
+                if prev_action_feature:
+                    model_obs = {
+                        "grid": obs["grid"],
+                        "scalars": np.concatenate(
+                            [np.asarray(obs["scalars"], dtype=np.float32), prev_onehot]
+                        ),
+                        "rays": obs["rays"],
+                    }
+                else:
+                    model_obs = obs
+                move = act(model, model_obs, deterministic, device)
+                if prev_action_feature:
+                    prev_onehot = np.zeros(N_ACTIONS, dtype=np.float32)
+                    prev_onehot[move] = 1.0
                 move_counts[move] = move_counts.get(move, 0) + 1
                 obs, rewards, terminated, truncated, info = env.step(
                     np.array([move, 0], dtype=np.int64)
@@ -264,7 +279,10 @@ def main() -> int:
             and sum(int(not r["deterministic"]) for r in records) == 10
         ),
         "bc_gate_rule": "frozen_split + det_median >= 30s + additive escape=0 + all_fixed + 0 reconnects + 0 nonfinite",
-        "model_meta": {k: meta.get(k) for k in ("final_epochs", "train_steps", "train_episodes", "features_dim")},
+        "model_meta": {k: meta.get(k) for k in (
+            "final_epochs", "train_steps", "train_episodes", "features_dim",
+            "scalar_dim", "prev_action_feature", "idle_weight", "relabel_warmup_idle",
+        )},
     }
     verdict = compute_bc_verdict(payload)
     payload["bc_gate_checks"] = verdict["checks"]

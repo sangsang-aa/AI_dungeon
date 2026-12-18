@@ -32,6 +32,7 @@ sys.path.insert(0, str(ROOT / "python"))
 from etg_gym.bc_data import (  # noqa: E402
     DEFAULT_HUMAN_CONSTANTS,
     N_ACTIONS,
+    add_prev_action_feature,
     classification_report,
     copy_prev_baseline,
     flatten_episodes,
@@ -45,11 +46,16 @@ from etg_gym.policies import EtgFeaturesExtractor  # noqa: E402
 
 from gymnasium import spaces  # noqa: E402
 
+SCALAR_DIM = 20
+SCALAR_DIM_PREV_ACTION = 20 + N_ACTIONS  # ADR-069: + one-hot(9)
+SCALARS_LOW = -1.0
+SCALARS_HIGH = 1.0
 
-def make_obs_space() -> spaces.Dict:
+
+def make_obs_space(scalar_dim: int = SCALAR_DIM) -> spaces.Dict:
     return spaces.Dict({
         "grid": spaces.Box(0.0, 1.0, shape=(GRID_CHANNELS, GRID_SIZE, GRID_SIZE), dtype=np.float32),
-        "scalars": spaces.Box(-1.0, 1.0, shape=(20,), dtype=np.float32),
+        "scalars": spaces.Box(SCALARS_LOW, SCALARS_HIGH, shape=(int(scalar_dim),), dtype=np.float32),
         "rays": spaces.Box(-1.0, 1.0, shape=(RADAR_CELLS * 4,), dtype=np.float32),
     })
 
@@ -116,6 +122,7 @@ def train_model(
     epochs: int,
     patience: int,
     seed: int,
+    class_weight: torch.Tensor | None = None,
 ) -> tuple[BCPolicy, dict[str, Any]]:
     """Train one BC model; early-stop on val acc when val_ds is provided."""
     random.seed(seed)
@@ -144,7 +151,7 @@ def train_model(
             obs = batch_tensors(train_ds, idx, device)
             y = torch.as_tensor(train_ds["actions"][idx], dtype=torch.long, device=device)
             logits = model(obs)
-            loss = F.cross_entropy(logits, y)
+            loss = F.cross_entropy(logits, y, weight=class_weight)
             opt.zero_grad()
             loss.backward()
             opt.step()
@@ -212,6 +219,10 @@ def main() -> int:
     ap.add_argument("--relabel-warmup-idle", action="store_true",
                     help="ADR-068: relabel leading all-zero (warmup) steps to the "
                          "episode's first nonzero move; raw JSONL untouched")
+    ap.add_argument("--prev-action-feature", action="store_true",
+                    help="ADR-069: append previous-action one-hot(9) to BC scalars (20->29)")
+    ap.add_argument("--idle-weight", type=float, default=1.0,
+                    help="ADR-069: CE class weight for action 0 (idle); default 1.0")
     args = ap.parse_args()
 
     device = resolve_device(args.device)
@@ -222,11 +233,23 @@ def main() -> int:
     if args.relabel_warmup_idle:
         episodes, relabeled_steps = relabel_warmup_idle(episodes)
         print(f"[bc_train] ADR-068 relabeled leading warmup-idle steps: {relabeled_steps}")
+    prev_action_feature = bool(args.prev_action_feature)
+    if prev_action_feature:
+        episodes = add_prev_action_feature(episodes)
+        print(f"[bc_train] ADR-069 prev-action feature on: scalars "
+              f"{SCALAR_DIM}->{SCALAR_DIM_PREV_ACTION}")
+    scalar_dim = SCALAR_DIM_PREV_ACTION if prev_action_feature else SCALAR_DIM
+    idle_weight = float(args.idle_weight)
+    class_weight = None
+    if abs(idle_weight - 1.0) > 1e-9:
+        class_weight = torch.ones(N_ACTIONS, dtype=torch.float32, device=device)
+        class_weight[0] = idle_weight
+        print(f"[bc_train] ADR-069 idle CE weight: {idle_weight}")
     all_actions = np.concatenate([ep["actions"] for ep in episodes])
     total_steps = int(all_actions.size)
     print(f"[bc_train] episodes={len(episodes)} steps={total_steps} device={device}")
 
-    obs_space = make_obs_space()
+    obs_space = make_obs_space(scalar_dim)
     loo_folds = leave_one_out(len(episodes))
     fold_results: list[dict[str, Any]] = []
     best_epochs: list[int] = []
@@ -238,6 +261,7 @@ def main() -> int:
             device=device, features_dim=args.features_dim, lr=args.lr,
             batch_size=args.batch_size, epochs=args.epochs,
             patience=args.patience, seed=args.seed + fold_no,
+            class_weight=class_weight,
         )
         held = episodes[val_idx]
         fold_results.append({
@@ -291,6 +315,7 @@ def main() -> int:
         device=device, features_dim=args.features_dim, lr=args.lr,
         batch_size=args.batch_size, epochs=final_epochs,
         patience=1, seed=args.seed,
+        class_weight=class_weight,
     )
     final_model.eval()
     train_report = evaluate_model(final_model, full_ds, device)
@@ -302,6 +327,10 @@ def main() -> int:
         "state_dict": final_model.state_dict(),
         "features_dim": int(args.features_dim),
         "n_actions": int(N_ACTIONS),
+        "scalar_dim": int(scalar_dim),
+        "prev_action_feature": bool(prev_action_feature),
+        "idle_weight": float(idle_weight),
+        "relabel_warmup_idle": bool(args.relabel_warmup_idle),
         "constants": DEFAULT_HUMAN_CONSTANTS,
         "final_epochs": int(final_epochs),
         "train_steps": total_steps,
@@ -350,6 +379,9 @@ def main() -> int:
         "data_cleaning": {
             "relabel_warmup_idle": bool(args.relabel_warmup_idle),
             "relabeled_steps": int(relabeled_steps),
+            "prev_action_feature": bool(prev_action_feature),
+            "scalar_dim": int(scalar_dim),
+            "idle_weight": float(idle_weight),
         },
         "tcp_used": False,
         "game_control_used": False,

@@ -984,4 +984,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_deploy.ps1
   --out ./artifacts/adr067_bc/bc_eval_20ep.json \
   --record --record-root ./artifacts/adr067_bc/sessions/eval_20ep --device cuda
 ```
+**ADR-069 重训命令（15 局，prev-action + idle 0.3 + warmup 重标）**：
+```bash
+./.venv/Scripts/python.exe ./scripts/bc_train.py --relabel-warmup-idle \
+  --prev-action-feature --idle-weight 0.3 \
+  --out-dir ./artifacts/adr069_bc_improved --device auto
+```
+**补采（第 3 轮）：若担心没来得及切窗口，加 `--wait-for-input`（按下首个移动键才开始第 1 局）**：
+```bash
+./.venv/Scripts/python.exe ./scripts/record_human_teleop.py --episodes 5 --hz 15 \
+  --wait-for-input --out-root ./artifacts/adr065_human_teleop/sessions \
+  --summary ./artifacts/adr065_human_teleop/human_teleop_summary_round3c.json
+```
 过门：`bc_pass` = frozen_split + `det_median ≥ 30s` + additive escape=0 + all_fixed + 0 reconnect + 0 nonfinite。

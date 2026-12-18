@@ -1842,3 +1842,25 @@
 - **指标**：`det_median=12.723s`（ADR-067 为 9.857s，+29%；门 ≥30s ❌）、`det_mean=12.6077s`、`det_min=10.001s`、`det_max=14.836s`、`det_move_entropy=0.4869`；`smp_mean=17.8105s`、`smp_median=16.4325s`、`smp_max=31.0s`、`smp_move_entropy=1.0694`；`death_rate=1.0`；`det_smp_ratio=0.7079`；环境完整性全过（escape=0 additive、fixed、0 reconnect、0 NaN、roll=0、frozen_split=true）→ `bc_pass=false`。
 - **行为形态（新失败机理）**：10/10 det 局开局 `move=5`（向下）连续 15 步一路走到房间底墙（y=17.1→8.1，`y<8.5` 人类全数据仅 113/8604=1.3% 行），撞墙后 102 步全输出 `move=0`（idle），站在底墙边被弹幕打满 2.5 伤害死亡；`bullet<1.5m` 的 29 步 **29/29 都是 idle**（人类对照仅 32.1% idle）。离墙/贴墙/人类同状态教师强制准确率 93.8%，但实机贴墙状态偏离人类轨迹 → **covariate shift 典型：一离开人类轨迹就退化回 idle 吸引子**。
 - **判定**：ADR-067→ADR-068 两轮 BC 都未过门（9.857→12.723s，仍 <30s）；按 ADR-067/068 约定不调 reward/`ent_coef`，如实归档负结果，下一方向（DAgger / 改进 BC / 预热 PPO 等）待用户批准。
+
+---
+
+## ADR-069 BC 改进组合：idle 降权 + prev-action 特征 + 补采贴墙数据（已批准）
+
+- **日期**：2026-12-18　**状态**：用户通过选项「BC 改进入再试」批准三项组合改进；前置 ADR-067（9.857s）/ ADR-068（12.723s）两轮 BC 未过门。
+- **背景**：ADR-068 的 det 局开局向下走 15 步直到底墙（y=8.1，人类仅 1.3% 行在 y<8.5）后 102 步全 idle、被打死；`bullet<1.5m` 29/29 idle（人类 32%）。人类贴墙状态教师强制准确率 93.8% 但实机贴墙状态偏离轨迹 → covariate shift。需要：更多墙边/贴墙覆盖数据 + 降低 idle 主导 + 给策略上一步动作惯性。
+- **决定**：
+  1. **补采第 3 轮 5 局**（合计 15 局）：`record_human_teleop.py --episodes 5 --summary ./artifacts/adr065_human_teleop/human_teleop_summary_round3.json`，新 session 目录；不覆盖前两轮。手操要求：多沿四壁/底墙走动、在贴墙与角落状态下躲避和脱离、正常死亡/存活即可（ADR-066 gate：成功 ≥3、失败 ≤2、roll=0、nonzero>0）。
+  2. **prev-action 特征**：`bc_data.add_prev_action_feature()` 给每局 obs 的 scalars 追加“上一步动作 one-hot(9)”（20→29 维；每局 step0 为 zeros(9)），**仅 BC 策略输入**，环境 obs 空间不变。`eval_bc.py` 按 ckpt meta 自动同步（维护 prev action）。
+  3. **idle 降权**：`bc_train.py --idle-weight 0.3`——CE 对 action 0（idle）权重 0.3，其余 1.0；其余训练设置不变（`EtgFeaturesExtractor(256)` + 9 类头、LOO、final all、24 纪元级）。
+  4. **保留 ADR-068 warmup 重标**（relabel leading idle → first move），默认对 ADR-069 训练开启。
+  5. **新根隔离**：输出 `artifacts/adr069_bc_improved/`（不覆盖 ADR-067/068 旧模型/证据）；`eval_bc.py` 20 局冻结 10 det + 10 smp，过门仍 `det_median ≥ 30s` + 环境完整性（escape additive=0、fixed、0 reconnect、0 NaN、`frozen_split`）。
+- **不做**：不改 reward / `ent_coef` / 环境 obs 空间 / 动作空间 / C# / 固定房 / 60s 截断 / S3 判据；不写 DAgger/PPO；不覆盖旧证据；不自动进入 Stage C；若仍不过门如实归档负结果、方向另行批准。
+
+**ADR-069 实施记录（2026-12-18）**：
+- **第 3 轮补采（第 3 次尝试成功）**：前两次启动因用户没来得及切窗口，5 局全 `nonzero=0` → 归档 `invalid_sessions/20261218_104822_147996_round3_noinput/`、`..._104955_357323_round3b_noinput/`（不删除、不进训练集）；记录器新增 `--start-delay` 与 `--wait-for-input`（等待用户按下首个移动键才开始第 1 局）。第 3 次（`human_teleop_summary_round3c.json`，session `20261218_105403_973645`）**5/5 成功 60s、`nonzero=3158`、`roll=0`、gate `pass=true`**；贴墙（距边缘 ~1.5m）步占比 **18.1–54.1%**（前两轮整体 16.4%），y 最低 8.1。
+- **数据集**：合计 **15 局 / 12,976 步**；idle 33.3%，右 16.4%、左 17.2%，贴墙步 16.4%（2134/12976）。
+- **代码**：`bc_data.add_prev_action_feature()`（每局 obs scalars 追加上一步动作 one-hot(9)，20→29；step0=zeros）；`bc_train.py --prev-action-feature --idle-weight`（CE 类权：idle=0.3 其余 1.0）；`eval_bc.py` 按 ckpt meta 自动启用 prev-action（维护 `prev_onehot`）；smoke **13/13**。
+- **训练（新根 `artifacts/adr069_bc_improved/`）**：`--relabel-warmup-idle --prev-action-feature --idle-weight 0.3`；重标 220 步；LOO 15 折 acc **0.9624**（median 0.968）／macro-F1 0.932／baseline majority 0.3157、copy_prev 0.7884；final 19 epochs → `bc_policy.pt`（meta: scalar_dim 29 / prev_action_feature true / idle_weight 0.3）。
+- **出生点预测**：`prev=0` → `move=5`（P=0.986）；`prev=5` → `move=5`（P=0.996）。
+- **在线评估**：`eval_bc.py --ckpt artifacts/adr069_bc_improved/bc_policy.pt --episodes 20` 运行中（`bc_eval_20ep.json`）；过门仍 `det_median ≥ 30s` + 环境完整性；结果待落盘。
