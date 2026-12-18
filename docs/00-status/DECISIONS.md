@@ -2197,6 +2197,9 @@
 
 ## ADR-081 obs v4：借鉴 AiTerra 的威胁前置计算，决策仍由学习策略产出（阶段 0 ✅ / 训练 ✅ / 20 局 eval ✅ 过门）
 
+> **✅ 结论（2026-12-18）**：ADR-081 完成并过门，**学习策略路线首次通过 20 局冻结 eval**。20 局 `det_median=37.4195s`（ADR-079 28.8825s，+29.6%；门 ≥30s ✅），六项门禁全 true → `bc_pass=true`；LOO acc 0.5321 > copy_prev 0.4362。做法：只把 AiTerra 的威胁计算（弹幕 ETA/urgency 排序、`0.5/hp` 伤害占比、挨打热点）前置进 obs v4，决策仍由 BC 策略产出，**未引入规则引擎/RuleBot 接管，未改 C#/reward/动作空间/判据**。证据 `artifacts/adr081_threat_obs_v4/{bc_policy.pt,bc_train_evidence.json,bc_eval_20ep.json}`，提交 `eec8607`。
+> **⚠️ 边界**：仍 20/20 死亡、采样均值 23.62s，不等于「稳定 60s」；RuleBot 20/20 局 60s 仍是更强下界。Stage C / PPO 微调未批准、不自动执行，下一步待用户决定。
+
 - **日期**：2026-12-18　**状态**：用户已批准（训练方式=BC 蒸馏先行；特征范围=ETA+挨打热点；伤害占比用 `0.5/hp` 代理、不改 C#）。用户方向：「可以学它这个计算的逻辑，但最终还是要以 RL 来呈现；AiTerra 能实时有效躲避，但战斗中的额外逻辑很难有接口做」。前置：ADR-079（`det_median=28.8825s`，距 30s 门 1.12s ❌；诊断：BC 与 RuleBot 同状态一致率 0.1659、不随威胁变化）。参考项目：`https://github.com/NekoNja/AiTerra`（tModLoader 模组，本机 HTTP API 让 LLM 操控泰拉瑞亚；`Jev/Fight/ThreatScan.cs`、`Jev/Tactic/TacticBrain.cs`）。
 - **问题**：ADR-079 已证明单帧+8 帧历史的 obs 能让 BC 首次超过 copy_prev，但仍全死。诊断显示 BC 缺的不是路径多样性（RuleBot 更固化却 60s 过门），而是**逐帧重算避弹判断**：当前 `ray_obs_v3` 只给弹幕 `(dx,dy,vx,vy,dist)`，接近时间/威胁强度要靠网络自己从速度里学；而 AiTerra 的 `ThreatScan` 直接把 `frames_until_it_hits_me`、`damage_percent_of_my_hp` 算好再交给上层。
 - **提案（把计算前置到 obs，不做规则决策）**：
