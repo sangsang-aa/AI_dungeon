@@ -1,0 +1,233 @@
+"""Offline paired BC comparison, then optional real-game PPO calibration and eval."""
+from pathlib import Path
+import argparse
+import json
+import sys
+import time
+
+import gymnasium as gym
+import numpy as np
+import torch
+from stable_baselines3 import PPO
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "python"))
+from etg_gym.bc_data import reconstruct_raw
+from etg_gym.mpc import features, DirectionScores, WIDTH
+from etg_gym.env import EtgGymEnv
+from etg_gym.wrappers import DemoAActionWrapper
+
+OUT = ROOT / "artifacts/adr085_mpc_human"
+SEED = 20261221
+
+
+def save(file, payload):
+    with (OUT / file).open("x", encoding="utf8") as f:
+        json.dump(payload, f, ensure_ascii=False, indent=2)
+
+
+class Arena(gym.Env):
+    observation_space = gym.spaces.Box(-2., 2., shape=(9, WIDTH), dtype=np.float32)
+    action_space = gym.spaces.Discrete(9)
+
+    def __init__(self):
+        self.base = None
+
+    def observe(self):
+        r = self.base.last_raw_obs
+        if r["room"].get("escape_count") != 0 or self.base.nonfinite_obs_fields:
+            raise ValueError("Invalid game state")
+        return features(r, self.previous, self.age)
+
+    def reset(self, *, seed=None, options=None):
+        super().reset(seed=seed)
+        if self.base is None:
+            self.base = EtgGymEnv()
+            self.game = DemoAActionWrapper(self.base, roll_enabled=False, move_only=True)
+        _, info = self.game.reset()
+        self.previous, self.age = 0, 0.
+        return self.observe(), info
+
+    def step(self, action):
+        move = int(action)
+        _, reward, ended, truncated, info = self.game.step(np.array([move, 0]))
+        self.age = (self.age if move == self.previous else 0.) + info["dt"]
+        self.previous = move
+        return self.observe(), reward, ended, truncated, info
+
+    def close(self):
+        if self.base is not None:
+            self.game.close()
+
+
+def demos():
+    root = ROOT / "artifacts/adr065_human_teleop/sessions"
+    sessions = sorted(p for p in root.iterdir() if p.is_dir())
+    assert len(sessions) == 3
+    result = []
+    timings = []
+    for folder in sessions:
+        samples = []
+        files = sorted(folder.glob("episode_*.jsonl"))
+        assert len(files) == 5
+        for path in files:
+            with path.open(encoding="utf8") as f:
+                rows = [json.loads(line) for line in f]
+            age = 0.
+            for i, (r, nxt) in enumerate(zip(rows, rows[1:])):
+                assert r["episode"] == nxt["episode"] and r["seq"] < nxt["seq"]
+                a, target = r["info"]["human_move"], nxt["info"]["human_move"]
+                assert r["action"] == [a, 0] and not r["player"]["rolling"]
+                if i:
+                    if a != rows[i-1]["info"]["human_move"]:
+                        age = 0.
+                    age += min(.2, r["t"] - rows[i-1]["t"])
+                raw = reconstruct_raw(r)
+                start = time.perf_counter()
+                obs = features(raw, a, age)
+                timings.append(1000 * (time.perf_counter() - start))
+                assert Arena.observation_space.contains(obs)
+                samples.append((obs, a, target))
+        result.append(samples)
+    print("Feature ms p50/p95", np.percentile(timings, [50,95]), flush=True)
+    return result, [s.name for s in sessions], np.percentile(timings, [50,95]).tolist()
+
+
+def tensors(samples):
+    x, prev, y = zip(*samples)
+    return torch.from_numpy(np.stack(x)), torch.tensor(prev), torch.tensor(y)
+
+
+def new_model(env):
+    return PPO("MlpPolicy", env, policy_kwargs=dict(features_extractor_class=DirectionScores,
+               net_arch=[], ortho_init=False), learning_rate=1e-4, n_steps=512,
+               batch_size=128, n_epochs=4, target_kl=.015, seed=SEED, device="cpu")
+
+
+def assess(policy, data):
+    x, prev, target = data
+    with torch.no_grad():
+        pred = policy.get_distribution(x).distribution.logits.argmax(dim=1)
+    change = prev != target
+    return dict(steps=len(x), changes=int(change.sum()), hits=int((pred == target).sum()),
+                change_hits=int(((pred==target)&change).sum()),
+                held_hits=int(((pred==target)&~change).sum()),
+                predicted_switches=int((pred!=prev).sum()))
+
+
+def offline():
+    episodes, sessions, ms = demos()
+    train = tensors(episodes[0]+episodes[1])
+    valid = tensors(episodes[2])
+    evidence = dict(sessions=sessions, timing_ms=ms, training_pairs=len(train[0]))
+    for name in ("control","mpc"):
+        model = new_model(Arena())
+        policy = model.policy
+        with torch.no_grad():
+            policy.action_net.weight.copy_(torch.eye(9))
+            policy.action_net.bias.zero_()
+        opt = torch.optim.Adam(policy.features_extractor.parameters(), lr=.003)
+        x, prev, y = train
+        if name=="control":
+            x = x.clone()
+            x[:, :, :5] = 0
+        for epoch in range(20):
+            for ids in torch.randperm(len(x)).split(128):
+                dist = policy.get_distribution(x[ids])
+                loss = -(dist.log_prob(y[ids]) * (1. + 2 * (prev[ids]!=y[ids]))).mean()
+                policy.zero_grad()
+                loss.backward()
+                opt.step()
+        vx = valid[0].clone()
+        if name=="control":
+            vx[:, :, :5] = 0
+        evidence[name] = assess(policy, (vx, *valid[1:]))
+        model.save(OUT / name)
+        print(name, evidence[name], flush=True)
+    save("offline.json", evidence)
+
+
+def live(evaluate_only=False):
+    import statistics
+    from etg_gym.telemetry import pack_step
+
+    env = Arena()
+    checkpoint = (ROOT / "artifacts/adr085_mpc_human" if evaluate_only else OUT) / "ppo.zip"
+    if evaluate_only and not checkpoint.is_file():
+        raise FileNotFoundError(checkpoint)
+    if (OUT / "eval.json").exists():
+        raise FileExistsError("Preserving evaluation")
+    model = PPO.load(checkpoint if checkpoint.exists() else OUT / "mpc.zip",
+                     env=env, device="cpu")
+    try:
+        if not checkpoint.exists():
+            before = model.policy.action_net.weight.detach().clone()
+            model.learn(total_timesteps=2048)
+            delta = float((model.policy.action_net.weight.detach()-before).abs().max())
+            assert delta > 0 and np.isfinite(delta)
+            model.save(checkpoint)
+            print("PPO steps", model.num_timesteps, "max weight change", delta, flush=True)
+            save("train.json", dict(steps=model.num_timesteps, max_change=delta))
+        torch.manual_seed(SEED)
+        session = OUT / ("eval_" + str(time.time_ns()))
+        session.mkdir()
+        episodes = []
+        for i in range(20):
+            det = i%2 == 0
+            x, _ = env.reset()
+            duration = damage = 0.
+            switches = 0
+            last = None
+            with (session / f"episode_{i+1:04d}.jsonl").open("x", encoding="utf8") as f:
+                for step in range(2000):
+                    action, _ = model.predict(x, deterministic=det)
+                    a = int(action)
+                    switches += int(last is not None and last != a)
+                    last = a
+                    x, reward, ended, timeout, info = env.step(a)
+                    duration += info["dt"]
+                    damage += info["damage_taken"]
+                    assert info["fixed"] and info["escape_count"]==0 and not info["effective_roll"]
+                    row = pack_step(env.base.last_raw_obs, [a,0], reward, info, i+1, "step",
+                                    run_kind="eval")
+                    f.write(json.dumps(row, separators=(",",":"))+"\n")
+                    if ended or timeout:
+                        break
+                else:
+                    raise RuntimeError("episode exceeded limit")
+            rec = dict(index=i+1, deterministic=det, survival_s=round(min(duration,60.),3),
+                       damage=damage, switches=switches, steps=step+1,
+                       reason=info["episode_reason"])
+            episodes.append(rec)
+            print(rec, flush=True)
+        out = dict(session=session.name, episodes=episodes, reconnects=0,
+                   nonfinite=env.base.nonfinite_obs_fields)
+        for det, key in [(True,"det"),(False,"sampled")]:
+            group = [r for r in episodes if r["deterministic"]==det]
+            times = [r["survival_s"] for r in group]
+            out[key] = dict(mean=statistics.mean(times), median=statistics.median(times),
+                            mean_damage=statistics.mean(r["damage"] for r in group),
+                            success=sum(r["reason"]=="timeout" for r in group),
+                            switches_s=sum(r["switches"] for r in group)/sum(times))
+            print(key, out[key])
+        save("eval.json", out)
+    finally:
+        env.close()
+
+
+if __name__ == "__main__":
+    torch.set_num_threads(1)
+    parser = argparse.ArgumentParser()
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--live", action="store_true")
+    modes.add_argument("--evaluate", action="store_true")
+    parser.add_argument("--out", type=Path, default=OUT)
+    args = parser.parse_args()
+    OUT = args.out
+    OUT.mkdir(exist_ok=True, parents=True)
+    if args.live or args.evaluate:
+        live(args.evaluate)
+    else:
+        if any((OUT / file).exists() for file in ("offline.json", "control.zip", "mpc.zip")):
+            raise FileExistsError("Preserving offline evidence")
+        offline()

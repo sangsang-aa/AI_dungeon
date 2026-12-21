@@ -266,8 +266,9 @@ def load_bot_dataset(
 ) -> list[dict[str, Any]]:
     """ADR-072: load rule-bot demonstration episodes as obs arrays + move labels.
 
-    Labels come from ``row["action"][0]`` (move-only [move, 0] recorded by
-    eval_rule_bot.py); no human fields are required.
+    Telemetry records the post-step state alongside the action just taken.
+    Pair that state with the NEXT step's action in the same episode. Never
+    shift human samples or labels computed directly by the relabel teacher.
     """
     episodes: list[dict[str, Any]] = []
     for path in episode_files(bot_root):
@@ -282,13 +283,18 @@ def load_bot_dataset(
         scalars: list[np.ndarray] = []
         rays: list[np.ndarray] = []
         actions: list[int] = []
-        for row in rows:
-            action = row.get("action")
-            if not isinstance(action, (list, tuple)) or not action:
+        for row, following in zip(rows, rows[1:]):
+            if (row.get("type", "step") != "step"
+                    or following.get("type", "step") != "step"
+                    or row.get("episode") != following.get("episode")
+                    or (row.get("info") or {}).get("episode_reason", "running") != "running"):
                 continue
-            move = int(action[0])
-            if not (0 <= move < N_ACTIONS):
-                continue
+            action = following.get("action")
+            if (not isinstance(action, list) or len(action) != 2
+                    or action[1] != 0 or type(action[0]) is not int
+                    or not 0 <= action[0] < N_ACTIONS):
+                raise ValueError(f"Invalid move-only rule demonstration in {path}: {action!r}")
+            move = action[0]
             obs = reconstruct_obs(row, constants, obs_version=obs_version)
             grids.append(obs["grid"])
             scalars.append(obs["scalars"])

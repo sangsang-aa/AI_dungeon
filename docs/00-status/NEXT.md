@@ -4,16 +4,18 @@
 > 每个任务必须先写验收标准，再写代码。
 > 当前入口：`START_HERE.md`。
 
-- **更新时间**：2026-12-18
-- **当前阶段**：ADR-081 ✅ 过门（`det_median=37.4195s`，`bc_pass=true`）；**ADR-082 obs v4.1 敌人威胁前置 = 阶段 0 ✅ 10/10 → 阶段 1 ✅（`Tvm3ou`，LOO 0.5306）→ 阶段 2 ✅ 过门但未显著优于 ADR-081（`det_median=35.561s`，-5.0%；`bc_pass=true`）→ 已起草 ADR-083 草案（MPC 离线教师蒸馏，待批准，未改代码）**。维度勘误：rays 104→**112**、K8 后 832→**896**。Stage C / PPO 微调未批准、不自动执行。
-- **总目标**：无（本轮 S3 固定房 move-only 收口；若未来重启学习路线需新 ADR 并重定验收）。
+- **更新时间**：2026-12-21
+- **当前阶段**：ADR-085 本地多步预测、真人 BC 和 2,048 步 PPO 微调完成。固定房仅移动，确定性 10/10、采样 10/10 活满 60 秒，分别每秒切换 1.18、6.13 次，真人参考 3.05 次。见[实验报告](../30-reports/adr085-mpc-human.md)。
+- **当前目标**：在固定房中分别衡量真人操作相似度与 60 秒存活能力，已完成[离线诊断](../30-reports/fixed-room-audit-20261221.md)。
 - **最新路线（归档）**：规则 bot 交付（ADR-071）；BC/DAgger/蒸馏（ADR-066~073）与 PPO（ADR-057~062）负结果归档；详见 `DECISIONS.md` ADR-074。
 
 ---
 
-## 当前任务 / 决策点（全空：已收尾）
+## 当前决策点
 
-> **当前待决 = ADR-083 草案**（`DECISIONS.md` 末尾）：ADR-082 阶段 2 20 局 eval `lMor4H` 完成——六项门禁全 true、`bc_pass=true`，但 `det_median=35.561s` 低于 ADR-081 的 37.4195s（-5.0%），未显著优于 → 按用户决策 (c) 起草 ADR-083（MPC 离线教师蒸馏，待批准，未改代码）。证据 `artifacts/adr082_enemy_threat_obs_v41/{bc_train_evidence.json,bc_eval_20ep.json}`。ADR-081 已完成（smoke 11/11、训练 ✅、20 局 eval ✅ `det_median=37.4195s`）。Stage C 冻结，不会自动执行。以下为归档索引。
+建议固定相同房间、动作和评估，实机分别跑微调前的真人 BC 与去掉风险的对照，各 10 局确定性和 10 局采样，比较生存、失血、与真人切换频率差距。尚未启动。
+
+> ADR-085 是在线计算风险的混合策略，ADR-083 离线教师草案未实施。以下为历史索引。
 
 0. ✅ **ADR-081 obs v4 威胁前置（学习策略首次过门）**：`bc_eval_20ep.json` `det_median=37.4195s`、六项门禁全 true、`bc_pass=true`；LOO 0.5321，证据 `artifacts/adr081_threat_obs_v4/`；20/20 仍死亡，不代表 60s 稳定。
 1. ✅ **ADR-062 raw obs 形状修复（已完成）**：`_point_threat()` 已归一化 `projectiles` list / `{"items":[...]}` 与 `room.enemies` / 顶层 `enemies`；live-shape smoke 24/24（含 `bullets_near>0`、风险等价断言），旧证据未覆盖，未连 TCP / 未训练。
