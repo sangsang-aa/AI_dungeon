@@ -185,8 +185,13 @@
 
 ## 已知问题 / 坑
 
+> 训练/数据/程序问题的完整记录（根因、修复、证据、保留近似）见 [known-issues.md](../30-reports/known-issues.md)。重点：ADR-084 修复的规则示范**动作-状态时序错位**（影响 ADR-072~082 的规则示范 BC）；ADR-088 后统一使用温度 0.55。
+
 | 问题 | 影响 | 处理 |
 |---|---|---|
+| 规则示范动作-状态时序错位 | 训练在学“刚才做了什么”，标签与当前状态冲突（ADR-081/082 达 37.50%） | ✅ ADR-084 修复；换向命中 7.74%→67.70%，确定性中位 37.4195→46.415s；详见 `known-issues.md` §1.1 |
+| 子弹 ETA 径向近似 / sealed 重建 / time 饱和 | 保留近似，影响幅度未量化 | ⚠️ 记录在 `known-issues.md` §5；未改 obs |
+| 我（ADR-079~082）的接线 bug | 维度覆盖 K=8、grid 通道误读、device 解析、history 校验等 | ✅ 已修并加断言；详见 `known-issues.md` §2 |
 | Arena 相邻房间门未关闭 | 模型可通过门跑到下一个房间躲避，存活时间失效 | ❌ 已确认（2026-11-30）；改为固定 runtime 空房（ADR-044、`S3-fixed-arena.md`）；封门仅 fallback；每步检查 `player.CurrentRoom` |
 | 卡门 / 贴门框 | 模型利用门/墙挡子弹，存活不是正常躲避 | ❌ 已确认；加贴门/贴墙 + 低速检测，惩罚或终止；eval 记 `door_camping_ratio`（ADR-042/043） |
 | 失焦时 `Time.timeScale=0` | 所有注入失效 | S1 用 `ForceUnpause` watchdog；**禁用 `PreventPausing=true`**（会锁瞄准/射击） |

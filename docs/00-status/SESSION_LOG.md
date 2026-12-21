@@ -1537,3 +1537,8 @@
 
 - 固定房移动拟人化实验已收口。保留 ADR-085 PPO 和 ADR-088 温度 0.55 配置。长停步占比 13.55%，真人参考 6.9%，用户接受该差异，本阶段无待办。
 - 验收依据为 [ADR-088](../30-reports/adr088-temperature.md) 的 20/20 局满时记录和 [ADR-089](../30-reports/adr089-restart.md) 的离线诊断。收尾仅更新文档。
+
+## 2026-12-21 问题记录归档（known-issues）
+- 按用户要求把此前出现的问题整理为 `docs/30-reports/known-issues.md`：根因（规则示范时序错位→ADR-084 修复；ADR-061 威胁恒零→ADR-062 A′ 修复；ADR-070 速度捷径；奖励排序倒挂）、ADR-079~082 程序 bug 表（B1~B9）、文档/判断失误（步数、锚点、归因走偏）、环境问题、保留近似（ETA/sealed/time 等）与修复前后结果对照。
+- 复核最新数据：`verify_adr086.py --temperature-run artifacts/adr088_temperature` 与 `adr089_restart.py` 复算一致，27 项单测通过；工作区仅 `.workbuddy/` 未跟踪。
+- 同步 `docs/README.md` 30-reports 索引与 `STATE.md` 已知问题/坑入口；不改代码/证据/判据。
