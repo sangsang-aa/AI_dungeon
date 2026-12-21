@@ -30,14 +30,15 @@ class Arena(gym.Env):
     observation_space = gym.spaces.Box(-2., 2., shape=(9, WIDTH), dtype=np.float32)
     action_space = gym.spaces.Discrete(9)
 
-    def __init__(self):
+    def __init__(self, predictive=True):
+        self.predictive = predictive
         self.base = None
 
     def observe(self):
         r = self.base.last_raw_obs
         if r["room"].get("escape_count") != 0 or self.base.nonfinite_obs_fields:
             raise ValueError("Invalid game state")
-        return features(r, self.previous, self.age)
+        return features(r, self.previous, self.age, predictive=self.predictive)
 
     def reset(self, *, seed=None, options=None):
         super().reset(seed=seed)
@@ -147,12 +148,14 @@ def offline():
     save("offline.json", evidence)
 
 
-def live(evaluate_only=False):
+def live(evaluate_only=False, variant="ppo"):
     import statistics
     from etg_gym.telemetry import pack_step
 
-    env = Arena()
-    checkpoint = (ROOT / "artifacts/adr085_mpc_human" if evaluate_only else OUT) / "ppo.zip"
+    if not evaluate_only and variant != "ppo":
+        raise ValueError("Ablations require --evaluate")
+    env = Arena(predictive=variant != "control")
+    checkpoint = (ROOT / "artifacts/adr085_mpc_human" if evaluate_only else OUT) / f"{variant}.zip"
     if evaluate_only and not checkpoint.is_file():
         raise FileNotFoundError(checkpoint)
     if (OUT / "eval.json").exists():
@@ -201,6 +204,7 @@ def live(evaluate_only=False):
             episodes.append(rec)
             print(rec, flush=True)
         out = dict(session=session.name, episodes=episodes, reconnects=0,
+                   variant=variant, predictive=env.predictive, seed=SEED,
                    nonfinite=env.base.nonfinite_obs_fields)
         for det, key in [(True,"det"),(False,"sampled")]:
             group = [r for r in episodes if r["deterministic"]==det]
@@ -221,11 +225,20 @@ if __name__ == "__main__":
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--live", action="store_true")
     modes.add_argument("--evaluate", action="store_true")
+    modes.add_argument("--ablation", action="store_true",
+                       help="Evaluate the two frozen pre-PPO checkpoints in sequence")
     parser.add_argument("--out", type=Path, default=OUT)
     args = parser.parse_args()
     OUT = args.out
     OUT.mkdir(exist_ok=True, parents=True)
-    if args.live or args.evaluate:
+    if args.ablation:
+        root = args.out
+        for variant in ("mpc", "control"):
+            OUT = root / variant
+            OUT.mkdir(exist_ok=True, parents=True)
+            print("Evaluating", variant, flush=True)
+            live(True, variant)
+    elif args.live or args.evaluate:
         live(args.evaluate)
     else:
         if any((OUT / file).exists() for file in ("offline.json", "control.zip", "mpc.zip")):
