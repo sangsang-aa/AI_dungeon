@@ -253,6 +253,18 @@ class EtgGymEnv(gym.Env):
                 "rays": spaces.Box(-1.0, 1.0, shape=(obs_pack.V4_RAYS_DIM,),
                                    dtype=np.float32),
             })
+        if obs_version == "v4.1":
+            # ADR-082: single-frame v4.1 obs (19 scalars unchanged, 112 rays:
+            # 12 bullets x 7 + 4 enemies x 7). ThreatTracker still appends 4.
+            return spaces.Dict({
+                "grid": spaces.Box(0.0, 1.0,
+                                   shape=(obs_pack.V3_GRID_CHANNELS, obs_pack.GRID_SIZE,
+                                          obs_pack.GRID_SIZE), dtype=np.float32),
+                "scalars": spaces.Box(-1.0, 1.0, shape=(obs_pack.V4_SCALAR_DIM,),
+                                      dtype=np.float32),
+                "rays": spaces.Box(-1.0, 1.0, shape=(obs_pack.V4_1_RAYS_DIM,),
+                                   dtype=np.float32),
+            })
         return spaces.Dict({
             "grid": spaces.Box(0.0, 1.0, shape=(obs_pack.GRID_CHANNELS, obs_pack.GRID_SIZE,
                                                  obs_pack.GRID_SIZE), dtype=np.float32),

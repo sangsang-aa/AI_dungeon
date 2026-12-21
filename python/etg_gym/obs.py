@@ -46,7 +46,13 @@ V4_RAYS_DIM = V3_BULLET_SLOTS * V4_BULLET_FEATURES + V3_ENEMY_SLOTS * V3_FEATURE
 V4_PLAYER_RADIUS = 0.35
 V4_ETA_SCALE = 1.0       # urgency = 1/(1+eta/ETA_SCALE); 1s -> 0.5
 V4_BULLET_DAMAGE = 0.5   # ADR-081: user confirms each bullet costs 0.5 HP
-OBS_VERSIONS = ("v2", "v3", "v4")
+# ADR-082 obs v4.1: enemy threat-forward; enemy slots 5 -> 7 features.
+V4_ENEMY_FEATURES = 7     # dx, dy, vx, vy, dist, urgency, threat
+V4_1_RAYS_DIM = (V3_BULLET_SLOTS * V4_BULLET_FEATURES
+                 + V3_ENEMY_SLOTS * V4_ENEMY_FEATURES)  # 112 (draft said 116: corrected)
+V4_ENEMY_RADIUS = 0.35    # contact radius for enemy ETA (same as player proxy)
+V4_1_SPECIAL_DAMAGE = 1.0  # reserved for special projectiles with an explicit damage field
+OBS_VERSIONS = ("v2", "v3", "v4", "v4.1")
 
 
 def grid_obs(raw: dict[str, Any]) -> np.ndarray:
@@ -493,12 +499,114 @@ def pack_obs_v4(raw: dict[str, Any]) -> dict[str, np.ndarray]:
     }
 
 
+# ---- ADR-082 obs v4.1: enemy threat-forward (single-frame part) ----
+
+def entity_damage(item: Any, default: float = V4_BULLET_DAMAGE) -> float:
+    """Per-entity damage for the threat proxy.
+
+    ADR-082 user decision: fixed 0.5 HP口径, but reserve an explicit ``damage``
+    field so a future 1.0-damage special projectile can be expressed without
+    touching C#. Current replay items carry no ``damage`` field, so this always
+    returns 0.5 in the current training set (no new damage rule involved).
+    """
+    if isinstance(item, dict) and "damage" in item:
+        try:
+            value = float(item["damage"])
+        except (TypeError, ValueError):
+            return default
+        return value if math.isfinite(value) and value > 0 else default
+    return default
+
+
+def enemy_eta(ex: float, ey: float, evx: float, evy: float,
+              px: float, py: float, eradius: float = V4_ENEMY_RADIUS) -> float:
+    """Seconds until an enemy's contact circle reaches the player.
+
+    Reuses the bullet_eta linear-extrapolation idea (ADR-081). ``inf`` when the
+    enemy is not approaching; 0 when already overlapping.
+    """
+    return bullet_eta(ex, ey, evx, evy, eradius, px, py)
+
+
+def v4_1_enemy_rows(raw: dict[str, Any], px: float, py: float,
+                    hp: float) -> list[tuple[float, int, float, float, float, float, float, float]]:
+    """Enemy rows sorted by urgency descending.
+
+    Each row: (urgency, idx, dx, dy, vx, vy, dist, threat). Same shape as
+    v4_bullet_rows so the two entity groups share one pack loop.
+    """
+    rows: list[tuple[float, int, float, float, float, float, float, float]] = []
+    for idx, item in enumerate(_raw_enemies(raw)):
+        try:
+            ex = float(item.get("x", 0.0)); ey = float(item.get("y", 0.0))
+            evx = float(item.get("vx", 0.0)); evy = float(item.get("vy", 0.0))
+        except (TypeError, ValueError, AttributeError):
+            continue
+        dx, dy = ex - px, ey - py
+        dist = math.hypot(dx, dy)
+        eta = enemy_eta(ex, ey, evx, evy, px, py)
+        urgency = 0.0 if math.isinf(eta) else 1.0 / (1.0 + eta / V4_ETA_SCALE)
+        ratio = min(entity_damage(item) / max(hp, 0.1), 1.0)
+        rows.append((urgency, idx, dx, dy, evx, evy, dist, urgency * ratio))
+    rows.sort(key=lambda t: (-t[0], t[1]))
+    return rows
+
+
+def ray_obs_v4_1(raw: dict[str, Any],
+                 bullet_rows: list | None = None,
+                 enemy_rows: list | None = None) -> np.ndarray:
+    """12 bullets x 7 + 4 enemies x 7 = 112 threat-forward rays."""
+    player = raw.get("player") or {}
+    px = float(player.get("x", 0.0)); py = float(player.get("y", 0.0))
+    hp = max(float(player.get("hp", 0.0)), 0.1)
+    if bullet_rows is None:
+        bullet_rows = v4_bullet_rows(raw, px, py, min(V4_BULLET_DAMAGE / hp, 1.0))
+    if enemy_rows is None:
+        enemy_rows = v4_1_enemy_rows(raw, px, py, hp)
+    out = np.zeros(V4_1_RAYS_DIM, dtype=np.float32)
+    for slot, (_u, _idx, dx, dy, vx, vy, dist, threat) in enumerate(bullet_rows[:V3_BULLET_SLOTS]):
+        base = slot * V4_BULLET_FEATURES
+        out[base:base + V4_BULLET_FEATURES] = (
+            dx / V3_POS_SCALE, dy / V3_POS_SCALE,
+            vx / V3_BULLET_VEL_SCALE, vy / V3_BULLET_VEL_SCALE,
+            dist / V3_POS_SCALE, _u, threat,
+        )
+    enemy_base = V3_BULLET_SLOTS * V4_BULLET_FEATURES
+    for slot, (urgency, _idx, dx, dy, vx, vy, dist, threat) in enumerate(enemy_rows[:V3_ENEMY_SLOTS]):
+        base = enemy_base + slot * V4_ENEMY_FEATURES
+        out[base:base + V4_ENEMY_FEATURES] = (
+            dx / V3_POS_SCALE, dy / V3_POS_SCALE,
+            vx / V3_ENEMY_VEL_SCALE, vy / V3_ENEMY_VEL_SCALE,
+            dist / V3_POS_SCALE, urgency, threat,
+        )
+    return np.clip(out, -1.0, 1.0)
+
+
+def pack_obs_v4_1(raw: dict[str, Any]) -> dict[str, np.ndarray]:
+    """ADR-082 obs v4.1 single-frame output (grid/scalars 19/rays 112)."""
+    grid = np.nan_to_num(grid_obs_v3(raw), nan=0.0, posinf=1.0, neginf=0.0)
+    player = raw.get("player") or {}
+    px = float(player.get("x", 0.0)); py = float(player.get("y", 0.0))
+    hp = max(float(player.get("hp", 0.0)), 0.1)
+    dmg_ratio = min(V4_BULLET_DAMAGE / hp, 1.0)
+    rows = v4_bullet_rows(raw, px, py, dmg_ratio)
+    scalars = np.nan_to_num(scalar_obs_v4(raw, rows), nan=0.0, posinf=1.0, neginf=-1.0)
+    rays = np.nan_to_num(ray_obs_v4_1(raw, rows), nan=0.0, posinf=1.0, neginf=-1.0)
+    return {
+        "grid": grid.astype(np.float32, copy=False),
+        "scalars": scalars.astype(np.float32, copy=False),
+        "rays": rays.astype(np.float32, copy=False),
+    }
+
+
 def pack_obs(raw: dict[str, Any], version: str = "v2") -> dict[str, np.ndarray]:
     """Pack the Dict obs for the requested schema version (ADR-075)."""
     if version == "v3":
         return pack_obs_v3(raw)
     if version == "v4":
         return pack_obs_v4(raw)
+    if version == "v4.1":
+        return pack_obs_v4_1(raw)
     if version in ("v2", None):
         return pack_obs_v2(raw)
     raise ValueError(f"unknown obs version: {version!r}")

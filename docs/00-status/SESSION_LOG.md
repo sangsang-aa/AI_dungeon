@@ -1480,3 +1480,10 @@
 - 展示三条路径对比图；用户选「敌人特征前置 v4.1」方向。
 - 起草 ADR-082（DECISIONS.md 末尾，草案待批准）：敌人槽位 5→7（+enemy_urgency/enemy_threat）、排序键距离→urgency、rays 104→116 / K8 后 832→928、scalars 不变；阶段 0 离线 smoke `adr082_enemy_threat_smoke.py`，阶段 1/2 待批准后执行；不引入在线 MPC、不改 reward/动作空间/C#/判据。
 - 同步 STATE.md / NEXT.md 当前阶段。未连 TCP、未训练、未改任何代码或证据。
+
+## 2026-12-21 ADR-082 用户批准 + 阶段 0 实施完成
+- 用户三项决定：(1) 批准阶段 0 离线 smoke；(2) 固定 0.5/hp 数值口径 + 预留 1.0 伤害特殊弹幕接口（本次训练不涉及）；(3) 若 v4.1 未显著优于 37.4195s 则转 MPC 离线教师蒸馏（ADR-083）。
+- 先核算发现草案维度算错：12×7+4×7=112（非 116）、K8 后 896（非 928），在 ADR-082 顶部批注勘误后再实现。
+- 实现 obs.py v4.1 独立函数族 + env.py v4.1 空间；v4 与旧 ckpt 不变。
+- smoke `scripts/adr082_enemy_threat_smoke.py` 10/10 全绿（`artifacts/adr082_enemy_threat_obs_v41/stage0_smoke.json`）；既有 081/079/078/077/076/obs_v3 smoke 与 unittest 18/18 全绿；旧证据 SHA256 不变。
+- 阶段 1 重训 / 阶段 2 20 局 eval 未授权，未训练、未连 TCP、未进 Stage C。
