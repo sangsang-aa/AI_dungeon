@@ -1,4 +1,4 @@
-"""Offline finite-horizon candidate for the unarmored, no-healing Pilot."""
+"""Finite-horizon candidate for the unarmored, no-healing Pilot."""
 from dataclasses import dataclass
 import math
 

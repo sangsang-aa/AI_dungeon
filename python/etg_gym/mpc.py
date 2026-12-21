@@ -101,7 +101,8 @@ class DirectionScores(BaseFeaturesExtractor):
     def __init__(self, observation_space, fixed_penalty=True):
         super().__init__(observation_space, features_dim=9)
         self.fixed_penalty = fixed_penalty
-        self.score = nn.Sequential(nn.Linear(WIDTH, 48), nn.Tanh(), nn.Linear(48, 32),
+        # The finite-horizon arena appends a clock after the legacy columns.
+        self.score = nn.Sequential(nn.Linear(observation_space.shape[-1], 48), nn.Tanh(), nn.Linear(48, 32),
                                    nn.Tanh(), nn.Linear(32, 1))
 
     def forward(self, x):
