@@ -5,7 +5,7 @@
 > 当前入口：`START_HERE.md`。
 
 - **更新时间**：2026-12-18
-- **当前阶段**：ADR-081 ✅ 过门（`det_median=37.4195s`，`bc_pass=true`）；**ADR-082 obs v4.1 敌人威胁前置 = 阶段 0 ✅ 10/10 → 阶段 1 训练中（`Tvm3ou`）**（2026-12-21 用户确认进入阶段 1+2；固定 `0.5/hp` + 预留 1.0 伤害特殊弹幕接口、本次训练不涉及；未显著优于 37.4195s 则转 MPC 教师蒸馏 ADR-083）。维度勘误：rays 104→**112**、K8 后 832→**896**。要点：敌人槽位 5→7 特征（+urgency/threat）、排序键距离→urgency。训练完成后跑 20 局冻结 eval。Stage C / PPO 微调未批准、不自动执行。
+- **当前阶段**：ADR-081 ✅ 过门（`det_median=37.4195s`，`bc_pass=true`）；**ADR-082 obs v4.1 敌人威胁前置 = 阶段 0 ✅ 10/10 → 阶段 1 ✅（`Tvm3ou`，LOO 0.5306）→ 阶段 2 ✅ 过门但未显著优于 ADR-081（`det_median=35.561s`，-5.0%；`bc_pass=true`）→ 已起草 ADR-083 草案（MPC 离线教师蒸馏，待批准，未改代码）**。维度勘误：rays 104→**112**、K8 后 832→**896**。Stage C / PPO 微调未批准、不自动执行。
 - **总目标**：无（本轮 S3 固定房 move-only 收口；若未来重启学习路线需新 ADR 并重定验收）。
 - **最新路线（归档）**：规则 bot 交付（ADR-071）；BC/DAgger/蒸馏（ADR-066~073）与 PPO（ADR-057~062）负结果归档；详见 `DECISIONS.md` ADR-074。
 
@@ -13,7 +13,7 @@
 
 ## 当前任务 / 决策点（全空：已收尾）
 
-> **当前进行 = ADR-082 阶段 1 训练中（`Tvm3ou`）**（`DECISIONS.md` 末尾）：用户已确认进入阶段 1+2（固定 `0.5/hp` + 预留 1.0 特殊弹幕接口；未超越 37.4195s 则转 ADR-083 MPC 教师蒸馏）。阶段 0 smoke 10/10 全绿（`artifacts/adr082_enemy_threat_obs_v41/stage0_smoke.json`）。维度勘误 rays 104→112、K8 832→896。训练完成后跑 20 局冻结 eval。ADR-081 已完成（smoke 11/11、训练 ✅、20 局 eval ✅ `det_median=37.4195s`，证据 `artifacts/adr081_threat_obs_v4/`）。Stage C 冻结，不会自动执行。以下为归档索引。
+> **当前待决 = ADR-083 草案**（`DECISIONS.md` 末尾）：ADR-082 阶段 2 20 局 eval `lMor4H` 完成——六项门禁全 true、`bc_pass=true`，但 `det_median=35.561s` 低于 ADR-081 的 37.4195s（-5.0%），未显著优于 → 按用户决策 (c) 起草 ADR-083（MPC 离线教师蒸馏，待批准，未改代码）。证据 `artifacts/adr082_enemy_threat_obs_v41/{bc_train_evidence.json,bc_eval_20ep.json}`。ADR-081 已完成（smoke 11/11、训练 ✅、20 局 eval ✅ `det_median=37.4195s`）。Stage C 冻结，不会自动执行。以下为归档索引。
 
 0. ✅ **ADR-081 obs v4 威胁前置（学习策略首次过门）**：`bc_eval_20ep.json` `det_median=37.4195s`、六项门禁全 true、`bc_pass=true`；LOO 0.5321，证据 `artifacts/adr081_threat_obs_v4/`；20/20 仍死亡，不代表 60s 稳定。
 1. ✅ **ADR-062 raw obs 形状修复（已完成）**：`_point_threat()` 已归一化 `projectiles` list / `{"items":[...]}` 与 `room.enemies` / 顶层 `enemies`；live-shape smoke 24/24（含 `bullets_near>0`、风险等价断言），旧证据未覆盖，未连 TCP / 未训练。

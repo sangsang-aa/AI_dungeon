@@ -1487,3 +1487,10 @@
 - 实现 obs.py v4.1 独立函数族 + env.py v4.1 空间；v4 与旧 ckpt 不变。
 - smoke `scripts/adr082_enemy_threat_smoke.py` 10/10 全绿（`artifacts/adr082_enemy_threat_obs_v41/stage0_smoke.json`）；既有 081/079/078/077/076/obs_v3 smoke 与 unittest 18/18 全绿；旧证据 SHA256 不变。
 - 阶段 1 重训 / 阶段 2 20 局 eval 未授权，未训练、未连 TCP、未进 Stage C。
+
+## 2026-12-21 ADR-082 阶段 1 训练 + 阶段 2 20 局 eval（过门但未超越 ADR-081）
+- 用户「好了」= 游戏重启后就绪。先探测 TCP 返回 observation（连续 3 次 OK）。
+- 2 局探针（首次因游戏侧超时失败，日志另存 `eval_smoke_2ep_tcp_timeout_failed.log`；重启后通过 det 30.687s / smp 20.824s）。
+- 阶段 1 训练 `Tvm3ou`（31m33s）：LOO acc mean 0.5306（ADR-081 0.5321）、macroF1 0.4084，final 14 epochs，rays 896 / scalars 184。
+- 阶段 2 20 局 `lMor4H`（5m47s）：det_median=35.561s（ADR-081 37.4195s，-5.0%）、det_mean=36.8674s、det_max=53.61s、smp_mean=29.5448s（+25.1%）、death_rate=1.0；六项门禁全 true → bc_pass=true。
+- 判定：未显著优于 37.4195s → 按用户决策 (c) 起草 ADR-083（MPC 离线教师蒸馏，待批准、未改代码）；v4.1 负结果如实归档，不改 reward/判据、不覆盖旧证据。
