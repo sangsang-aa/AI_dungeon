@@ -1583,3 +1583,7 @@
 ## 2026-12-21 ADR-097
 
 - 复算六段 1,878 步及第三批真人。四种盲走均死亡。62 项单测通过。 见[报告](../30-reports/adr097-history.md)。
+
+## 2026-12-21 ADR-098
+
+- 方向探针通过，静止测试中断。原始失败帧保存在 artifacts/adr098_preflight/failure.json，未进入后五段及训练。 见[报告](../30-reports/adr098-preflight.md)。
