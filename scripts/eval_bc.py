@@ -48,8 +48,9 @@ from train_ppo import MAX_EVAL_STEPS, ReconnectWrapper  # noqa: E402
 def load_policy(ckpt: Path, device: torch.device) -> tuple[BCPolicy, dict[str, Any]]:
     payload = torch.load(str(ckpt), map_location=device, weights_only=False)
     obs_version = str(payload.get("obs_version", "v2"))
-    if obs_version in ("v3", "v4"):
-        default_grid, default_rays = 4, (104 if obs_version == "v4" else 80)
+    if obs_version in ("v3", "v4", "v4.1"):
+        default_grid = 4
+        default_rays = {"v3": 80, "v4": 104, "v4.1": 112}[obs_version]
     else:
         default_grid, default_rays = 7, 32
     obs_space = make_obs_space(
@@ -151,15 +152,15 @@ def main() -> int:
     prev_action_feature = bool(meta.get("prev_action_feature", False))
     mask_velocity = bool(meta.get("mask_velocity", False))
     history_k = int(meta.get("history_k", 0))
-    if history_k and obs_version not in ("v3", "v4"):
-        raise SystemExit("[eval_bc] ADR-079/081: history_k requires obs_version v3/v4")
+    if history_k and obs_version not in ("v3", "v4", "v4.1"):
+        raise SystemExit("[eval_bc] ADR-079/081/082: history_k requires obs_version v3/v4/v4.1")
     if history_k and (mask_velocity or prev_action_feature):
         raise SystemExit("[eval_bc] ADR-079: history_k incompatible with "
                          "mask_velocity/prev_action_feature")
     history = HistoryBuffer(history_k) if history_k else None
     threat_features = bool(meta.get("threat_features", False))
-    if threat_features and obs_version != "v4":
-        raise SystemExit("[eval_bc] ADR-081: threat_features requires obs_version v4")
+    if threat_features and obs_version not in ("v4", "v4.1"):
+        raise SystemExit("[eval_bc] ADR-081/082: threat_features requires obs_version v4/v4.1")
     if threat_features and mask_velocity:
         raise SystemExit("[eval_bc] ADR-081: threat_features incompatible with mask_velocity")
     tracker = ThreatTracker() if threat_features else None

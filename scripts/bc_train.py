@@ -56,6 +56,7 @@ from etg_gym.obs import (  # noqa: E402
     V4_MODEL_SCALAR_DIM,
     V4_RAYS_DIM,
     V4_SCALAR_DIM,
+    V4_1_RAYS_DIM,
 )
 from etg_gym.history import apply_history  # noqa: E402
 from etg_gym.threat import apply_threat  # noqa: E402
@@ -257,9 +258,9 @@ def main() -> int:
     ap.add_argument("--bot-relabel-root", type=Path, action="append", default=None,
                     help="ADR-073/077: on-policy replay root relabelled by RuleBot "
                          "(repeatable; DAgger aggregate states); only with --bot-only")
-    ap.add_argument("--obs-version", choices=["v2", "v3", "v4"], default="v2",
-                    help="ADR-075/081: observation schema (v2 archived, v3 relative, "
-                         "v4 threat-forward)")
+    ap.add_argument("--obs-version", choices=["v2", "v3", "v4", "v4.1"], default="v2",
+                    help="ADR-075/081/082: observation schema (v2 archived, v3 relative, "
+                         "v4 threat-forward, v4.1 enemy threat-forward)")
     ap.add_argument("--history-k", type=int, default=0,
                     help="ADR-079: stack last K vector frames (scalars/rays); 0=off, v3 only")
     args = ap.parse_args()
@@ -271,8 +272,8 @@ def main() -> int:
                          "obs v3 has no player velocity columns")
     if args.history_k < 0:
         raise SystemExit("[bc_train] --history-k must be >= 0")
-    if args.history_k and args.obs_version not in ("v3", "v4"):
-        raise SystemExit("[bc_train] ADR-079/081: --history-k requires --obs-version v3/v4")
+    if args.history_k and args.obs_version not in ("v3", "v4", "v4.1"):
+        raise SystemExit("[bc_train] ADR-079/081/082: --history-k requires --obs-version v3/v4/v4.1")
     if args.history_k and args.prev_action_feature:
         raise SystemExit("[bc_train] ADR-079: --history-k and --prev-action-feature "
                          "are mutually exclusive (ADR-069 idle lock)")
@@ -281,10 +282,10 @@ def main() -> int:
               "keeps the ADR-070 velocity shortcut risk", file=sys.stderr)
     obs_version = args.obs_version
     history_k = int(args.history_k)
-    if obs_version == "v4":
+    if obs_version in ("v4", "v4.1"):
         base_scalar_dim = V4_SCALAR_DIM
         grid_channels = V3_GRID_CHANNELS
-        rays_dim = V4_RAYS_DIM
+        rays_dim = V4_1_RAYS_DIM if obs_version == "v4.1" else V4_RAYS_DIM
     elif obs_version == "v3":
         base_scalar_dim = V3_SCALAR_DIM
         grid_channels = V3_GRID_CHANNELS
@@ -356,9 +357,9 @@ def main() -> int:
         episodes = add_prev_action_feature(episodes)
         print(f"[bc_train] ADR-069 prev-action feature on: scalars "
               f"{base_scalar_dim}->{base_scalar_dim + N_ACTIONS}")
-    if obs_version == "v4":
+    if obs_version in ("v4", "v4.1"):
         episodes = apply_threat(episodes)
-        print(f"[bc_train] ADR-081 threat tracker applied: "
+        print(f"[bc_train] ADR-081/082 threat tracker applied: "
               f"scalars {base_scalar_dim}->{V4_MODEL_SCALAR_DIM}")
         base_scalar_dim = V4_MODEL_SCALAR_DIM
     if history_k:
@@ -476,7 +477,7 @@ def main() -> int:
         "n_actions": int(N_ACTIONS),
         "scalar_dim": int(scalar_dim),
         "history_k": int(history_k),
-        "threat_features": bool(obs_version == "v4"),
+        "threat_features": bool(obs_version in ("v4", "v4.1")),
         "obs_version": obs_version,
         "grid_channels": int(grid_channels),
         "rays_dim": int(rays_dim),
@@ -505,7 +506,7 @@ def main() -> int:
         "sessions_root": str(args.sessions_root),
         "obs_version": obs_version,
         "history_k": int(history_k),
-        "threat_features": bool(obs_version == "v4"),
+        "threat_features": bool(obs_version in ("v4", "v4.1")),
         "dataset": {
             "n_episodes": len(episodes),
             "n_steps": total_steps,

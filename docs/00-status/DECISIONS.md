@@ -2257,7 +2257,7 @@
 - **阶段 2（批准后）**：20 局冻结 eval，门禁不变 `frozen_split + det_median ≥ 30s + escape additive=0 + all_fixed + 0 重连 + 0 nonfinite`；对照 ADR-081 的 37.4195s。若未显著优于 37.4195s，如实归档负结果，不改 reward/判据。
 - **不做 / 硬约束**：不引入在线 MPC / 规则接管（与 ADR-080 互斥）；不改 reward / `ent_coef` / 动作空间 / 固定房 / 60s 截断 / S3 判据；不改 C#；不覆盖旧证据；不自动进入 Stage C / PPO 微调。
 - **决策点 → 已拍板（2026-12-21）**：(a) ✅ 批准阶段 0 离线 smoke 先行；(b) ✅ 固定 `0.5/hp` 数值口径 + 预留 1.0 伤害特殊弹幕接口（本次训练不涉及）；(c) ✅ 若 v4.1 未显著优于 37.4195s，转 MPC 离线教师蒸馏（ADR-083 另起草）。
-- **阶段 1/2 边界（未授权）**：阶段 1 重训（80 eps / 27,926 步，新根 `artifacts/adr082_enemy_threat_obs_v41/`）与阶段 2 20 局 eval **均未在本次批准内**，需用户再次确认；本 ADR 当前只交付阶段 0。
+- **阶段 1/2 边界（已确认）**：2026-12-21 用户「确认」进入阶段 1+2。阶段 1 重训（80 eps / 27,926 步，`--obs-version v4.1 --history-k 8`，新根 `artifacts/adr082_enemy_threat_obs_v41/`）已启动 `Tvm3ou`；训练完成后执行阶段 2 20 局冻结 eval。Stage C / PPO 微调仍冻结。
 
 **ADR-082 阶段 0 实施记录（2026-12-21）**：
 - **代码**：`obs.py` 新增 v4.1 独立函数族（`entity_damage` 预留 `item["damage"]` 字段、默认 0.5；`enemy_eta` 复用 `bullet_eta` 线性外推；`v4_1_enemy_rows` 按 urgency 降序；`ray_obs_v4_1` = 12×7 子弹 + 4×7 敌人 = 112；`pack_obs_v4_1`；`OBS_VERSIONS` 加 `"v4.1"`）；`env.py` 加 v4.1 observation_space（19 scalars / 112 rays / grid 4×64×64）。**v4 路径与旧 ckpt 完全不变**。
