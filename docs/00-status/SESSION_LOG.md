@@ -1547,3 +1547,8 @@
 - 为满足“开5局我看看效果”，给 `scripts/adr085_mpc.py` 的 `--temperature` 增加 `--episodes` 参数（默认 20 不变；仅演示用，原 20 局证据未动）；修正首版参数名 `episodes` 与函数内列表重名的 TypeError（失败日志 `run_failed_episodes_shadow.log` 另存）。
 - 5 局实机（`artifacts/adr088_temperature_demo5/`，温度 0.55，种子 20261221，仅移动禁翻滚）：5/5 满时 60s，失血 1.0/0.0/1.0/1.0/1.5（平均 0.9），切换 3.13 次/s（真人 3.05）；`run.log`、`eval.json`、5 份 episode 回放已落盘。
 - 27 项单测通过；未改奖励/obs/判据，未覆盖 ADR-088 原证据。
+
+## 2026-12-21 ADR-090
+
+- ADR-090 重新检查停步受伤。开启停步保护后固定房 20/20 满时，停步受伤 25 → 3 次，移动受伤 8 → 18 次，平均失血 0.825 → 0.525。见[实机对照](../30-reports/adr090-stop-damage.md)。
+- 新增可选 --stop-guard。原版与保护版各核验 20 局和 5 局演示。保护版正式评估的 23 次介入均可复算。证据在 artifacts/adr090_guard 和 artifacts/adr090_guard_demo5。29 项单测通过。

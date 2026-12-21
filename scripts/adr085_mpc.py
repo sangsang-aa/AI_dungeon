@@ -14,7 +14,7 @@ from stable_baselines3 import PPO
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "python"))
 from etg_gym.bc_data import reconstruct_raw
-from etg_gym.mpc import features, DirectionScores, WIDTH
+from etg_gym.mpc import features, DirectionScores, WIDTH, stop_guard
 from etg_gym.env import EtgGymEnv
 from etg_gym.wrappers import DemoAActionWrapper
 
@@ -171,7 +171,19 @@ def sample_tempered(policy, obs, temperature):
     return torch.distributions.Categorical(logits=logits / temperature).sample().item()
 
 
-def live(evaluate_only=False, variant="ppo", temperature=None, episode_count=20):
+@torch.inference_mode()
+def guard_action(policy, obs, raw, proposed):
+    if proposed:
+        return proposed
+    choices = stop_guard(raw)
+    if not choices:
+        return proposed
+    x, _ = policy.obs_to_tensor(obs)
+    scores = policy.get_distribution(x).distribution.logits[0]
+    return choices[scores[choices].argmax().item()]
+
+
+def live(evaluate_only=False, variant="ppo", temperature=None, episode_count=20, guard=False):
     import statistics
     from etg_gym.telemetry import pack_step
 
@@ -224,6 +236,9 @@ def live(evaluate_only=False, variant="ppo", temperature=None, episode_count=20)
                         a = int(action)
                     else:
                         a = sample_tempered(model.policy, x, temperature)
+                    if guard:
+                        proposed = a
+                        a = guard_action(model.policy, x, env.base.last_raw_obs, proposed)
                     switches += int(last is not None and last != a)
                     last = a
                     x, reward, ended, timeout, info = env.step(a)
@@ -236,6 +251,8 @@ def live(evaluate_only=False, variant="ppo", temperature=None, episode_count=20)
                                     run_kind="eval")
                     if temperature is not None:
                         row["info"].update(dt=info["dt"], damage_taken=info["damage_taken"])
+                    if guard:
+                        row["info"]["proposed_move"] = proposed
                     f.write(json.dumps(row, separators=(",",":"))+"\n")
                     if ended or timeout:
                         break
@@ -251,6 +268,8 @@ def live(evaluate_only=False, variant="ppo", temperature=None, episode_count=20)
                    nonfinite=env.base.nonfinite_obs_fields)
         if temperature is not None:
             out.update(temperature=temperature, checkpoint_sha256=digest)
+        if guard:
+            out["stop_guard"] = True
         for det, key in [(True,"det"),(False,"sampled")]:
             group = [r for r in episodes if r["deterministic"]==det]
             if not group:
@@ -278,9 +297,12 @@ if __name__ == "__main__":
     parser.add_argument("--learned-risk", action="store_true",
                         help="ADR-087: train BC without the fixed penalty, or reload it with --evaluate")
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--stop-guard", action="store_true", help="Redirect imminent stop collisions")
     parser.add_argument("--episodes", type=int, default=20,
                         help="episode count for --temperature (default 20; demos only)")
     args = parser.parse_args()
+    if args.stop_guard and args.temperature is None:
+        parser.error("--stop-guard requires --temperature")
     if args.episodes < 1:
         parser.error("--episodes must be >= 1")
     if args.temperature is None and args.episodes != 20:
@@ -288,11 +310,12 @@ if __name__ == "__main__":
     if args.learned_risk and (args.live or args.ablation or args.temperature is not None):
         parser.error("--learned-risk supports only offline training or --evaluate")
     if args.temperature is not None:
-        OUT = ROOT / "artifacts/adr088_temperature"
+        OUT = ROOT / "artifacts" / ("adr090_guard" if args.stop_guard else "adr088_temperature")
     OUT = args.out or (LEARNED_OUT if args.learned_risk else OUT)
     OUT.mkdir(exist_ok=True, parents=True)
     if args.temperature is not None:
-        live(evaluate_only=True, temperature=args.temperature, episode_count=args.episodes)
+        live(evaluate_only=True, temperature=args.temperature, episode_count=args.episodes,
+             guard=args.stop_guard)
     elif args.ablation:
         root = OUT
         for variant in ("mpc", "control"):

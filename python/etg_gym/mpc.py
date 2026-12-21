@@ -45,6 +45,25 @@ def clearance(curve, entities, base, default_radius):
     return (distance - (RADIUS + e[:, 4, None])).min(axis=2)
 
 
+def threat_gaps(raw, curve):
+    room = raw["room"]
+    base = (room["base_x"], room["base_y"])
+    return (clearance(curve, raw["projectiles"]["items"], base, .15),
+            clearance(curve, room.get("enemies", []), base, .38))
+
+
+def stop_guard(raw):
+    """Return eligible movement directions only if stopping risks imminent contact."""
+    if raw["player"]["invuln"]:
+        return []
+    _, curve = paths(raw)
+    gap = np.minimum(*threat_gaps(raw, curve))
+    if gap[0, 0, :3].min() > 0:
+        return []
+    best = gap[1:].min(axis=-1).max(axis=-1)
+    return (np.flatnonzero(best > 0) + 1).tolist()
+
+
 def features(raw, previous, age, predictive=True):
     room, p = raw["room"], raw["player"]
     pos, curve = paths(raw)
@@ -57,8 +76,7 @@ def features(raw, previous, age, predictive=True):
     wall = np.clip((2.2-edge[:, :, 1:]) / 1.0, 0, 1).max(axis=-1)
     risk = np.zeros((9, 5), dtype="f")
     if predictive:
-        b = clearance(curve, bullets, base, .15)
-        e = clearance(curve, enemies, base, .38)
+        b, e = threat_gaps(raw, curve)
         danger = np.maximum(np.clip(1 - b / .75, 0, 1),
                             np.clip(1 - e / 1.1, 0, 1))
         costs = (danger * np.linspace(1., .65, 6)).max(axis=-1) + .35 * wall
