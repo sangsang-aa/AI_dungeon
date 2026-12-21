@@ -5,7 +5,7 @@
 > 当前入口：`START_HERE.md`。
 
 - **更新时间**：2026-12-18
-- **当前阶段**：**ADR-081 obs v4 威胁前置 ✅ 过门**（BC 20 局冻结 eval `det_median=37.4195s`、六项门禁全 true、`bc_pass=true`；前序 ADR-079 28.8825s）；训练 ✅ LOO 0.5321；无进行中任务，Stage C / PPO 微调未批准、不自动执行，下一步待用户定。
+- **当前阶段**：ADR-081 ✅ 过门（`det_median=37.4195s`，`bc_pass=true`）；**ADR-082 obs v4.1 敌人威胁前置 = 草案待批准**（用户选此方向，2026-12-21 起草，未改代码/证据）。草案要点：敌人槽位 5→7 特征（+urgency/threat）、排序键距离→urgency、rays 104→116；阶段 0 离线 smoke 先行。Stage C / PPO 微调未批准、不自动执行。
 - **总目标**：无（本轮 S3 固定房 move-only 收口；若未来重启学习路线需新 ADR 并重定验收）。
 - **最新路线（归档）**：规则 bot 交付（ADR-071）；BC/DAgger/蒸馏（ADR-066~073）与 PPO（ADR-057~062）负结果归档；详见 `DECISIONS.md` ADR-074。
 
@@ -13,7 +13,7 @@
 
 ## 当前任务 / 决策点（全空：已收尾）
 
-> **ADR-081 已完成**：阶段 0 smoke 11/11、训练 `--obs-version v4 --history-k 8`（80 eps / 27,926 步）✅、20 局冻结 eval ✅（`bc_pass=true`，`det_median=37.4195s`），证据 `artifacts/adr081_threat_obs_v4/`。Stage C 冻结，不会自动执行。以下为归档索引。
+> **当前待决 = ADR-082 草案**（`DECISIONS.md` 末尾）：用户问「MPC 能否更好处理敌人数据」→ 核对发现缺口在观测层（v4 敌人仍按距离排序、无威胁前置），不在控制层；起草 v4.1 敌人 urgency/threat 前置，待批准阶段 0 离线 smoke。ADR-081 已完成（smoke 11/11、训练 ✅、20 局 eval ✅ `det_median=37.4195s`，证据 `artifacts/adr081_threat_obs_v4/`）。Stage C 冻结，不会自动执行。以下为归档索引。
 
 0. ✅ **ADR-081 obs v4 威胁前置（学习策略首次过门）**：`bc_eval_20ep.json` `det_median=37.4195s`、六项门禁全 true、`bc_pass=true`；LOO 0.5321，证据 `artifacts/adr081_threat_obs_v4/`；20/20 仍死亡，不代表 60s 稳定。
 1. ✅ **ADR-062 raw obs 形状修复（已完成）**：`_point_threat()` 已归一化 `projectiles` list / `{"items":[...]}` 与 `room.enemies` / 顶层 `enemies`；live-shape smoke 24/24（含 `bullets_near>0`、风险等价断言），旧证据未覆盖，未连 TCP / 未训练。

@@ -1474,3 +1474,9 @@
 - 判定：obs 层把 ETA/伤害占比/挨打热点前置后，BC 首次过冻结门，符合用户「学计算逻辑、以学习策略呈现」方向；仍 20/20 死亡、采样均值 23.6s，不能称稳定 60s，RuleBot 60s 下界保留。Stage C / PPO 微调未批准、不自动执行。
 - 文档同步：`DECISIONS.md` ADR-081 状态与实施/评估记录；`STATE.md` / `NEXT.md` / `RUNBOOK.md` §43 更新。
 
+
+## 2026-12-21 MPC 咨询与 ADR-082 草案（待批准，未改代码）
+- 用户问「加入 MPC 控制算法是不是可以对敌人数据更好处理」。先核对：`rule_bot.py:100` 的 `_bullet_risk()` 已做 p+v·τ 外推打分（单步 MPC 雏形）；`obs.py` v4 子弹已 7 特征+urgency 排序，但敌人仍 4×5 原始特征按距离排序 → 缺口在观测层，不在控制层。MPC 要求敌人 dynamics 模型，且延迟吃 dt、长时域误差累积，不解决数据处理本身。
+- 展示三条路径对比图；用户选「敌人特征前置 v4.1」方向。
+- 起草 ADR-082（DECISIONS.md 末尾，草案待批准）：敌人槽位 5→7（+enemy_urgency/enemy_threat）、排序键距离→urgency、rays 104→116 / K8 后 832→928、scalars 不变；阶段 0 离线 smoke `adr082_enemy_threat_smoke.py`，阶段 1/2 待批准后执行；不引入在线 MPC、不改 reward/动作空间/C#/判据。
+- 同步 STATE.md / NEXT.md 当前阶段。未连 TCP、未训练、未改任何代码或证据。

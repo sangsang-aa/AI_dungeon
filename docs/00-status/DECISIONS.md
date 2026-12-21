@@ -2231,3 +2231,27 @@
 - **重训结果**：`TvW4Md` 完成（2h17m37s），80 折 LOO acc mean **0.5321** / median 0.5365 / macroF1 0.4072（ADR-079 v3h 对照 0.5213），baseline majority 0.153、copy_prev 0.4362；final 13 epochs，数据形状 grid `(27926,4,64,64)`、scalars `(27926,184)`、rays `(27926,832)`，证据 `bc_train_evidence.json` / `bc_policy.pt`。2 局在线探针（`bc_eval_smoke_2ep.json`）det 20.852s / smp 28.152s，推理链路正常（v4 → ThreatTracker → HistoryBuffer → BC）。
 - **阶段 2 正式 20 局 eval ✅ 过门**：`xjG2yr`（5m20s），`artifacts/adr081_threat_obs_v4/bc_eval_20ep.json`：`det_median=37.4195s`（ADR-079 28.8825s，+29.6%；门 ≥30s ✅）、`det_mean=37.1431s`、`det_move_entropy=2.0592`、`smp_mean=23.6202s`、`smp_median=25.0355s`、`death_rate=1.0`；`bc_gate_checks` 六项全 true（frozen_split / det_median≥30s / escape additive=0 / all_fixed / 0 reconnect / 0 nonfinite），`flow.steps=7903`、`reconnects=0`、`nonfinite_obs_fields=0` → **`bc_pass=true`，学习策略路线首次过门**。结论：v4 威胁前置 + K=8 历史上 80 eps / 27,926 步蒸馏使确定性存活从 28.8825s 提升到 37.4195s；但死亡仍 20/20、采样均值 23.62s，不能外推为「稳定 60s」，也不代表 RuleBot 60s 下界被取代。Stage C / PPO 微调不在本 ADR 承诺内，不自动执行；下一步待用户决定。
 
+---
+
+## ADR-082 obs v4.1 敌人威胁前置（草案，待用户批准；未改代码）
+
+- **日期**：2026-12-21　**状态**：草案，用户选「敌人特征前置 v4.1」方向后起草；**未改任何代码/证据，待批准**。前置：ADR-081（`bc_pass=true`，`det_median=37.4195s`，但 20/20 死亡、采样均值 23.62s）。
+- **触发与数据核对**：用户问「加入 MPC 控制算法是不是能更好处理敌人数据」。先核对现状再判断：
+  - `python/etg_gym/rule_bot.py:100` 的 `_bullet_risk()` 对子弹和敌人都做 `p + v·τ` 线性外推、对候选落点打分——**已是单步滚动预测控制（MPC 雏形）**；ADR-081 把子弹的预测特征化喂给网络。
+  - `python/etg_gym/obs.py` 的 v4：**子弹** 12 slots × 7 特征（含 urgency/threat，按 urgency 降序）；**敌人仍 4 slots × 5 原始特征**（dx,dy,vx,vy,dist，按距离排序）——用户感觉「敌人随机、固定路径跟不住」的**观测层缺口在此**。
+  - 结论：MPC 属控制层，不会改善敌人数据本身，且要求先有敌人 dynamics 模型（游戏 AI 随机、长时域误差累积、求解延迟吃 dt）。本项目最高性价比是先补观测层缺口。
+- **提案（只改观测层，不引入在线控制器）**：
+  1. **敌人 ETA/urgency 前置**：复用 `bullet_eta()` 的线性外推逻辑，按敌人 vx/vy 与玩家相对位置算「预计最接近时间」`enemy_eta`，`enemy_urgency = 1/(1+enemy_eta/ETA_SCALE)`；`enemy_eta=inf`（背离）时 urgency=0。
+  2. **敌人排序键由距离改为 urgency 降序**：对齐 ADR-081 子弹的教训——快速逼近的敌人不能因距离远被挤出 4 个槽位。
+  3. **敌人威胁分**：`enemy_threat = enemy_urgency × dmg_ratio`，`dmg_ratio` 沿用 `V4_BULLET_DAMAGE/hp = 0.5/hp` 代理（敌弹命中同样固定扣 0.5 血）；无弹幕时不额外发明伤害规则。
+  4. **每个敌人槽位 5→7 特征**：`(dx,dy,vx,vy,dist)` + `(enemy_urgency, enemy_threat)`；**不改 scalars**（避免触碰 `ThreatTracker` 硬编码的 19 维契约），只改 rays。
+- **维度变化**：单帧 rays `104 → 116`（子弹 12×7=84 不变 + 敌人 4×7=28）；K=8 历史后 rays `832 → 928`；scalars 19/184、grid `(4,64,64)` 不变。ckpt meta 记录 `obs_version="v4.1"`，旧 ckpt 完全兼容（按 meta 读版本）。
+- **验收标准（阶段 0，纯离线，不连 TCP / 不训练）**：
+  - 新增 `scripts/adr082_enemy_threat_smoke.py`：敌人 ETA 逼近/背离/重叠语义；urgency 排序把快速逼近的敌人排进 slot 0（即使当前距离更远）；伤害占比随 hp 下降放大；`enemy_threat` 有限有界；空敌人/缺 vx/vy/NaN 输入不崩；离线重建 == 在线逐帧一致（复用 ADR-081 的 offline==online 契约）。
+  - 维度断言：单帧 rays 104→116、K=8 后 832→928、scalars/grid 不变；obs_space 与真实数据维度一致（ADR-081 故障 1 的回归项）。
+  - 旧证据 SHA256 不变；既有 smoke（adr081/079/078/077/obs_v3）与 unittest 18/18 全绿回归。
+- **阶段 1（批准后）**：复用 ADR-081 的 80 eps / 27,926 步数据 + v4.1 + K=8 重训，新根 `artifacts/adr082_enemy_threat_obs_v41/`；LOO 对比 ADR-081 的 0.5321。
+- **阶段 2（批准后）**：20 局冻结 eval，门禁不变 `frozen_split + det_median ≥ 30s + escape additive=0 + all_fixed + 0 重连 + 0 nonfinite`；对照 ADR-081 的 37.4195s。若未显著优于 37.4195s，如实归档负结果，不改 reward/判据。
+- **不做 / 硬约束**：不引入在线 MPC / 规则接管（与 ADR-080 互斥）；不改 reward / `ent_coef` / 动作空间 / 固定房 / 60s 截断 / S3 判据；不改 C#；不覆盖旧证据；不自动进入 Stage C / PPO 微调。
+- **决策点（待用户拍板）**：(a) 是否批准「阶段 0 离线 smoke」先行；(b) 敌人威胁分是否只用 `0.5/hp` 代理（敌弹口径），还是另设敌人接触伤害口径（需新证据）；(c) 若 v4.1 未过或没提升，是否转 MPC 离线教师蒸馏（ADR-083 另起草）。
+
