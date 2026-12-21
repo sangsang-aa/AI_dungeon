@@ -1517,3 +1517,8 @@
 
 - ADR-086 实机对照完成。无预测 BC 0/20、带预测 BC 19/20、上轮 PPO 20/20 活满 60 秒。基线提交 8f28ba1 及本地存档已验证。
 - 新增 40 局回放在 artifacts/adr086_ablation，连同历史 20 局通过 scripts/verify_adr086.py。24 项单元测试通过。见[实机对照](../30-reports/adr086-ablation.md)。
+
+## 2026-12-21 ADR-087
+
+- 本地 main 快进至 console 的 9700b48，从此处创建 codex/adr087-learned-risk。ADR-087 已完成。仅保留预测输入的真人 BC 确定性 5/10、采样 10/10 活满 60 秒。见[无固定扣分实验](../30-reports/adr087-learned-risk.md)。
+- 同预算训练，关闭评分扣分，单独保存权重到 artifacts/adr087_learned_risk。原三份模型重载兼容，25 项单测通过。四组共 80 局核验通过，补充 15 局真人连续停步对照。

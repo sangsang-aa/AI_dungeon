@@ -4,8 +4,8 @@
 > 每次会话结束更新；新会话先读它，不要靠聊天记录回忆。
 
 - **更新时间**：2026-12-21
-- **当前阶段**：ADR-086 实机对照完成。无预测 BC 0/20、带预测 BC 19/20、上轮 PPO 20/20 活满 60 秒。见[实机对照](../30-reports/adr086-ablation.md)。
-- 真人留出集 753 次切换命中 121 次。保留 ADR-084 和 ADR-085 的独立权重，尚无翻滚或跨房间结论。
+- **当前阶段**：ADR-087 已完成。仅保留预测输入的真人 BC 确定性 5/10、采样 10/10 活满 60 秒。见[无固定扣分实验](../30-reports/adr087-learned-risk.md)。
+- 真人留出集 753 次切换中，无固定扣分 BC 命中 113 次，ADR-085 PPO 命中 121 次。保留 20/20 的 ADR-085 PPO 作为生存基线，尚无翻滚或跨房间结论。
 
 - **ADR-061 Stage B 重跑（2026-12-18）**：环境正常，20 局 eval 完整落盘；表面指标 `det_median=17.535s`（基线 +0.46% / 几何版 +0.11%）、总命中 97→99，`det_mean=17.3148s`、`death_rate=1.0`。同口径回放发现**威胁评分在实机恒为零**：raw obs 的 `projectiles={"items":[...]}` / `room.enemies` 与 `_point_threat()` 的 list 假设不符，1015 行原本可见弹幕风险全部丢失；因此本轮 **INVALID / INCONCLUSIVE**，不能解释为“威胁策略失败”，也不启动 Stage C。已写 ADR-062 Stage 0/A′ ✅、Stage B′ ❌ 未过门（威胁语义生效但总命中未降、det_median +15.76%<+30%）；未改生产代码 / reward / obs / C# / DLL / 训练。证据 `artifacts/adr061_threat_aware/adr061_stage_b_threat_diagnosis.json`。
 

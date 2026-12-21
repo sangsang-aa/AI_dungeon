@@ -3,12 +3,16 @@ from pathlib import Path
 import sys
 import unittest
 import numpy as np
+import torch
+from tempfile import TemporaryDirectory
+from stable_baselines3 import PPO
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "python"))
 from etg_gym.mpc import features, paths, clearance
 from etg_gym.bc_data import reconstruct_raw
 from etg_gym.telemetry import pack_step
+from scripts.adr085_mpc import Arena, new_model
 
 
 def arena():
@@ -18,6 +22,26 @@ def arena():
 
 
 class TestPlanner(unittest.TestCase):
+    def test_penalty_survives_reload(self):
+        raw = arena()
+        raw["projectiles"]["items"] = [dict(x=7, y=10, vx=10, vy=0)]
+        obs = features(raw, 0, 0)
+        self.assertGreater(obs[0, 1], 0)
+        for fixed in (True, False):
+            with self.subTest(fixed=fixed), TemporaryDirectory() as folder:
+                model = new_model(Arena(), fixed_penalty=fixed)
+                # With a neutral network, only the legacy policy should favor dodging.
+                with torch.no_grad():
+                    for param in model.policy.features_extractor.parameters():
+                        param.zero_()
+                    model.policy.action_net.weight.copy_(torch.eye(9))
+                    model.policy.action_net.bias.zero_()
+                file = Path(folder) / "policy.zip"
+                model.save(file)
+                loaded = PPO.load(file, device="cpu")
+                action, _ = loaded.predict(obs, deterministic=True)
+                self.assertEqual(int(action) != 0, fixed)
+
     def test_projectile(self):
         r = arena()
         _, trace = paths(r)

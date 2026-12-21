@@ -18,6 +18,7 @@ from etg_gym.env import EtgGymEnv
 from etg_gym.wrappers import DemoAActionWrapper
 
 OUT = ROOT / "artifacts/adr085_mpc_human"
+LEARNED_OUT = ROOT / "artifacts/adr087_learned_risk"
 SEED = 20261221
 
 
@@ -99,8 +100,9 @@ def tensors(samples):
     return torch.from_numpy(np.stack(x)), torch.tensor(prev), torch.tensor(y)
 
 
-def new_model(env):
+def new_model(env, fixed_penalty=True):
     return PPO("MlpPolicy", env, policy_kwargs=dict(features_extractor_class=DirectionScores,
+               features_extractor_kwargs=dict(fixed_penalty=fixed_penalty),
                net_arch=[], ortho_init=False), learning_rate=1e-4, n_steps=512,
                batch_size=128, n_epochs=4, target_kl=.015, seed=SEED, device="cpu")
 
@@ -116,13 +118,13 @@ def assess(policy, data):
                 predicted_switches=int((pred!=prev).sum()))
 
 
-def offline():
+def offline(variants):
     episodes, sessions, ms = demos()
     train = tensors(episodes[0]+episodes[1])
     valid = tensors(episodes[2])
     evidence = dict(sessions=sessions, timing_ms=ms, training_pairs=len(train[0]))
-    for name in ("control","mpc"):
-        model = new_model(Arena())
+    for name in variants:
+        model = new_model(Arena(predictive=name != "control"), fixed_penalty=name != "learned")
         policy = model.policy
         with torch.no_grad():
             policy.action_net.weight.copy_(torch.eye(9))
@@ -144,6 +146,18 @@ def offline():
             vx[:, :, :5] = 0
         evidence[name] = assess(policy, (vx, *valid[1:]))
         model.save(OUT / name)
+        if name == "learned":
+            restored = PPO.load(OUT / "learned.zip", device="cpu").policy
+            assert not restored.features_extractor.fixed_penalty
+            assert assess(restored, valid) == evidence[name]
+            masked = vx.clone()
+            masked[:, :, :5] = 0
+            with torch.no_grad():
+                full = restored.get_distribution(vx).distribution.logits
+                blank = restored.get_distribution(masked).distribution.logits
+                evidence["changed_actions"] = int((full.argmax(1) != blank.argmax(1)).sum())
+            evidence["masked"] = assess(restored, (masked, *valid[1:]))
+            evidence.update(predictive=True, fixed_penalty=False, seed=SEED)
         print(name, evidence[name], flush=True)
     save("offline.json", evidence)
 
@@ -155,7 +169,8 @@ def live(evaluate_only=False, variant="ppo"):
     if not evaluate_only and variant != "ppo":
         raise ValueError("Ablations require --evaluate")
     env = Arena(predictive=variant != "control")
-    checkpoint = (ROOT / "artifacts/adr085_mpc_human" if evaluate_only else OUT) / f"{variant}.zip"
+    source = ROOT / "artifacts/adr085_mpc_human" if evaluate_only and variant != "learned" else OUT
+    checkpoint = source / f"{variant}.zip"
     if evaluate_only and not checkpoint.is_file():
         raise FileNotFoundError(checkpoint)
     if (OUT / "eval.json").exists():
@@ -163,6 +178,9 @@ def live(evaluate_only=False, variant="ppo"):
     model = PPO.load(checkpoint if checkpoint.exists() else OUT / "mpc.zip",
                      env=env, device="cpu")
     try:
+        fixed_penalty = model.policy.features_extractor.fixed_penalty
+        if fixed_penalty != (variant != "learned"):
+            raise ValueError("Checkpoint penalty setting does not match the evaluation")
         if not checkpoint.exists():
             before = model.policy.action_net.weight.detach().clone()
             model.learn(total_timesteps=2048)
@@ -204,7 +222,7 @@ def live(evaluate_only=False, variant="ppo"):
             episodes.append(rec)
             print(rec, flush=True)
         out = dict(session=session.name, episodes=episodes, reconnects=0,
-                   variant=variant, predictive=env.predictive, seed=SEED,
+                   variant=variant, predictive=env.predictive, seed=SEED, fixed_penalty=fixed_penalty,
                    nonfinite=env.base.nonfinite_obs_fields)
         for det, key in [(True,"det"),(False,"sampled")]:
             group = [r for r in episodes if r["deterministic"]==det]
@@ -227,20 +245,25 @@ if __name__ == "__main__":
     modes.add_argument("--evaluate", action="store_true")
     modes.add_argument("--ablation", action="store_true",
                        help="Evaluate the two frozen pre-PPO checkpoints in sequence")
-    parser.add_argument("--out", type=Path, default=OUT)
+    parser.add_argument("--learned-risk", action="store_true",
+                        help="ADR-087: train BC without the fixed penalty, or reload it with --evaluate")
+    parser.add_argument("--out", type=Path)
     args = parser.parse_args()
-    OUT = args.out
+    if args.learned_risk and (args.live or args.ablation):
+        parser.error("--learned-risk supports only offline training or --evaluate")
+    OUT = args.out or (LEARNED_OUT if args.learned_risk else OUT)
     OUT.mkdir(exist_ok=True, parents=True)
     if args.ablation:
-        root = args.out
+        root = OUT
         for variant in ("mpc", "control"):
             OUT = root / variant
             OUT.mkdir(exist_ok=True, parents=True)
             print("Evaluating", variant, flush=True)
             live(True, variant)
     elif args.live or args.evaluate:
-        live(args.evaluate)
+        live(args.evaluate, "learned" if args.learned_risk else "ppo")
     else:
-        if any((OUT / file).exists() for file in ("offline.json", "control.zip", "mpc.zip")):
+        variants = ("learned",) if args.learned_risk else ("control", "mpc")
+        if (OUT / "offline.json").exists() or any((OUT / f"{v}.zip").exists() for v in variants):
             raise FileExistsError("Preserving offline evidence")
-        offline()
+        offline(variants)

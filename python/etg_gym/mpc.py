@@ -80,10 +80,14 @@ def features(raw, previous, age, predictive=True):
 
 class DirectionScores(BaseFeaturesExtractor):
     """Shared candidate scorer. The PPO action head can adapt all nine logits."""
-    def __init__(self, observation_space):
+    def __init__(self, observation_space, fixed_penalty=True):
         super().__init__(observation_space, features_dim=9)
+        self.fixed_penalty = fixed_penalty
         self.score = nn.Sequential(nn.Linear(WIDTH, 48), nn.Tanh(), nn.Linear(48, 32),
                                    nn.Tanh(), nn.Linear(32, 1))
 
     def forward(self, x):
-        return self.score(x).squeeze(-1) - 5 * x[..., 0] - 2 * x[..., 1]
+        scores = self.score(x).squeeze(-1)
+        if self.fixed_penalty:
+            scores = scores - 5 * x[..., 0] - 2 * x[..., 1]
+        return scores
