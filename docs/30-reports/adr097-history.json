@@ -1,0 +1,571 @@
+{
+  "human": {
+    "copy": {
+      "starts": 235,
+      "holds": 979,
+      "correct_starts": 0,
+      "direction_hits": 0,
+      "false_starts": 0,
+      "total_hits": 3614
+    },
+    "ppo": {
+      "starts": 235,
+      "holds": 979,
+      "correct_starts": 35,
+      "direction_hits": 15,
+      "false_starts": 52,
+      "total_hits": 2832
+    },
+    "learned": {
+      "starts": 235,
+      "holds": 979,
+      "correct_starts": 22,
+      "direction_hits": 11,
+      "false_starts": 25,
+      "total_hits": 3003
+    }
+  },
+  "replay": {
+    "idle": {
+      "steps": 133,
+      "score": -4.999,
+      "damage": 3.0,
+      "reason": "death",
+      "remaining_s": 49.99,
+      "actual": {
+        "entropy_nats": -0.0,
+        "dominant": 1.0,
+        "changes": 0,
+        "pinned": 0.0,
+        "peak_stop": 133,
+        "long_steps": 127,
+        "stop_hits": 6,
+        "long_hits": 6,
+        "hits": 6
+      },
+      "copy_matches": 132,
+      "ppo": {
+        "matches": 109,
+        "keep": 108,
+        "blocked": 0,
+        "still_pushing": 0,
+        "substituted_keep": 897,
+        "all": {
+          "n": 133,
+          "stops": 109,
+          "mean_stop_margin": 1.597902,
+          "removed": {
+            "bullets": {
+              "risk_changes": 91,
+              "choices_changed": 24,
+              "same_choice_margin_changed": 81,
+              "mean_margin_delta": 0.894963
+            },
+            "enemies": {
+              "risk_changes": 23,
+              "choices_changed": 13,
+              "same_choice_margin_changed": 120,
+              "mean_margin_delta": 0.230889
+            }
+          }
+        }
+      },
+      "learned": {
+        "matches": 100,
+        "keep": 99,
+        "blocked": 0,
+        "still_pushing": 0,
+        "substituted_keep": 825,
+        "all": {
+          "n": 133,
+          "stops": 100,
+          "mean_stop_margin": 1.234327,
+          "removed": {
+            "bullets": {
+              "risk_changes": 91,
+              "choices_changed": 33,
+              "same_choice_margin_changed": 72,
+              "mean_margin_delta": 0.96743
+            },
+            "enemies": {
+              "risk_changes": 23,
+              "choices_changed": 14,
+              "same_choice_margin_changed": 119,
+              "mean_margin_delta": 0.246232
+            }
+          }
+        }
+      }
+    },
+    "corner": {
+      "steps": 207,
+      "score": -4.445,
+      "damage": 3.0,
+      "reason": "death",
+      "remaining_s": 44.45,
+      "actual": {
+        "entropy_nats": -0.0,
+        "dominant": 1.0,
+        "changes": 0,
+        "pinned": 0.8647342995169082,
+        "peak_stop": 0,
+        "long_steps": 0,
+        "stop_hits": 0,
+        "long_hits": 0,
+        "hits": 6
+      },
+      "copy_matches": 206,
+      "ppo": {
+        "matches": 17,
+        "keep": 17,
+        "blocked": 179,
+        "still_pushing": 9,
+        "substituted_keep": 780,
+        "all": {
+          "n": 207,
+          "stops": 170,
+          "mean_stop_margin": 0.87589,
+          "removed": {
+            "bullets": {
+              "risk_changes": 132,
+              "choices_changed": 29,
+              "same_choice_margin_changed": 103,
+              "mean_margin_delta": 0.478007
+            },
+            "enemies": {
+              "risk_changes": 1,
+              "choices_changed": 0,
+              "same_choice_margin_changed": 7,
+              "mean_margin_delta": 0.005906
+            }
+          }
+        }
+      },
+      "learned": {
+        "matches": 11,
+        "keep": 11,
+        "blocked": 179,
+        "still_pushing": 4,
+        "substituted_keep": 829,
+        "all": {
+          "n": 207,
+          "stops": 196,
+          "mean_stop_margin": 1.042101,
+          "removed": {
+            "bullets": {
+              "risk_changes": 132,
+              "choices_changed": 4,
+              "same_choice_margin_changed": 124,
+              "mean_margin_delta": 0.078407
+            },
+            "enemies": {
+              "risk_changes": 1,
+              "choices_changed": 0,
+              "same_choice_margin_changed": 3,
+              "mean_margin_delta": 0.005047
+            }
+          }
+        }
+      }
+    },
+    "reversing": {
+      "steps": 133,
+      "score": -5.009,
+      "damage": 3.0,
+      "reason": "death",
+      "remaining_s": 50.09,
+      "actual": {
+        "entropy_nats": 0.6931189141395071,
+        "dominant": 0.5037593984962406,
+        "changes": 132,
+        "pinned": 0.0,
+        "peak_stop": 0,
+        "long_steps": 0,
+        "stop_hits": 0,
+        "long_hits": 0,
+        "hits": 6
+      },
+      "copy_matches": 0,
+      "ppo": {
+        "matches": 0,
+        "keep": 105,
+        "blocked": 0,
+        "still_pushing": 0,
+        "substituted_keep": 876,
+        "all": {
+          "n": 133,
+          "stops": 27,
+          "mean_stop_margin": -2.011273,
+          "removed": {
+            "bullets": {
+              "risk_changes": 58,
+              "choices_changed": 16,
+              "same_choice_margin_changed": 80,
+              "mean_margin_delta": 0.232992
+            },
+            "enemies": {
+              "risk_changes": 86,
+              "choices_changed": 27,
+              "same_choice_margin_changed": 106,
+              "mean_margin_delta": 0.096534
+            }
+          }
+        }
+      },
+      "learned": {
+        "matches": 0,
+        "keep": 92,
+        "blocked": 0,
+        "still_pushing": 0,
+        "substituted_keep": 884,
+        "all": {
+          "n": 133,
+          "stops": 40,
+          "mean_stop_margin": -2.07261,
+          "removed": {
+            "bullets": {
+              "risk_changes": 58,
+              "choices_changed": 27,
+              "same_choice_margin_changed": 65,
+              "mean_margin_delta": 0.496046
+            },
+            "enemies": {
+              "risk_changes": 86,
+              "choices_changed": 40,
+              "same_choice_margin_changed": 93,
+              "mean_margin_delta": -0.073764
+            }
+          }
+        }
+      }
+    },
+    "square": {
+      "steps": 255,
+      "score": -4.081,
+      "damage": 3.0,
+      "reason": "death",
+      "remaining_s": 40.81,
+      "actual": {
+        "entropy_nats": 1.3833859145761727,
+        "dominant": 0.2823529411764706,
+        "changes": 21,
+        "pinned": 0.0,
+        "peak_stop": 0,
+        "long_steps": 0,
+        "stop_hits": 0,
+        "long_hits": 0,
+        "hits": 6
+      },
+      "copy_matches": 233,
+      "ppo": {
+        "matches": 199,
+        "keep": 218,
+        "blocked": 0,
+        "still_pushing": 0,
+        "substituted_keep": 1596,
+        "all": {
+          "n": 255,
+          "stops": 18,
+          "mean_stop_margin": -2.117585,
+          "removed": {
+            "bullets": {
+              "risk_changes": 109,
+              "choices_changed": 15,
+              "same_choice_margin_changed": 162,
+              "mean_margin_delta": 0.127687
+            },
+            "enemies": {
+              "risk_changes": 182,
+              "choices_changed": 74,
+              "same_choice_margin_changed": 181,
+              "mean_margin_delta": 0.90363
+            }
+          }
+        }
+      },
+      "learned": {
+        "matches": 205,
+        "keep": 224,
+        "blocked": 0,
+        "still_pushing": 0,
+        "substituted_keep": 1513,
+        "all": {
+          "n": 255,
+          "stops": 25,
+          "mean_stop_margin": -1.780244,
+          "removed": {
+            "bullets": {
+              "risk_changes": 109,
+              "choices_changed": 19,
+              "same_choice_margin_changed": 152,
+              "mean_margin_delta": 0.256375
+            },
+            "enemies": {
+              "risk_changes": 182,
+              "choices_changed": 69,
+              "same_choice_margin_changed": 180,
+              "mean_margin_delta": 0.785506
+            }
+          }
+        }
+      }
+    },
+    "det": {
+      "steps": 353,
+      "score": -3.346,
+      "damage": 3.0,
+      "reason": "death",
+      "remaining_s": 33.46,
+      "actual": {
+        "entropy_nats": 1.4462112759480954,
+        "dominant": 0.603399433427762,
+        "changes": 20,
+        "pinned": 0.0,
+        "peak_stop": 100,
+        "long_steps": 167,
+        "stop_hits": 6,
+        "long_hits": 5,
+        "hits": 6
+      },
+      "copy_matches": 332,
+      "ppo": {
+        "matches": 353,
+        "keep": 332,
+        "blocked": 0,
+        "still_pushing": 0,
+        "substituted_keep": 2278,
+        "all": {
+          "n": 353,
+          "stops": 213,
+          "mean_stop_margin": 0.568417,
+          "removed": {
+            "bullets": {
+              "risk_changes": 205,
+              "choices_changed": 11,
+              "same_choice_margin_changed": 261,
+              "mean_margin_delta": 0.43019
+            },
+            "enemies": {
+              "risk_changes": 34,
+              "choices_changed": 14,
+              "same_choice_margin_changed": 236,
+              "mean_margin_delta": -0.063328
+            }
+          }
+        },
+        "run": {
+          "n": 100,
+          "stops": 100,
+          "mean_stop_margin": 2.296079,
+          "removed": {
+            "bullets": {
+              "risk_changes": 74,
+              "choices_changed": 1,
+              "same_choice_margin_changed": 94,
+              "mean_margin_delta": 0.933031
+            },
+            "enemies": {
+              "risk_changes": 0,
+              "choices_changed": 2,
+              "same_choice_margin_changed": 98,
+              "mean_margin_delta": -0.149311
+            }
+          }
+        },
+        "contact": {
+          "n": 25,
+          "stops": 25,
+          "mean_stop_margin": 0.912815,
+          "removed": {
+            "bullets": {
+              "risk_changes": 25,
+              "choices_changed": 0,
+              "same_choice_margin_changed": 25,
+              "mean_margin_delta": 1.517165
+            },
+            "enemies": {
+              "risk_changes": 0,
+              "choices_changed": 1,
+              "same_choice_margin_changed": 24,
+              "mean_margin_delta": -0.104716
+            }
+          }
+        },
+        "clear": {
+          "n": 21,
+          "stops": 21,
+          "mean_stop_margin": 1.75089,
+          "removed": {
+            "bullets": {
+              "risk_changes": 8,
+              "choices_changed": 1,
+              "same_choice_margin_changed": 15,
+              "mean_margin_delta": 0.488537
+            },
+            "enemies": {
+              "risk_changes": 0,
+              "choices_changed": 1,
+              "same_choice_margin_changed": 20,
+              "mean_margin_delta": -0.218437
+            }
+          }
+        }
+      },
+      "learned": {
+        "matches": 334,
+        "keep": 321,
+        "blocked": 0,
+        "still_pushing": 0,
+        "substituted_keep": 2119,
+        "all": {
+          "n": 353,
+          "stops": 211,
+          "mean_stop_margin": 0.474989,
+          "removed": {
+            "bullets": {
+              "risk_changes": 205,
+              "choices_changed": 19,
+              "same_choice_margin_changed": 246,
+              "mean_margin_delta": 0.507951
+            },
+            "enemies": {
+              "risk_changes": 34,
+              "choices_changed": 27,
+              "same_choice_margin_changed": 152,
+              "mean_margin_delta": -0.091462
+            }
+          }
+        },
+        "run": {
+          "n": 100,
+          "stops": 94,
+          "mean_stop_margin": 1.9665,
+          "removed": {
+            "bullets": {
+              "risk_changes": 74,
+              "choices_changed": 7,
+              "same_choice_margin_changed": 88,
+              "mean_margin_delta": 0.974043
+            },
+            "enemies": {
+              "risk_changes": 0,
+              "choices_changed": 7,
+              "same_choice_margin_changed": 67,
+              "mean_margin_delta": -0.152224
+            }
+          }
+        },
+        "contact": {
+          "n": 25,
+          "stops": 19,
+          "mean_stop_margin": 0.519371,
+          "removed": {
+            "bullets": {
+              "risk_changes": 25,
+              "choices_changed": 6,
+              "same_choice_margin_changed": 19,
+              "mean_margin_delta": 1.765447
+            },
+            "enemies": {
+              "risk_changes": 0,
+              "choices_changed": 6,
+              "same_choice_margin_changed": 9,
+              "mean_margin_delta": -0.107657
+            }
+          }
+        },
+        "clear": {
+          "n": 21,
+          "stops": 21,
+          "mean_stop_margin": 1.457859,
+          "removed": {
+            "bullets": {
+              "risk_changes": 8,
+              "choices_changed": 1,
+              "same_choice_margin_changed": 15,
+              "mean_margin_delta": 0.514291
+            },
+            "enemies": {
+              "risk_changes": 0,
+              "choices_changed": 1,
+              "same_choice_margin_changed": 17,
+              "mean_margin_delta": -0.213281
+            }
+          }
+        }
+      }
+    },
+    "sampled": {
+      "steps": 797,
+      "score": 4.5,
+      "damage": 1.5,
+      "reason": "timeout",
+      "remaining_s": 0.0,
+      "actual": {
+        "entropy_nats": 2.051079539864529,
+        "dominant": 0.30112923462986196,
+        "changes": 349,
+        "pinned": 0.005018820577164366,
+        "peak_stop": 16,
+        "long_steps": 17,
+        "stop_hits": 1,
+        "long_hits": 0,
+        "hits": 3
+      },
+      "copy_matches": 447,
+      "ppo": {
+        "matches": 465,
+        "keep": 720,
+        "blocked": 0,
+        "still_pushing": 0,
+        "substituted_keep": 4492,
+        "all": {
+          "n": 797,
+          "stops": 277,
+          "mean_stop_margin": -0.452901,
+          "removed": {
+            "bullets": {
+              "risk_changes": 569,
+              "choices_changed": 55,
+              "same_choice_margin_changed": 650,
+              "mean_margin_delta": 0.28666
+            },
+            "enemies": {
+              "risk_changes": 97,
+              "choices_changed": 17,
+              "same_choice_margin_changed": 365,
+              "mean_margin_delta": 0.051026
+            }
+          }
+        }
+      },
+      "learned": {
+        "matches": 456,
+        "keep": 704,
+        "blocked": 0,
+        "still_pushing": 0,
+        "substituted_keep": 4329,
+        "all": {
+          "n": 797,
+          "stops": 282,
+          "mean_stop_margin": -0.489794,
+          "removed": {
+            "bullets": {
+              "risk_changes": 569,
+              "choices_changed": 62,
+              "same_choice_margin_changed": 629,
+              "mean_margin_delta": 0.280689
+            },
+            "enemies": {
+              "risk_changes": 97,
+              "choices_changed": 18,
+              "same_choice_margin_changed": 233,
+              "mean_margin_delta": 0.065403
+            }
+          }
+        }
+      }
+    }
+  },
+  "allow_training": false
+}
