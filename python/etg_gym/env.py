@@ -150,12 +150,14 @@ class EtgGymEnv(gym.Env):
         max_episode_seconds: float = 60.0,
         timeout: float = 5.0,
         obs_version: str = "v2",
+        strict_arena_reset: bool = False,
     ) -> None:
         super().__init__()
         self.host = host
         self.port = port
         self.max_episode_seconds = float(max_episode_seconds)
         self.timeout = float(timeout)
+        self.strict_arena_reset = strict_arena_reset
         if obs_version not in obs_pack.OBS_VERSIONS:
             raise ValueError(f"unknown obs_version: {obs_version!r}")
         # ADR-075: obs schema selector ("v2" archived default, "v3" relative-position).
@@ -292,16 +294,12 @@ class EtgGymEnv(gym.Env):
     # ------------------------------------------------------------------
     # Gym API
     # ------------------------------------------------------------------
-    def reset(self, *, seed: int | None = None, options: dict | None = None):
-        super().reset(seed=seed)
-        self._ensure_connected()
-
+    def _request_reset(self, deadline: float) -> dict[str, Any]:
         request = self.client.send_action(
             move=0, aim=0, shoot=0, roll=0, reload_=0, interact=0, reset=1,
             human=1 if self.human_teleop else 0,
             takeover=1 if self.human_takeover else 0,
         )
-        deadline = time.monotonic() + self.timeout
         raw: dict[str, Any] | None = None
         while time.monotonic() < deadline:
             raw = self._sanitize_raw(self._recv_obs())
@@ -310,11 +308,47 @@ class EtgGymEnv(gym.Env):
 
         if raw is None or int(raw.get("reset_ack_seq", -1)) < int(request["seq"]):
             raise RuntimeError("timed out waiting for C# reset acknowledgement")
+        if self.strict_arena_reset and (
+            raw["reset_ack_seq"] != request["seq"] or raw.get("last_action_seq") != request["seq"]
+        ):
+            raise RuntimeError("Unexpected action or acknowledgement during arena reset")
         if not bool(raw.get("reset_ok", False)):
             raise RuntimeError(
                 "C# soft reset failed; ensure the game is in the fixed 1-1 arena "
                 "and the plugin has DeathGuard/SoftReset available"
             )
+        return raw
+
+    def _arena_start(self, raw: dict[str, Any], deadline: float) -> tuple[dict[str, Any], float]:
+        # ADR-092: healing does not stop the game's post-hit coroutine. Let it
+        # finish outside the episode, then discard the advanced enemy state.
+        wait = 0.
+        if raw["player"].get("invuln") is True:
+            while time.monotonic() < deadline:
+                frame = self._sanitize_raw(self._recv_obs())
+                if frame["player"].get("invuln") is False:
+                    wait = float(frame["time"]) - float(raw["time"])
+                    if wait <= 0 or frame.get("last_action_seq") != raw["reset_ack_seq"]:
+                        raise RuntimeError("Invalid observation during reset wait")
+                    raw = self._request_reset(deadline)
+                    break
+            else:
+                raise RuntimeError("Timed out waiting for post-hit invulnerability to end")
+
+        p, room, shots = raw["player"], raw["room"], raw["projectiles"]
+        if not (p.get("invuln") is False and p.get("rolling") is False
+                and p["hp"] == p["max_hp"] == 3 and room["fixed"] and room["escape_count"] == 0
+                and len(room["enemies"]) == 3 and shots["count"] == 0 and not shots["items"]):
+            raise RuntimeError("Invalid fixed arena start after soft reset")
+        return raw, wait
+
+    def reset(self, *, seed: int | None = None, options: dict | None = None):
+        super().reset(seed=seed)
+        self._ensure_connected()
+        deadline = time.monotonic() + self.timeout
+        raw = self._request_reset(deadline)
+        if self.strict_arena_reset:
+            raw, wait = self._arena_start(raw, deadline)
 
         self._start_time = float(raw.get("time", 0.0))
         self._prev_game_time = self._start_time
@@ -336,12 +370,15 @@ class EtgGymEnv(gym.Env):
         self._start_death_count = int((raw.get("events") or {}).get("death_count", 0))
         self.dt_clipped_steps = 0
         self._last_obs = raw
-        return self._pack_obs(raw), self._info(
+        info = self._info(
             raw, dt=0.0, dt_clipped=False, death_delta=0, near_miss=0,
             episode_reason="reset", dt_clipped_steps=self.dt_clipped_steps,
             nonfinite_obs_fields=self.nonfinite_obs_fields,
             nonfinite_obs_fields_step=self.nonfinite_obs_fields_step,
         )
+        if self.strict_arena_reset:
+            info["reset_wait_s"] = wait
+        return self._pack_obs(raw), info
 
     def step(self, action):
         action = np.asarray(action, dtype=np.int64)

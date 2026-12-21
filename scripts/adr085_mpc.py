@@ -45,7 +45,7 @@ class Arena(gym.Env):
     def reset(self, *, seed=None, options=None):
         super().reset(seed=seed)
         if self.base is None:
-            self.base = EtgGymEnv()
+            self.base = EtgGymEnv(strict_arena_reset=True)
             self.game = DemoAActionWrapper(self.base, roll_enabled=False, move_only=True)
         _, info = self.game.reset()
         self.previous, self.age = 0, 0.

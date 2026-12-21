@@ -1,5 +1,6 @@
 """Frozen, no-training probe of the actual ADR-085 PPO environment."""
 import argparse
+from itertools import groupby
 import json
 from pathlib import Path
 
@@ -84,6 +85,23 @@ def is_pinned(raw, displacement):
     return min(x, y, 20-x, 20-y) < 2.2 and displacement < .05
 
 
+def longest_stop(rows):
+    """Report a local failure even when whole-episode action entropy is high."""
+    runs = (list(group) for action, group in groupby(
+        range(1, len(rows)), key=lambda i: rows[i]["action"]) if action == 0)
+    run = max(runs, key=len, default=[])
+    if not run:
+        return None
+    hits = [i for i in run if rows[i]["info"]["damage_taken"] > 0]
+    return dict(first=run[0], last=run[-1], steps=len(run),
+                seconds=round(sum(rows[i]["info"]["dt"] for i in run), 4),
+                damage=sum(rows[i]["info"]["damage_taken"] for i in run),
+                death=rows[run[-1]]["terminated"],
+                # The policy chooses step i from the observation at i - 1.
+                hits=[dict(step=i, stop_cost=rows[i-1]["obs"][0][0],
+                           best_move_cost=min(o[0] for o in rows[i-1]["obs"][1:])) for i in hits])
+
+
 def verify(mode, file, model):
     with file.open(encoding="utf8") as stream:
         rows = [json.loads(line) for line in stream]
@@ -164,6 +182,7 @@ def verify(mode, file, model):
         assert len(onset) == 16 and min(onset) > 0 and current < lag
         result.update(min_onset=min(onset), current_error=float(current), previous_error=float(lag))
     if mode in ("det", "sampled"):
+        result["longest_stop"] = longest_stop(rows)
         x = np.stack(inputs[:-1])
         choice = model.predict(x, deterministic=True)[0]
         if mode == "det":
@@ -237,7 +256,7 @@ def audit(out):
     gates = dict(boundaries=live["idle"]["reason"] == "death" and det["reason"] == "timeout"
                  and live["sampled"]["reason"] == "timeout",
                  risk=bool(det["changed_without_risk"] and det["bullet_effect"] and det["enemy_effect"]),
-                 reset_consistent=len({e["reset_invuln"] for e in live.values()}) == 1,
+                 reset_consistent=all(not e["reset_invuln"] for e in live.values()),
                  blind_checked=all(m in live and live[m]["reason"] == "death" for m in BLIND),
                  diversity=all(e["changes"] > 0 for e in historical["det"]["episodes"] + [det]),
                  ranking=all(g["worse_scores_more"] == 0 for g in historical.values()))
