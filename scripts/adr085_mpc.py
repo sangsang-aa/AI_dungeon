@@ -1,6 +1,7 @@
 """Offline paired BC comparison, then optional real-game PPO calibration and eval."""
 from pathlib import Path
 import argparse
+import hashlib
 import json
 import sys
 import time
@@ -162,10 +163,21 @@ def offline(variants):
     save("offline.json", evidence)
 
 
-def live(evaluate_only=False, variant="ppo"):
+@torch.inference_mode()
+def sample_tempered(policy, obs, temperature):
+    policy.set_training_mode(False)
+    x, _ = policy.obs_to_tensor(obs)
+    logits = policy.get_distribution(x).distribution.logits
+    return torch.distributions.Categorical(logits=logits / temperature).sample().item()
+
+
+def live(evaluate_only=False, variant="ppo", temperature=None):
     import statistics
     from etg_gym.telemetry import pack_step
 
+    if temperature is not None and (not evaluate_only or variant != "ppo"
+                                    or not 0 < temperature <= 1):
+        raise ValueError("Temperature requires frozen PPO and 0 < T <= 1")
     if not evaluate_only and variant != "ppo":
         raise ValueError("Ablations require --evaluate")
     env = Arena(predictive=variant != "control")
@@ -175,6 +187,10 @@ def live(evaluate_only=False, variant="ppo"):
         raise FileNotFoundError(checkpoint)
     if (OUT / "eval.json").exists():
         raise FileExistsError("Preserving evaluation")
+    if temperature is not None:
+        digest = hashlib.sha256(checkpoint.read_bytes()).hexdigest()
+        if digest != "fa5391e029223ed33f010f110486dc19404c1d2ee3c127e458235f0265922a92":
+            raise ValueError("Expected the archived ADR-085 PPO")
     model = PPO.load(checkpoint if checkpoint.exists() else OUT / "mpc.zip",
                      env=env, device="cpu")
     try:
@@ -194,23 +210,32 @@ def live(evaluate_only=False, variant="ppo"):
         session.mkdir()
         episodes = []
         for i in range(20):
-            det = i%2 == 0
+            det = temperature is None and i%2 == 0
             x, _ = env.reset()
+            if i == 0:
+                connection = env.base.client.sock
             duration = damage = 0.
             switches = 0
             last = None
             with (session / f"episode_{i+1:04d}.jsonl").open("x", encoding="utf8") as f:
                 for step in range(2000):
-                    action, _ = model.predict(x, deterministic=det)
-                    a = int(action)
+                    if temperature is None:
+                        action, _ = model.predict(x, deterministic=det)
+                        a = int(action)
+                    else:
+                        a = sample_tempered(model.policy, x, temperature)
                     switches += int(last is not None and last != a)
                     last = a
                     x, reward, ended, timeout, info = env.step(a)
+                    if connection is None or env.base.client.sock is not connection:
+                        raise ConnectionError("Socket changed during evaluation")
                     duration += info["dt"]
                     damage += info["damage_taken"]
                     assert info["fixed"] and info["escape_count"]==0 and not info["effective_roll"]
                     row = pack_step(env.base.last_raw_obs, [a,0], reward, info, i+1, "step",
                                     run_kind="eval")
+                    if temperature is not None:
+                        row["info"].update(dt=info["dt"], damage_taken=info["damage_taken"])
                     f.write(json.dumps(row, separators=(",",":"))+"\n")
                     if ended or timeout:
                         break
@@ -224,8 +249,12 @@ def live(evaluate_only=False, variant="ppo"):
         out = dict(session=session.name, episodes=episodes, reconnects=0,
                    variant=variant, predictive=env.predictive, seed=SEED, fixed_penalty=fixed_penalty,
                    nonfinite=env.base.nonfinite_obs_fields)
+        if temperature is not None:
+            out.update(temperature=temperature, checkpoint_sha256=digest)
         for det, key in [(True,"det"),(False,"sampled")]:
             group = [r for r in episodes if r["deterministic"]==det]
+            if not group:
+                continue
             times = [r["survival_s"] for r in group]
             out[key] = dict(mean=statistics.mean(times), median=statistics.median(times),
                             mean_damage=statistics.mean(r["damage"] for r in group),
@@ -243,17 +272,22 @@ if __name__ == "__main__":
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--live", action="store_true")
     modes.add_argument("--evaluate", action="store_true")
+    modes.add_argument("--temperature", type=float, help="Evaluate frozen ADR-085 PPO for 20 sampled games")
     modes.add_argument("--ablation", action="store_true",
                        help="Evaluate the two frozen pre-PPO checkpoints in sequence")
     parser.add_argument("--learned-risk", action="store_true",
                         help="ADR-087: train BC without the fixed penalty, or reload it with --evaluate")
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
-    if args.learned_risk and (args.live or args.ablation):
+    if args.learned_risk and (args.live or args.ablation or args.temperature is not None):
         parser.error("--learned-risk supports only offline training or --evaluate")
+    if args.temperature is not None:
+        OUT = ROOT / "artifacts/adr088_temperature"
     OUT = args.out or (LEARNED_OUT if args.learned_risk else OUT)
     OUT.mkdir(exist_ok=True, parents=True)
-    if args.ablation:
+    if args.temperature is not None:
+        live(evaluate_only=True, temperature=args.temperature)
+    elif args.ablation:
         root = OUT
         for variant in ("mpc", "control"):
             OUT = root / variant
