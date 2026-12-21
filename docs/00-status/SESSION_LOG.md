@@ -1542,3 +1542,8 @@
 - 按用户要求把此前出现的问题整理为 `docs/30-reports/known-issues.md`：根因（规则示范时序错位→ADR-084 修复；ADR-061 威胁恒零→ADR-062 A′ 修复；ADR-070 速度捷径；奖励排序倒挂）、ADR-079~082 程序 bug 表（B1~B9）、文档/判断失误（步数、锚点、归因走偏）、环境问题、保留近似（ETA/sealed/time 等）与修复前后结果对照。
 - 复核最新数据：`verify_adr086.py --temperature-run artifacts/adr088_temperature` 与 `adr089_restart.py` 复算一致，27 项单测通过；工作区仅 `.workbuddy/` 未跟踪。
 - 同步 `docs/README.md` 30-reports 索引与 `STATE.md` 已知问题/坑入口；不改代码/证据/判据。
+
+## 2026-12-21 用户观看：ADR-088 温度 0.55 配置 5 局演示
+- 为满足“开5局我看看效果”，给 `scripts/adr085_mpc.py` 的 `--temperature` 增加 `--episodes` 参数（默认 20 不变；仅演示用，原 20 局证据未动）；修正首版参数名 `episodes` 与函数内列表重名的 TypeError（失败日志 `run_failed_episodes_shadow.log` 另存）。
+- 5 局实机（`artifacts/adr088_temperature_demo5/`，温度 0.55，种子 20261221，仅移动禁翻滚）：5/5 满时 60s，失血 1.0/0.0/1.0/1.0/1.5（平均 0.9），切换 3.13 次/s（真人 3.05）；`run.log`、`eval.json`、5 份 episode 回放已落盘。
+- 27 项单测通过；未改奖励/obs/判据，未覆盖 ADR-088 原证据。

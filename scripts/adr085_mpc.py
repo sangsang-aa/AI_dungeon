@@ -171,7 +171,7 @@ def sample_tempered(policy, obs, temperature):
     return torch.distributions.Categorical(logits=logits / temperature).sample().item()
 
 
-def live(evaluate_only=False, variant="ppo", temperature=None):
+def live(evaluate_only=False, variant="ppo", temperature=None, episode_count=20):
     import statistics
     from etg_gym.telemetry import pack_step
 
@@ -209,7 +209,7 @@ def live(evaluate_only=False, variant="ppo", temperature=None):
         session = OUT / ("eval_" + str(time.time_ns()))
         session.mkdir()
         episodes = []
-        for i in range(20):
+        for i in range(episode_count):
             det = temperature is None and i%2 == 0
             x, _ = env.reset()
             if i == 0:
@@ -278,7 +278,13 @@ if __name__ == "__main__":
     parser.add_argument("--learned-risk", action="store_true",
                         help="ADR-087: train BC without the fixed penalty, or reload it with --evaluate")
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--episodes", type=int, default=20,
+                        help="episode count for --temperature (default 20; demos only)")
     args = parser.parse_args()
+    if args.episodes < 1:
+        parser.error("--episodes must be >= 1")
+    if args.temperature is None and args.episodes != 20:
+        parser.error("--episodes only applies to --temperature")
     if args.learned_risk and (args.live or args.ablation or args.temperature is not None):
         parser.error("--learned-risk supports only offline training or --evaluate")
     if args.temperature is not None:
@@ -286,7 +292,7 @@ if __name__ == "__main__":
     OUT = args.out or (LEARNED_OUT if args.learned_risk else OUT)
     OUT.mkdir(exist_ok=True, parents=True)
     if args.temperature is not None:
-        live(evaluate_only=True, temperature=args.temperature)
+        live(evaluate_only=True, temperature=args.temperature, episode_count=args.episodes)
     elif args.ablation:
         root = OUT
         for variant in ("mpc", "control"):
