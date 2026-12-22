@@ -66,7 +66,7 @@ def decision(model, x, det):
     return a.item(), value.item(), logp.item()
 
 
-def collect(folder, name, env, model, seed, det=False, connection=None):
+def collect(folder, name, env, model, seed, det=False, connection=None, monitor=None):
     client = env.env.base.client
     rows = []
     model.policy.set_training_mode(False)
@@ -89,11 +89,13 @@ def collect(folder, name, env, model, seed, det=False, connection=None):
                 rows.append(dict(action=a, value=value, logp=logp, raw=raw, obs=x.tolist(),
                                  reward=reward, info=info, seq=client.seq, terminated=done,
                                  truncated=trunc))
+                if monitor and i:
+                    monitor(a, info)
                 if done:
                     return rows
             raise RuntimeError("Missing episode boundary")
     except Exception as exc:
-        save_json(folder / "failure.json", dict(name=name, step=len(rows), action=a,
+        save_json(folder / "failure.json", dict(name=name, step=i, action=a,
                   requested=client.seq, error=repr(exc), raw=env.env.base.last_raw_obs))
         raise
     finally:
