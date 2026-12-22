@@ -1,0 +1,664 @@
+{
+  "seed": 20261221,
+  "sha256": "2a800a6af7735a23922325d0e3a501491d55095752f2c731ac8cff68968c3ae0",
+  "stats": {
+    "entropy_nats": 1.6654542438700226,
+    "dominant": 0.5256257449344458,
+    "changes": 87,
+    "pinned": 0.0,
+    "peak_stop": 22,
+    "long_steps": 192,
+    "stop_hits": 0,
+    "long_hits": 0,
+    "hits": 0,
+    "steps": 839,
+    "reason": "timeout",
+    "seconds": 60.0,
+    "score": 6.0,
+    "damage": 0.0,
+    "reset_wait_s": 0.0,
+    "switches_s": 1.45,
+    "peak_stop_hits": 0,
+    "changed_without_risk": 85,
+    "failed": []
+  },
+  "wire": {
+    "steps": 839,
+    "read_to_send_ms_p95": 3.3513,
+    "read_to_send_ms_max": 4.6778,
+    "send_ms_max": 0.1899,
+    "pending_events": []
+  },
+  "stopped": null,
+  "passed": true,
+  "max_dt_ms": 119.0,
+  "stops": 441,
+  "starts": 43,
+  "stop_seconds": 31.333,
+  "nearest_enemy": {
+    "step": 196,
+    "center_distance": 3.2046
+  },
+  "zero_displacement_moves": 0,
+  "starts_moved": 43,
+  "reversals": [],
+  "groups": {
+    "late": {
+      "steps": 224,
+      "runs": 33,
+      "moved": 32,
+      "held": 192,
+      "hit_held": 0
+    },
+    "risk": {
+      "steps": 28,
+      "runs": 23,
+      "moved": 23,
+      "held": 5,
+      "hit_held": 0
+    },
+    "near": {
+      "steps": 0,
+      "runs": 0,
+      "moved": 0,
+      "held": 0,
+      "hit_held": 0
+    }
+  },
+  "alerts": [
+    {
+      "step": 22,
+      "prior": 21,
+      "action": 5,
+      "bullet": 5,
+      "enemy": null
+    },
+    {
+      "step": 58,
+      "prior": 11,
+      "action": 4,
+      "bullet": 6,
+      "enemy": null
+    },
+    {
+      "step": 125,
+      "prior": 20,
+      "action": 0,
+      "bullet": 6,
+      "enemy": null
+    },
+    {
+      "step": 126,
+      "prior": 21,
+      "action": 0,
+      "bullet": 5,
+      "enemy": null
+    },
+    {
+      "step": 127,
+      "prior": 22,
+      "action": 5,
+      "bullet": 4,
+      "enemy": null
+    },
+    {
+      "step": 165,
+      "prior": 7,
+      "action": 4,
+      "bullet": 6,
+      "enemy": null
+    },
+    {
+      "step": 211,
+      "prior": 8,
+      "action": 0,
+      "bullet": 6,
+      "enemy": null
+    },
+    {
+      "step": 212,
+      "prior": 9,
+      "action": 0,
+      "bullet": 5,
+      "enemy": null
+    },
+    {
+      "step": 213,
+      "prior": 10,
+      "action": 5,
+      "bullet": 4,
+      "enemy": null
+    },
+    {
+      "step": 260,
+      "prior": 13,
+      "action": 3,
+      "bullet": 6,
+      "enemy": null
+    },
+    {
+      "step": 287,
+      "prior": 15,
+      "action": 2,
+      "bullet": 6,
+      "enemy": null
+    },
+    {
+      "step": 327,
+      "prior": 7,
+      "action": 2,
+      "bullet": 6,
+      "enemy": null
+    },
+    {
+      "step": 379,
+      "prior": 6,
+      "action": 4,
+      "bullet": 4,
+      "enemy": null
+    },
+    {
+      "step": 390,
+      "prior": 7,
+      "action": 8,
+      "bullet": 6,
+      "enemy": null
+    },
+    {
+      "step": 401,
+      "prior": 6,
+      "action": 7,
+      "bullet": 4,
+      "enemy": null
+    },
+    {
+      "step": 463,
+      "prior": 13,
+      "action": 4,
+      "bullet": 6,
+      "enemy": null
+    },
+    {
+      "step": 542,
+      "prior": 15,
+      "action": 6,
+      "bullet": 6,
+      "enemy": null
+    },
+    {
+      "step": 564,
+      "prior": 13,
+      "action": 2,
+      "bullet": 6,
+      "enemy": null
+    },
+    {
+      "step": 591,
+      "prior": 18,
+      "action": 6,
+      "bullet": 6,
+      "enemy": null
+    },
+    {
+      "step": 616,
+      "prior": 18,
+      "action": 7,
+      "bullet": 6,
+      "enemy": null
+    },
+    {
+      "step": 637,
+      "prior": 6,
+      "action": 8,
+      "bullet": 5,
+      "enemy": null
+    },
+    {
+      "step": 667,
+      "prior": 7,
+      "action": 5,
+      "bullet": 6,
+      "enemy": null
+    },
+    {
+      "step": 690,
+      "prior": 14,
+      "action": 1,
+      "bullet": 6,
+      "enemy": null
+    },
+    {
+      "step": 714,
+      "prior": 15,
+      "action": 5,
+      "bullet": 6,
+      "enemy": null
+    },
+    {
+      "step": 737,
+      "prior": 13,
+      "action": 1,
+      "bullet": 6,
+      "enemy": null
+    },
+    {
+      "step": 771,
+      "prior": 11,
+      "action": 6,
+      "bullet": 6,
+      "enemy": null
+    },
+    {
+      "step": 791,
+      "prior": 9,
+      "action": 0,
+      "bullet": 6,
+      "enemy": null
+    },
+    {
+      "step": 792,
+      "prior": 10,
+      "action": 2,
+      "bullet": 5,
+      "enemy": null
+    }
+  ],
+  "runs": [
+    {
+      "first": 1,
+      "last": 21,
+      "length": 21,
+      "seconds": 1.482,
+      "restart": 22,
+      "reverse": null,
+      "displacement": 0.375
+    },
+    {
+      "first": 29,
+      "last": 39,
+      "length": 11,
+      "seconds": 0.789,
+      "restart": 40,
+      "reverse": null,
+      "displacement": 0.4419423039266639
+    },
+    {
+      "first": 47,
+      "last": 57,
+      "length": 11,
+      "seconds": 0.766,
+      "restart": 58,
+      "reverse": null,
+      "displacement": 0.4419423039266463
+    },
+    {
+      "first": 63,
+      "last": 67,
+      "length": 5,
+      "seconds": 0.355,
+      "restart": 68,
+      "reverse": null,
+      "displacement": 0.48782066376897915
+    },
+    {
+      "first": 72,
+      "last": 80,
+      "length": 9,
+      "seconds": 0.655,
+      "restart": 81,
+      "reverse": null,
+      "displacement": 0.40058582101716056
+    },
+    {
+      "first": 90,
+      "last": 94,
+      "length": 5,
+      "seconds": 0.344,
+      "restart": 95,
+      "reverse": null,
+      "displacement": 0.4005858210171703
+    },
+    {
+      "first": 105,
+      "last": 126,
+      "length": 22,
+      "seconds": 1.554,
+      "restart": 127,
+      "reverse": null,
+      "displacement": 0.4369999999999994
+    },
+    {
+      "first": 130,
+      "last": 133,
+      "length": 4,
+      "seconds": 0.301,
+      "restart": 134,
+      "reverse": null,
+      "displacement": 0.4426488450227708
+    },
+    {
+      "first": 142,
+      "last": 146,
+      "length": 5,
+      "seconds": 0.356,
+      "restart": 147,
+      "reverse": null,
+      "displacement": 0.3535533905932738
+    },
+    {
+      "first": 158,
+      "last": 164,
+      "length": 7,
+      "seconds": 0.511,
+      "restart": 165,
+      "reverse": null,
+      "displacement": 0.3998049524455736
+    },
+    {
+      "first": 180,
+      "last": 185,
+      "length": 6,
+      "seconds": 0.434,
+      "restart": 186,
+      "reverse": null,
+      "displacement": 0.4419423039266639
+    },
+    {
+      "first": 203,
+      "last": 212,
+      "length": 10,
+      "seconds": 0.7,
+      "restart": 213,
+      "reverse": null,
+      "displacement": 0.5
+    },
+    {
+      "first": 218,
+      "last": 222,
+      "length": 5,
+      "seconds": 0.334,
+      "restart": 223,
+      "reverse": null,
+      "displacement": 0.4412346314604136
+    },
+    {
+      "first": 233,
+      "last": 237,
+      "length": 5,
+      "seconds": 0.356,
+      "restart": 238,
+      "reverse": null,
+      "displacement": 0.375
+    },
+    {
+      "first": 247,
+      "last": 259,
+      "length": 13,
+      "seconds": 0.933,
+      "restart": 260,
+      "reverse": null,
+      "displacement": 0.5
+    },
+    {
+      "first": 272,
+      "last": 286,
+      "length": 15,
+      "seconds": 1.044,
+      "restart": 287,
+      "reverse": null,
+      "displacement": 0.48846084797043904
+    },
+    {
+      "first": 295,
+      "last": 311,
+      "length": 17,
+      "seconds": 1.211,
+      "restart": 312,
+      "reverse": null,
+      "displacement": 0.3998049524455736
+    },
+    {
+      "first": 320,
+      "last": 326,
+      "length": 7,
+      "seconds": 0.512,
+      "restart": 327,
+      "reverse": null,
+      "displacement": 0.4419423039266463
+    },
+    {
+      "first": 334,
+      "last": 337,
+      "length": 4,
+      "seconds": 0.29,
+      "restart": 338,
+      "reverse": null,
+      "displacement": 0.4380000000000006
+    },
+    {
+      "first": 352,
+      "last": 367,
+      "length": 16,
+      "seconds": 1.144,
+      "restart": 368,
+      "reverse": null,
+      "displacement": 0.4884608479704311
+    },
+    {
+      "first": 373,
+      "last": 378,
+      "length": 6,
+      "seconds": 0.422,
+      "restart": 379,
+      "reverse": null,
+      "displacement": 0.4005858210171689
+    },
+    {
+      "first": 383,
+      "last": 389,
+      "length": 7,
+      "seconds": 0.511,
+      "restart": 390,
+      "reverse": null,
+      "displacement": 0.40058582101716056
+    },
+    {
+      "first": 395,
+      "last": 400,
+      "length": 6,
+      "seconds": 0.434,
+      "restart": 401,
+      "reverse": null,
+      "displacement": 0.5
+    },
+    {
+      "first": 416,
+      "last": 421,
+      "length": 6,
+      "seconds": 0.433,
+      "restart": 422,
+      "reverse": null,
+      "displacement": 0.4005858210171689
+    },
+    {
+      "first": 430,
+      "last": 437,
+      "length": 8,
+      "seconds": 0.577,
+      "restart": 438,
+      "reverse": null,
+      "displacement": 0.375
+    },
+    {
+      "first": 450,
+      "last": 462,
+      "length": 13,
+      "seconds": 0.923,
+      "restart": 463,
+      "reverse": null,
+      "displacement": 0.3998049524455639
+    },
+    {
+      "first": 472,
+      "last": 482,
+      "length": 11,
+      "seconds": 0.789,
+      "restart": 483,
+      "reverse": null,
+      "displacement": 0.4005858210171703
+    },
+    {
+      "first": 490,
+      "last": 493,
+      "length": 4,
+      "seconds": 0.3,
+      "restart": 494,
+      "reverse": null,
+      "displacement": 0.4419423039266463
+    },
+    {
+      "first": 501,
+      "last": 505,
+      "length": 5,
+      "seconds": 0.377,
+      "restart": 506,
+      "reverse": null,
+      "displacement": 0.375
+    },
+    {
+      "first": 527,
+      "last": 541,
+      "length": 15,
+      "seconds": 1.045,
+      "restart": 542,
+      "reverse": null,
+      "displacement": 0.3535533905932738
+    },
+    {
+      "first": 551,
+      "last": 563,
+      "length": 13,
+      "seconds": 0.912,
+      "restart": 564,
+      "reverse": null,
+      "displacement": 0.3535533905932738
+    },
+    {
+      "first": 573,
+      "last": 590,
+      "length": 18,
+      "seconds": 1.323,
+      "restart": 591,
+      "reverse": null,
+      "displacement": 0.4419423039266639
+    },
+    {
+      "first": 598,
+      "last": 615,
+      "length": 18,
+      "seconds": 1.289,
+      "restart": 616,
+      "reverse": null,
+      "displacement": 0.375
+    },
+    {
+      "first": 631,
+      "last": 636,
+      "length": 6,
+      "seconds": 0.432,
+      "restart": 637,
+      "reverse": null,
+      "displacement": 0.4005858210171703
+    },
+    {
+      "first": 642,
+      "last": 646,
+      "length": 5,
+      "seconds": 0.366,
+      "restart": 647,
+      "reverse": null,
+      "displacement": 0.375
+    },
+    {
+      "first": 660,
+      "last": 666,
+      "length": 7,
+      "seconds": 0.5,
+      "restart": 667,
+      "reverse": null,
+      "displacement": 0.43700000000000117
+    },
+    {
+      "first": 676,
+      "last": 689,
+      "length": 14,
+      "seconds": 0.989,
+      "restart": 690,
+      "reverse": null,
+      "displacement": 0.375
+    },
+    {
+      "first": 699,
+      "last": 713,
+      "length": 15,
+      "seconds": 1.044,
+      "restart": 714,
+      "reverse": null,
+      "displacement": 0.43700000000000117
+    },
+    {
+      "first": 724,
+      "last": 736,
+      "length": 13,
+      "seconds": 0.922,
+      "restart": 737,
+      "reverse": null,
+      "displacement": 0.375
+    },
+    {
+      "first": 745,
+      "last": 748,
+      "length": 4,
+      "seconds": 0.289,
+      "restart": 749,
+      "reverse": null,
+      "displacement": 0.3535533905932738
+    },
+    {
+      "first": 760,
+      "last": 770,
+      "length": 11,
+      "seconds": 0.766,
+      "restart": 771,
+      "reverse": null,
+      "displacement": 0.4419423039266626
+    },
+    {
+      "first": 782,
+      "last": 791,
+      "length": 10,
+      "seconds": 0.712,
+      "restart": 792,
+      "reverse": null,
+      "displacement": 0.4419423039266626
+    },
+    {
+      "first": 802,
+      "last": 816,
+      "length": 15,
+      "seconds": 1.033,
+      "restart": 817,
+      "reverse": null,
+      "displacement": 0.4370000000000118
+    },
+    {
+      "first": 827,
+      "last": 839,
+      "length": 13,
+      "seconds": 0.874,
+      "restart": null,
+      "reverse": null,
+      "displacement": null
+    }
+  ]
+}
