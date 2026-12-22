@@ -1,0 +1,177 @@
+{
+  "error": "RuntimeError('Stop damage: run=9 hits=1 long_hits=2')",
+  "checkpoint": "7f23b560ce17fe8a8a5d2274fe26bb6cd1bba35737a7750a3615d145b3231ba5",
+  "wire": {
+    "steps": 596,
+    "read_to_send_ms_p95": 2.9803,
+    "read_to_send_ms_max": 3.9177,
+    "send_ms_max": 0.1978,
+    "pending_events": []
+  },
+  "stats": {
+    "entropy_nats": 1.3471132488163389,
+    "dominant": 0.6409395973154363,
+    "changes": 57,
+    "pinned": 0.0,
+    "peak_stop": 46,
+    "long_steps": 220,
+    "stop_hits": 2,
+    "long_hits": 2,
+    "hits": 2,
+    "steps": 596,
+    "reason": "running",
+    "seconds": 43.111,
+    "score": 3.3111,
+    "damage": 1.0,
+    "reset_wait_s": 0.0,
+    "switches_s": 1.3222,
+    "peak_stop_hits": 1,
+    "changed_without_risk": 49,
+    "failed": [
+      "incomplete"
+    ]
+  },
+  "max_dt_ms": 80.0,
+  "groups": {
+    "late": {
+      "steps": 242,
+      "runs": 23,
+      "moved": 22,
+      "held": 220,
+      "hit_held": 2
+    },
+    "risk": {
+      "steps": 21,
+      "runs": 15,
+      "moved": 14,
+      "held": 7,
+      "hit_held": 1
+    },
+    "near": {
+      "steps": 5,
+      "runs": 2,
+      "moved": 0,
+      "held": 5,
+      "hit_held": 1
+    }
+  },
+  "events": [
+    {
+      "step": 141,
+      "seconds": 10.145,
+      "prior": 24,
+      "near": true,
+      "loss": 0.0,
+      "bc": 0,
+      "ppo": 0,
+      "bc_stop": 0.4335062503814697,
+      "ppo_stop": 0.45338141918182373,
+      "predicted_contact": {
+        "bullet": 3,
+        "enemy": null
+      }
+    },
+    {
+      "step": 142,
+      "seconds": 10.222,
+      "prior": 25,
+      "near": true,
+      "loss": 0.0,
+      "bc": 0,
+      "ppo": 0,
+      "bc_stop": 0.42481768131256104,
+      "ppo_stop": 0.44661104679107666,
+      "predicted_contact": {
+        "bullet": 2,
+        "enemy": null
+      }
+    },
+    {
+      "step": 143,
+      "seconds": 10.295,
+      "prior": 26,
+      "near": true,
+      "loss": 0.5,
+      "bc": 0,
+      "ppo": 0,
+      "bc_stop": 0.3489883840084076,
+      "ppo_stop": 0.3643586337566376,
+      "predicted_contact": {
+        "bullet": 1,
+        "enemy": null
+      }
+    },
+    {
+      "step": 594,
+      "seconds": 42.962,
+      "prior": 6,
+      "near": true,
+      "loss": 0.0,
+      "bc": 0,
+      "ppo": 0,
+      "bc_stop": 0.3769242763519287,
+      "ppo_stop": 0.3705097436904907,
+      "predicted_contact": {
+        "bullet": 3,
+        "enemy": null
+      }
+    },
+    {
+      "step": 595,
+      "seconds": 43.039,
+      "prior": 7,
+      "near": true,
+      "loss": 0.0,
+      "bc": 0,
+      "ppo": 0,
+      "bc_stop": 0.5040438175201416,
+      "ppo_stop": 0.5123140811920166,
+      "predicted_contact": {
+        "bullet": 2,
+        "enemy": null
+      }
+    },
+    {
+      "step": 596,
+      "seconds": 43.111,
+      "prior": 8,
+      "near": false,
+      "loss": 0.5,
+      "bc": 0,
+      "ppo": 0,
+      "bc_stop": 0.5507897734642029,
+      "ppo_stop": 0.5716762542724609,
+      "predicted_contact": {
+        "bullet": 1,
+        "enemy": null
+      }
+    }
+  ],
+  "changed_steps": [
+    402,
+    452,
+    489,
+    496,
+    501
+  ],
+  "hit_runs": [
+    {
+      "first": 117,
+      "last": 162,
+      "length": 46,
+      "seconds": 3.361,
+      "restart": 163,
+      "reverse": null,
+      "displacement": 0.40058582101716056
+    },
+    {
+      "first": 588,
+      "last": 596,
+      "length": 9,
+      "seconds": 0.649,
+      "restart": null,
+      "reverse": null,
+      "displacement": null
+    }
+  ]
+}

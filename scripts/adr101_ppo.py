@@ -68,7 +68,7 @@ def human(model, data):
     return restart_metrics(pred, prev, y)
 
 
-def update(model, buf, checkpoint):
+def update(model, buf, checkpoint, *, preserve_shuffle=False):
     if not buf.full or buf.buffer_size < 2:
         raise ValueError("Incomplete rollout")
     start = perf_counter()
@@ -99,7 +99,14 @@ def update(model, buf, checkpoint):
         if kl > .03:
             raise RuntimeError(f"Policy KL too high: {kl}")
         model.save(checkpoint)
-        restored = PPO.load(checkpoint, device="cpu")
+        # Loading a checkpoint reseeds NumPy. Preserve the ongoing minibatch
+        # stream for new runs, while leaving ADR-101 replay unchanged.
+        shuffle = np.random.get_state() if preserve_shuffle else None
+        try:
+            restored = PPO.load(checkpoint, device="cpu")
+        finally:
+            if shuffle is not None:
+                np.random.set_state(shuffle)
         assert restored.num_timesteps == model.num_timesteps
         assert not restored.policy.pi_features_extractor.fixed_penalty
         for k, v in p.state_dict().items():
