@@ -1,0 +1,3732 @@
+{
+  "seed": 20261221,
+  "plan": {
+    "permutations_sha256": "c9483d3d4e4418b98eb9abb981a4b7e376dbea962cad63d06b901e3dba5d5d27",
+    "epochs": 20,
+    "updates_per_model": 1360,
+    "batch_size": 128,
+    "last_batch": 18,
+    "zero_weight_uses": 4120,
+    "affected_batches": 1281,
+    "max_zero_in_batch": 11
+  },
+  "train_sha256": "79e0f8f929be8db59151371397f0f950006b9595a1dcc9e03aacfae6a3079adc",
+  "models": {
+    "single": "69e314a7762e93ec89229650e26481ac1c0ec5c3fc0c682b2fe3ee81bffdb25d",
+    "multi": "86f5e0629543b9a4444608253cb2aee8fc3dd92e1d83c8455750d842b7d9ffa1",
+    "rhythm": "6e17ea0c998e8e21d1f5c4c03bd3e26c5da58c0dca208832e7a095b83bf86bf6"
+  },
+  "age_quarters": {
+    "recorded": 4,
+    "compressed": 3,
+    "stretched": 5,
+    "missing": null
+  },
+  "results": {
+    "single": {
+      "metrics": {
+        "rates": {
+          "keep_moving": 78.7626,
+          "stay": 93.733214,
+          "start_risk": 96.363636,
+          "feasible_risk": 92.718447,
+          "feasible_starts": 93.548387,
+          "urgent_start": 100.0,
+          "moving_to_stop": 0.590893
+        },
+        "exact": 3113,
+        "missed": 2,
+        "same_start_direction": 11,
+        "moved_while_human_waited": 24,
+        "groups": {
+          "hold_move": {
+            "n": 2635,
+            "correct": 2117,
+            "predicted_stop": 11
+          },
+          "hold_stop": {
+            "n": 979,
+            "correct": 900,
+            "predicted_stop": 900
+          },
+          "stop_to_move": {
+            "n": 235,
+            "correct": 16,
+            "predicted_stop": 185
+          },
+          "move_to_stop": {
+            "n": 234,
+            "correct": 5,
+            "predicted_stop": 5
+          },
+          "move_to_other": {
+            "n": 284,
+            "correct": 75,
+            "predicted_stop": 1
+          }
+        },
+        "feasible_starts": 29
+      },
+      "checks": {
+        "escape": true,
+        "wait": false,
+        "moving": true,
+        "still": false,
+        "stop": false
+      },
+      "history": {
+        "summary": {
+          "control": {
+            "immediate": 15,
+            "moved": 15,
+            "feasible": 15
+          },
+          "trial": {
+            "immediate": 17,
+            "moved": 17,
+            "feasible": 17
+          }
+        },
+        "windows": [
+          {
+            "step": 22,
+            "recorded": [
+              5,
+              5,
+              5
+            ],
+            "control": {
+              "offset": 0,
+              "action": 5,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 5,
+              "feasible": true
+            }
+          },
+          {
+            "step": 46,
+            "recorded": [
+              7,
+              7,
+              7
+            ],
+            "control": {
+              "offset": 0,
+              "action": 7,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 7,
+              "feasible": true
+            }
+          },
+          {
+            "step": 67,
+            "recorded": [
+              3,
+              3,
+              3
+            ],
+            "control": {
+              "offset": 0,
+              "action": 3,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 3,
+              "feasible": true
+            }
+          },
+          {
+            "step": 139,
+            "recorded": [
+              0,
+              0,
+              0
+            ],
+            "control": {
+              "offset": null,
+              "action": 0,
+              "feasible": false
+            },
+            "trial": {
+              "offset": 0,
+              "action": 3,
+              "feasible": true
+            }
+          },
+          {
+            "step": 185,
+            "recorded": [
+              4,
+              4,
+              4
+            ],
+            "control": {
+              "offset": 0,
+              "action": 4,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 4,
+              "feasible": true
+            }
+          },
+          {
+            "step": 234,
+            "recorded": [
+              4,
+              4,
+              4
+            ],
+            "control": {
+              "offset": 0,
+              "action": 4,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 4,
+              "feasible": true
+            }
+          },
+          {
+            "step": 260,
+            "recorded": [
+              3,
+              3,
+              3
+            ],
+            "control": {
+              "offset": 0,
+              "action": 3,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 3,
+              "feasible": true
+            }
+          },
+          {
+            "step": 312,
+            "recorded": [
+              4,
+              4,
+              4
+            ],
+            "control": {
+              "offset": 0,
+              "action": 4,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 4,
+              "feasible": true
+            }
+          },
+          {
+            "step": 338,
+            "recorded": [
+              3,
+              3,
+              3
+            ],
+            "control": {
+              "offset": 0,
+              "action": 3,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 3,
+              "feasible": true
+            }
+          },
+          {
+            "step": 355,
+            "recorded": [
+              7,
+              7,
+              7
+            ],
+            "control": {
+              "offset": 0,
+              "action": 7,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 7,
+              "feasible": true
+            }
+          },
+          {
+            "step": 402,
+            "recorded": [
+              4,
+              4,
+              4
+            ],
+            "control": {
+              "offset": 0,
+              "action": 1,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 1,
+              "feasible": true
+            }
+          },
+          {
+            "step": 446,
+            "recorded": [
+              1,
+              1,
+              1
+            ],
+            "control": {
+              "offset": 0,
+              "action": 1,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 1,
+              "feasible": true
+            }
+          },
+          {
+            "step": 464,
+            "recorded": [
+              5,
+              5,
+              5
+            ],
+            "control": {
+              "offset": 0,
+              "action": 5,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 5,
+              "feasible": true
+            }
+          },
+          {
+            "step": 501,
+            "recorded": [
+              5,
+              5,
+              5
+            ],
+            "control": {
+              "offset": 0,
+              "action": 2,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 2,
+              "feasible": true
+            }
+          },
+          {
+            "step": 537,
+            "recorded": [
+              8,
+              8,
+              8
+            ],
+            "control": {
+              "offset": 0,
+              "action": 8,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 3,
+              "feasible": true
+            }
+          },
+          {
+            "step": 583,
+            "recorded": [
+              6,
+              6,
+              6
+            ],
+            "control": {
+              "offset": 0,
+              "action": 6,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 3,
+              "feasible": true
+            }
+          },
+          {
+            "step": 591,
+            "recorded": [
+              0,
+              0,
+              0
+            ],
+            "control": {
+              "offset": null,
+              "action": 0,
+              "feasible": false
+            },
+            "trial": {
+              "offset": 0,
+              "action": 2,
+              "feasible": true
+            }
+          }
+        ],
+        "probes": [
+          {
+            "step": 139,
+            "urgent": false,
+            "feasible": [
+              1,
+              3,
+              4,
+              5,
+              6,
+              7
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.238731
+            },
+            "trial": {
+              "action": 3,
+              "stop": 0.300284
+            }
+          },
+          {
+            "step": 140,
+            "urgent": false,
+            "feasible": [
+              1,
+              4,
+              5,
+              6
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.381241
+            },
+            "trial": {
+              "action": 1,
+              "stop": 0.284756
+            }
+          },
+          {
+            "step": 141,
+            "urgent": true,
+            "feasible": [
+              5
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.433506
+            },
+            "trial": {
+              "action": 8,
+              "stop": 0.283086
+            }
+          },
+          {
+            "step": 142,
+            "urgent": true,
+            "feasible": [
+              5
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.424818
+            },
+            "trial": {
+              "action": 2,
+              "stop": 0.276881
+            }
+          },
+          {
+            "step": 143,
+            "urgent": true,
+            "feasible": [
+              4,
+              5,
+              6,
+              7
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.348988
+            },
+            "trial": {
+              "action": 8,
+              "stop": 0.257374
+            }
+          },
+          {
+            "step": 591,
+            "urgent": false,
+            "feasible": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.396773
+            },
+            "trial": {
+              "action": 2,
+              "stop": 0.379881
+            }
+          },
+          {
+            "step": 592,
+            "urgent": false,
+            "feasible": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.333306
+            },
+            "trial": {
+              "action": 2,
+              "stop": 0.361735
+            }
+          },
+          {
+            "step": 593,
+            "urgent": false,
+            "feasible": [
+              1,
+              2,
+              6,
+              7,
+              8
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.313136
+            },
+            "trial": {
+              "action": 2,
+              "stop": 0.355526
+            }
+          },
+          {
+            "step": 594,
+            "urgent": true,
+            "feasible": [
+              1,
+              6,
+              7,
+              8
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.376924
+            },
+            "trial": {
+              "action": 6,
+              "stop": 0.338049
+            }
+          },
+          {
+            "step": 595,
+            "urgent": true,
+            "feasible": [
+              6,
+              7,
+              8
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.504044
+            },
+            "trial": {
+              "action": 2,
+              "stop": 0.287585
+            }
+          },
+          {
+            "step": 596,
+            "urgent": false,
+            "feasible": [],
+            "control": {
+              "action": 0,
+              "stop": 0.55079
+            },
+            "trial": {
+              "action": 2,
+              "stop": 0.244155
+            }
+          }
+        ],
+        "recovered": true,
+        "urgent_ok": 1,
+        "before_risk": [
+          [
+            4,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            3,
+            3
+          ],
+          [
+            6,
+            0,
+            0
+          ]
+        ]
+      },
+      "passed": false,
+      "train_order": {
+        "start": 0.69853,
+        "keep_vs_brake": 0.755771
+      },
+      "held_order": {
+        "start_vs_wait": 0.640949,
+        "risk_start_vs_wait": 0.380376,
+        "keep_vs_brake": 0.563486
+      }
+    },
+    "multi": {
+      "metrics": {
+        "rates": {
+          "keep_moving": 78.658325,
+          "stay": 86.03402,
+          "start_risk": 92.727273,
+          "feasible_risk": 92.718447,
+          "feasible_starts": 90.322581,
+          "urgent_start": 100.0,
+          "moving_to_stop": 0.695169
+        },
+        "exact": 3072,
+        "missed": 3,
+        "same_start_direction": 14,
+        "moved_while_human_waited": 23,
+        "groups": {
+          "hold_move": {
+            "n": 2635,
+            "correct": 2128,
+            "predicted_stop": 12
+          },
+          "hold_stop": {
+            "n": 979,
+            "correct": 822,
+            "predicted_stop": 822
+          },
+          "stop_to_move": {
+            "n": 235,
+            "correct": 36,
+            "predicted_stop": 160
+          },
+          "move_to_stop": {
+            "n": 234,
+            "correct": 6,
+            "predicted_stop": 6
+          },
+          "move_to_other": {
+            "n": 284,
+            "correct": 80,
+            "predicted_stop": 2
+          }
+        },
+        "feasible_starts": 28
+      },
+      "checks": {
+        "escape": true,
+        "wait": false,
+        "moving": true,
+        "still": false,
+        "stop": false
+      },
+      "history": {
+        "summary": {
+          "control": {
+            "immediate": 15,
+            "moved": 15,
+            "feasible": 15
+          },
+          "trial": {
+            "immediate": 16,
+            "moved": 17,
+            "feasible": 17
+          }
+        },
+        "windows": [
+          {
+            "step": 22,
+            "recorded": [
+              5,
+              5,
+              5
+            ],
+            "control": {
+              "offset": 0,
+              "action": 5,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 5,
+              "feasible": true
+            }
+          },
+          {
+            "step": 46,
+            "recorded": [
+              7,
+              7,
+              7
+            ],
+            "control": {
+              "offset": 0,
+              "action": 7,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 6,
+              "feasible": true
+            }
+          },
+          {
+            "step": 67,
+            "recorded": [
+              3,
+              3,
+              3
+            ],
+            "control": {
+              "offset": 0,
+              "action": 3,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 3,
+              "feasible": true
+            }
+          },
+          {
+            "step": 139,
+            "recorded": [
+              0,
+              0,
+              0
+            ],
+            "control": {
+              "offset": null,
+              "action": 0,
+              "feasible": false
+            },
+            "trial": {
+              "offset": 0,
+              "action": 5,
+              "feasible": true
+            }
+          },
+          {
+            "step": 185,
+            "recorded": [
+              4,
+              4,
+              4
+            ],
+            "control": {
+              "offset": 0,
+              "action": 4,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 4,
+              "feasible": true
+            }
+          },
+          {
+            "step": 234,
+            "recorded": [
+              4,
+              4,
+              4
+            ],
+            "control": {
+              "offset": 0,
+              "action": 4,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 4,
+              "feasible": true
+            }
+          },
+          {
+            "step": 260,
+            "recorded": [
+              3,
+              3,
+              3
+            ],
+            "control": {
+              "offset": 0,
+              "action": 3,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 7,
+              "feasible": true
+            }
+          },
+          {
+            "step": 312,
+            "recorded": [
+              4,
+              4,
+              4
+            ],
+            "control": {
+              "offset": 0,
+              "action": 4,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 1,
+              "action": 4,
+              "feasible": true
+            }
+          },
+          {
+            "step": 338,
+            "recorded": [
+              3,
+              3,
+              3
+            ],
+            "control": {
+              "offset": 0,
+              "action": 3,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 3,
+              "feasible": true
+            }
+          },
+          {
+            "step": 355,
+            "recorded": [
+              7,
+              7,
+              7
+            ],
+            "control": {
+              "offset": 0,
+              "action": 7,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 7,
+              "feasible": true
+            }
+          },
+          {
+            "step": 402,
+            "recorded": [
+              4,
+              4,
+              4
+            ],
+            "control": {
+              "offset": 0,
+              "action": 1,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 4,
+              "feasible": true
+            }
+          },
+          {
+            "step": 446,
+            "recorded": [
+              1,
+              1,
+              1
+            ],
+            "control": {
+              "offset": 0,
+              "action": 1,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 4,
+              "feasible": true
+            }
+          },
+          {
+            "step": 464,
+            "recorded": [
+              5,
+              5,
+              5
+            ],
+            "control": {
+              "offset": 0,
+              "action": 5,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 5,
+              "feasible": true
+            }
+          },
+          {
+            "step": 501,
+            "recorded": [
+              5,
+              5,
+              5
+            ],
+            "control": {
+              "offset": 0,
+              "action": 2,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 5,
+              "feasible": true
+            }
+          },
+          {
+            "step": 537,
+            "recorded": [
+              8,
+              8,
+              8
+            ],
+            "control": {
+              "offset": 0,
+              "action": 8,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 3,
+              "feasible": true
+            }
+          },
+          {
+            "step": 583,
+            "recorded": [
+              6,
+              6,
+              6
+            ],
+            "control": {
+              "offset": 0,
+              "action": 6,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 6,
+              "feasible": true
+            }
+          },
+          {
+            "step": 591,
+            "recorded": [
+              0,
+              0,
+              0
+            ],
+            "control": {
+              "offset": null,
+              "action": 0,
+              "feasible": false
+            },
+            "trial": {
+              "offset": 0,
+              "action": 2,
+              "feasible": true
+            }
+          }
+        ],
+        "probes": [
+          {
+            "step": 139,
+            "urgent": false,
+            "feasible": [
+              1,
+              3,
+              4,
+              5,
+              6,
+              7
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.238731
+            },
+            "trial": {
+              "action": 5,
+              "stop": 0.258858
+            }
+          },
+          {
+            "step": 140,
+            "urgent": false,
+            "feasible": [
+              1,
+              4,
+              5,
+              6
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.381241
+            },
+            "trial": {
+              "action": 3,
+              "stop": 0.276686
+            }
+          },
+          {
+            "step": 141,
+            "urgent": true,
+            "feasible": [
+              5
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.433506
+            },
+            "trial": {
+              "action": 3,
+              "stop": 0.341129
+            }
+          },
+          {
+            "step": 142,
+            "urgent": true,
+            "feasible": [
+              5
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.424818
+            },
+            "trial": {
+              "action": 1,
+              "stop": 0.399689
+            }
+          },
+          {
+            "step": 143,
+            "urgent": true,
+            "feasible": [
+              4,
+              5,
+              6,
+              7
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.348988
+            },
+            "trial": {
+              "action": 1,
+              "stop": 0.449989
+            }
+          },
+          {
+            "step": 591,
+            "urgent": false,
+            "feasible": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.396773
+            },
+            "trial": {
+              "action": 2,
+              "stop": 0.250564
+            }
+          },
+          {
+            "step": 592,
+            "urgent": false,
+            "feasible": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.333306
+            },
+            "trial": {
+              "action": 2,
+              "stop": 0.20787
+            }
+          },
+          {
+            "step": 593,
+            "urgent": false,
+            "feasible": [
+              1,
+              2,
+              6,
+              7,
+              8
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.313136
+            },
+            "trial": {
+              "action": 2,
+              "stop": 0.217148
+            }
+          },
+          {
+            "step": 594,
+            "urgent": true,
+            "feasible": [
+              1,
+              6,
+              7,
+              8
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.376924
+            },
+            "trial": {
+              "action": 6,
+              "stop": 0.2623
+            }
+          },
+          {
+            "step": 595,
+            "urgent": true,
+            "feasible": [
+              6,
+              7,
+              8
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.504044
+            },
+            "trial": {
+              "action": 8,
+              "stop": 0.257865
+            }
+          },
+          {
+            "step": 596,
+            "urgent": false,
+            "feasible": [],
+            "control": {
+              "action": 0,
+              "stop": 0.55079
+            },
+            "trial": {
+              "action": 8,
+              "stop": 0.352636
+            }
+          }
+        ],
+        "recovered": true,
+        "urgent_ok": 2,
+        "before_risk": [
+          [
+            4,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            3,
+            3
+          ],
+          [
+            6,
+            0,
+            2
+          ]
+        ]
+      },
+      "passed": false,
+      "train_order": {
+        "start": 0.741348,
+        "keep_vs_brake": 0.800429
+      },
+      "held_order": {
+        "start_vs_wait": 0.663013,
+        "risk_start_vs_wait": 0.423387,
+        "keep_vs_brake": 0.654222
+      }
+    },
+    "rhythm": {
+      "metrics": {
+        "rates": {
+          "keep_moving": 79.075426,
+          "stay": 90.510295,
+          "start_risk": 92.727273,
+          "feasible_risk": 92.23301,
+          "feasible_starts": 90.322581,
+          "urgent_start": 100.0,
+          "moving_to_stop": 0.486618
+        },
+        "exact": 3134,
+        "missed": 3,
+        "same_start_direction": 16,
+        "moved_while_human_waited": 23,
+        "groups": {
+          "hold_move": {
+            "n": 2635,
+            "correct": 2144,
+            "predicted_stop": 7
+          },
+          "hold_stop": {
+            "n": 979,
+            "correct": 871,
+            "predicted_stop": 871
+          },
+          "stop_to_move": {
+            "n": 235,
+            "correct": 28,
+            "predicted_stop": 175
+          },
+          "move_to_stop": {
+            "n": 234,
+            "correct": 6,
+            "predicted_stop": 6
+          },
+          "move_to_other": {
+            "n": 284,
+            "correct": 85,
+            "predicted_stop": 2
+          }
+        },
+        "feasible_starts": 28
+      },
+      "checks": {
+        "escape": true,
+        "wait": false,
+        "moving": true,
+        "still": false,
+        "stop": false
+      },
+      "history": {
+        "summary": {
+          "control": {
+            "immediate": 15,
+            "moved": 15,
+            "feasible": 15
+          },
+          "trial": {
+            "immediate": 15,
+            "moved": 17,
+            "feasible": 17
+          }
+        },
+        "windows": [
+          {
+            "step": 22,
+            "recorded": [
+              5,
+              5,
+              5
+            ],
+            "control": {
+              "offset": 0,
+              "action": 5,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 5,
+              "feasible": true
+            }
+          },
+          {
+            "step": 46,
+            "recorded": [
+              7,
+              7,
+              7
+            ],
+            "control": {
+              "offset": 0,
+              "action": 7,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 6,
+              "feasible": true
+            }
+          },
+          {
+            "step": 67,
+            "recorded": [
+              3,
+              3,
+              3
+            ],
+            "control": {
+              "offset": 0,
+              "action": 3,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 3,
+              "feasible": true
+            }
+          },
+          {
+            "step": 139,
+            "recorded": [
+              0,
+              0,
+              0
+            ],
+            "control": {
+              "offset": null,
+              "action": 0,
+              "feasible": false
+            },
+            "trial": {
+              "offset": 0,
+              "action": 5,
+              "feasible": true
+            }
+          },
+          {
+            "step": 185,
+            "recorded": [
+              4,
+              4,
+              4
+            ],
+            "control": {
+              "offset": 0,
+              "action": 4,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 4,
+              "feasible": true
+            }
+          },
+          {
+            "step": 234,
+            "recorded": [
+              4,
+              4,
+              4
+            ],
+            "control": {
+              "offset": 0,
+              "action": 4,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 4,
+              "feasible": true
+            }
+          },
+          {
+            "step": 260,
+            "recorded": [
+              3,
+              3,
+              3
+            ],
+            "control": {
+              "offset": 0,
+              "action": 3,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 7,
+              "feasible": true
+            }
+          },
+          {
+            "step": 312,
+            "recorded": [
+              4,
+              4,
+              4
+            ],
+            "control": {
+              "offset": 0,
+              "action": 4,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 1,
+              "action": 4,
+              "feasible": true
+            }
+          },
+          {
+            "step": 338,
+            "recorded": [
+              3,
+              3,
+              3
+            ],
+            "control": {
+              "offset": 0,
+              "action": 3,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 3,
+              "feasible": true
+            }
+          },
+          {
+            "step": 355,
+            "recorded": [
+              7,
+              7,
+              7
+            ],
+            "control": {
+              "offset": 0,
+              "action": 7,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 7,
+              "feasible": true
+            }
+          },
+          {
+            "step": 402,
+            "recorded": [
+              4,
+              4,
+              4
+            ],
+            "control": {
+              "offset": 0,
+              "action": 1,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 4,
+              "feasible": true
+            }
+          },
+          {
+            "step": 446,
+            "recorded": [
+              1,
+              1,
+              1
+            ],
+            "control": {
+              "offset": 0,
+              "action": 1,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 4,
+              "feasible": true
+            }
+          },
+          {
+            "step": 464,
+            "recorded": [
+              5,
+              5,
+              5
+            ],
+            "control": {
+              "offset": 0,
+              "action": 5,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 5,
+              "feasible": true
+            }
+          },
+          {
+            "step": 501,
+            "recorded": [
+              5,
+              5,
+              5
+            ],
+            "control": {
+              "offset": 0,
+              "action": 2,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 1,
+              "action": 5,
+              "feasible": true
+            }
+          },
+          {
+            "step": 537,
+            "recorded": [
+              8,
+              8,
+              8
+            ],
+            "control": {
+              "offset": 0,
+              "action": 8,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 3,
+              "feasible": true
+            }
+          },
+          {
+            "step": 583,
+            "recorded": [
+              6,
+              6,
+              6
+            ],
+            "control": {
+              "offset": 0,
+              "action": 6,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 6,
+              "feasible": true
+            }
+          },
+          {
+            "step": 591,
+            "recorded": [
+              0,
+              0,
+              0
+            ],
+            "control": {
+              "offset": null,
+              "action": 0,
+              "feasible": false
+            },
+            "trial": {
+              "offset": 0,
+              "action": 2,
+              "feasible": true
+            }
+          }
+        ],
+        "probes": [
+          {
+            "step": 139,
+            "urgent": false,
+            "feasible": [
+              1,
+              3,
+              4,
+              5,
+              6,
+              7
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.238731
+            },
+            "trial": {
+              "action": 5,
+              "stop": 0.381173
+            }
+          },
+          {
+            "step": 140,
+            "urgent": false,
+            "feasible": [
+              1,
+              4,
+              5,
+              6
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.381241
+            },
+            "trial": {
+              "action": 7,
+              "stop": 0.371191
+            }
+          },
+          {
+            "step": 141,
+            "urgent": true,
+            "feasible": [
+              5
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.433506
+            },
+            "trial": {
+              "action": 0,
+              "stop": 0.524944
+            }
+          },
+          {
+            "step": 142,
+            "urgent": true,
+            "feasible": [
+              5
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.424818
+            },
+            "trial": {
+              "action": 0,
+              "stop": 0.577153
+            }
+          },
+          {
+            "step": 143,
+            "urgent": true,
+            "feasible": [
+              4,
+              5,
+              6,
+              7
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.348988
+            },
+            "trial": {
+              "action": 0,
+              "stop": 0.613863
+            }
+          },
+          {
+            "step": 591,
+            "urgent": false,
+            "feasible": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.396773
+            },
+            "trial": {
+              "action": 2,
+              "stop": 0.382847
+            }
+          },
+          {
+            "step": 592,
+            "urgent": false,
+            "feasible": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.333306
+            },
+            "trial": {
+              "action": 2,
+              "stop": 0.282619
+            }
+          },
+          {
+            "step": 593,
+            "urgent": false,
+            "feasible": [
+              1,
+              2,
+              6,
+              7,
+              8
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.313136
+            },
+            "trial": {
+              "action": 2,
+              "stop": 0.193421
+            }
+          },
+          {
+            "step": 594,
+            "urgent": true,
+            "feasible": [
+              1,
+              6,
+              7,
+              8
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.376924
+            },
+            "trial": {
+              "action": 8,
+              "stop": 0.245348
+            }
+          },
+          {
+            "step": 595,
+            "urgent": true,
+            "feasible": [
+              6,
+              7,
+              8
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.504044
+            },
+            "trial": {
+              "action": 8,
+              "stop": 0.304664
+            }
+          },
+          {
+            "step": 596,
+            "urgent": false,
+            "feasible": [],
+            "control": {
+              "action": 0,
+              "stop": 0.55079
+            },
+            "trial": {
+              "action": 0,
+              "stop": 0.571428
+            }
+          }
+        ],
+        "recovered": true,
+        "urgent_ok": 2,
+        "before_risk": [
+          [
+            0,
+            0,
+            0,
+            8,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            3,
+            3,
+            4
+          ],
+          [
+            6,
+            0,
+            2
+          ]
+        ]
+      },
+      "passed": false,
+      "train_order": {
+        "start": 0.755698,
+        "keep_vs_brake": 0.811179
+      },
+      "held_order": {
+        "start_vs_wait": 0.652976,
+        "risk_start_vs_wait": 0.443548,
+        "keep_vs_brake": 0.630892
+      }
+    },
+    "compressed": {
+      "metrics": {
+        "rates": {
+          "keep_moving": 81.369482,
+          "stay": 91.674127,
+          "start_risk": 81.818182,
+          "feasible_risk": 89.320388,
+          "feasible_starts": 77.419355,
+          "urgent_start": 100.0,
+          "moving_to_stop": 0.45186
+        },
+        "exact": 3196,
+        "missed": 7,
+        "same_start_direction": 12,
+        "moved_while_human_waited": 21,
+        "groups": {
+          "hold_move": {
+            "n": 2635,
+            "correct": 2206,
+            "predicted_stop": 10
+          },
+          "hold_stop": {
+            "n": 979,
+            "correct": 883,
+            "predicted_stop": 883
+          },
+          "stop_to_move": {
+            "n": 235,
+            "correct": 24,
+            "predicted_stop": 181
+          },
+          "move_to_stop": {
+            "n": 234,
+            "correct": 2,
+            "predicted_stop": 2
+          },
+          "move_to_other": {
+            "n": 284,
+            "correct": 81,
+            "predicted_stop": 2
+          }
+        },
+        "feasible_starts": 24
+      },
+      "checks": {
+        "escape": true,
+        "wait": false,
+        "moving": true,
+        "still": false,
+        "stop": false
+      },
+      "history": {
+        "summary": {
+          "control": {
+            "immediate": 15,
+            "moved": 15,
+            "feasible": 15
+          },
+          "trial": {
+            "immediate": 10,
+            "moved": 17,
+            "feasible": 17
+          }
+        },
+        "windows": [
+          {
+            "step": 22,
+            "recorded": [
+              5,
+              5,
+              5
+            ],
+            "control": {
+              "offset": 0,
+              "action": 5,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 5,
+              "feasible": true
+            }
+          },
+          {
+            "step": 46,
+            "recorded": [
+              7,
+              7,
+              7
+            ],
+            "control": {
+              "offset": 0,
+              "action": 7,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 6,
+              "feasible": true
+            }
+          },
+          {
+            "step": 67,
+            "recorded": [
+              3,
+              3,
+              3
+            ],
+            "control": {
+              "offset": 0,
+              "action": 3,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 1,
+              "action": 3,
+              "feasible": true
+            }
+          },
+          {
+            "step": 139,
+            "recorded": [
+              0,
+              0,
+              0
+            ],
+            "control": {
+              "offset": null,
+              "action": 0,
+              "feasible": false
+            },
+            "trial": {
+              "offset": 0,
+              "action": 5,
+              "feasible": true
+            }
+          },
+          {
+            "step": 185,
+            "recorded": [
+              4,
+              4,
+              4
+            ],
+            "control": {
+              "offset": 0,
+              "action": 4,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 1,
+              "action": 4,
+              "feasible": true
+            }
+          },
+          {
+            "step": 234,
+            "recorded": [
+              4,
+              4,
+              4
+            ],
+            "control": {
+              "offset": 0,
+              "action": 4,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 1,
+              "action": 4,
+              "feasible": true
+            }
+          },
+          {
+            "step": 260,
+            "recorded": [
+              3,
+              3,
+              3
+            ],
+            "control": {
+              "offset": 0,
+              "action": 3,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 7,
+              "feasible": true
+            }
+          },
+          {
+            "step": 312,
+            "recorded": [
+              4,
+              4,
+              4
+            ],
+            "control": {
+              "offset": 0,
+              "action": 4,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 1,
+              "action": 4,
+              "feasible": true
+            }
+          },
+          {
+            "step": 338,
+            "recorded": [
+              3,
+              3,
+              3
+            ],
+            "control": {
+              "offset": 0,
+              "action": 3,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 3,
+              "feasible": true
+            }
+          },
+          {
+            "step": 355,
+            "recorded": [
+              7,
+              7,
+              7
+            ],
+            "control": {
+              "offset": 0,
+              "action": 7,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 8,
+              "feasible": true
+            }
+          },
+          {
+            "step": 402,
+            "recorded": [
+              4,
+              4,
+              4
+            ],
+            "control": {
+              "offset": 0,
+              "action": 1,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 4,
+              "feasible": true
+            }
+          },
+          {
+            "step": 446,
+            "recorded": [
+              1,
+              1,
+              1
+            ],
+            "control": {
+              "offset": 0,
+              "action": 1,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 1,
+              "action": 1,
+              "feasible": true
+            }
+          },
+          {
+            "step": 464,
+            "recorded": [
+              5,
+              5,
+              5
+            ],
+            "control": {
+              "offset": 0,
+              "action": 5,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 5,
+              "feasible": true
+            }
+          },
+          {
+            "step": 501,
+            "recorded": [
+              5,
+              5,
+              5
+            ],
+            "control": {
+              "offset": 0,
+              "action": 2,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 1,
+              "action": 5,
+              "feasible": true
+            }
+          },
+          {
+            "step": 537,
+            "recorded": [
+              8,
+              8,
+              8
+            ],
+            "control": {
+              "offset": 0,
+              "action": 8,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 1,
+              "action": 8,
+              "feasible": true
+            }
+          },
+          {
+            "step": 583,
+            "recorded": [
+              6,
+              6,
+              6
+            ],
+            "control": {
+              "offset": 0,
+              "action": 6,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 6,
+              "feasible": true
+            }
+          },
+          {
+            "step": 591,
+            "recorded": [
+              0,
+              0,
+              0
+            ],
+            "control": {
+              "offset": null,
+              "action": 0,
+              "feasible": false
+            },
+            "trial": {
+              "offset": 0,
+              "action": 2,
+              "feasible": true
+            }
+          }
+        ],
+        "probes": [
+          {
+            "step": 139,
+            "urgent": false,
+            "feasible": [
+              1,
+              3,
+              4,
+              5,
+              6,
+              7
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.238731
+            },
+            "trial": {
+              "action": 5,
+              "stop": 0.186369
+            }
+          },
+          {
+            "step": 140,
+            "urgent": false,
+            "feasible": [
+              1,
+              4,
+              5,
+              6
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.381241
+            },
+            "trial": {
+              "action": 5,
+              "stop": 0.256185
+            }
+          },
+          {
+            "step": 141,
+            "urgent": true,
+            "feasible": [
+              5
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.433506
+            },
+            "trial": {
+              "action": 3,
+              "stop": 0.336309
+            }
+          },
+          {
+            "step": 142,
+            "urgent": true,
+            "feasible": [
+              5
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.424818
+            },
+            "trial": {
+              "action": 3,
+              "stop": 0.494902
+            }
+          },
+          {
+            "step": 143,
+            "urgent": true,
+            "feasible": [
+              4,
+              5,
+              6,
+              7
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.348988
+            },
+            "trial": {
+              "action": 0,
+              "stop": 0.761509
+            }
+          },
+          {
+            "step": 591,
+            "urgent": false,
+            "feasible": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.396773
+            },
+            "trial": {
+              "action": 2,
+              "stop": 0.419094
+            }
+          },
+          {
+            "step": 592,
+            "urgent": false,
+            "feasible": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.333306
+            },
+            "trial": {
+              "action": 2,
+              "stop": 0.281752
+            }
+          },
+          {
+            "step": 593,
+            "urgent": false,
+            "feasible": [
+              1,
+              2,
+              6,
+              7,
+              8
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.313136
+            },
+            "trial": {
+              "action": 2,
+              "stop": 0.204621
+            }
+          },
+          {
+            "step": 594,
+            "urgent": true,
+            "feasible": [
+              1,
+              6,
+              7,
+              8
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.376924
+            },
+            "trial": {
+              "action": 7,
+              "stop": 0.151894
+            }
+          },
+          {
+            "step": 595,
+            "urgent": true,
+            "feasible": [
+              6,
+              7,
+              8
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.504044
+            },
+            "trial": {
+              "action": 7,
+              "stop": 0.23041
+            }
+          },
+          {
+            "step": 596,
+            "urgent": false,
+            "feasible": [],
+            "control": {
+              "action": 0,
+              "stop": 0.55079
+            },
+            "trial": {
+              "action": 1,
+              "stop": 0.373351
+            }
+          }
+        ],
+        "recovered": true,
+        "urgent_ok": 2,
+        "before_risk": [
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            3,
+            3
+          ],
+          [
+            6,
+            0,
+            2
+          ]
+        ]
+      },
+      "passed": false,
+      "sensitivity": {
+        "action_changes": 488,
+        "gate_changes": 121,
+        "risk_gate_changes": 6,
+        "mean_abs_move": 0.051141,
+        "p95_abs_move": 0.16782
+      },
+      "held_order": {
+        "start_vs_wait": 0.659527,
+        "risk_start_vs_wait": 0.462366,
+        "keep_vs_brake": 0.63326
+      }
+    },
+    "stretched": {
+      "metrics": {
+        "rates": {
+          "keep_moving": 78.658325,
+          "stay": 90.510295,
+          "start_risk": 85.454545,
+          "feasible_risk": 89.805825,
+          "feasible_starts": 87.096774,
+          "urgent_start": 100.0,
+          "moving_to_stop": 0.590893
+        },
+        "exact": 3106,
+        "missed": 4,
+        "same_start_direction": 15,
+        "moved_while_human_waited": 20,
+        "groups": {
+          "hold_move": {
+            "n": 2635,
+            "correct": 2130,
+            "predicted_stop": 9
+          },
+          "hold_stop": {
+            "n": 979,
+            "correct": 870,
+            "predicted_stop": 870
+          },
+          "stop_to_move": {
+            "n": 235,
+            "correct": 27,
+            "predicted_stop": 178
+          },
+          "move_to_stop": {
+            "n": 234,
+            "correct": 5,
+            "predicted_stop": 5
+          },
+          "move_to_other": {
+            "n": 284,
+            "correct": 74,
+            "predicted_stop": 3
+          }
+        },
+        "feasible_starts": 27
+      },
+      "checks": {
+        "escape": true,
+        "wait": false,
+        "moving": true,
+        "still": false,
+        "stop": false
+      },
+      "history": {
+        "summary": {
+          "control": {
+            "immediate": 15,
+            "moved": 15,
+            "feasible": 15
+          },
+          "trial": {
+            "immediate": 15,
+            "moved": 17,
+            "feasible": 17
+          }
+        },
+        "windows": [
+          {
+            "step": 22,
+            "recorded": [
+              5,
+              5,
+              5
+            ],
+            "control": {
+              "offset": 0,
+              "action": 5,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 5,
+              "feasible": true
+            }
+          },
+          {
+            "step": 46,
+            "recorded": [
+              7,
+              7,
+              7
+            ],
+            "control": {
+              "offset": 0,
+              "action": 7,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 6,
+              "feasible": true
+            }
+          },
+          {
+            "step": 67,
+            "recorded": [
+              3,
+              3,
+              3
+            ],
+            "control": {
+              "offset": 0,
+              "action": 3,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 4,
+              "feasible": true
+            }
+          },
+          {
+            "step": 139,
+            "recorded": [
+              0,
+              0,
+              0
+            ],
+            "control": {
+              "offset": null,
+              "action": 0,
+              "feasible": false
+            },
+            "trial": {
+              "offset": 0,
+              "action": 6,
+              "feasible": true
+            }
+          },
+          {
+            "step": 185,
+            "recorded": [
+              4,
+              4,
+              4
+            ],
+            "control": {
+              "offset": 0,
+              "action": 4,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 4,
+              "feasible": true
+            }
+          },
+          {
+            "step": 234,
+            "recorded": [
+              4,
+              4,
+              4
+            ],
+            "control": {
+              "offset": 0,
+              "action": 4,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 4,
+              "feasible": true
+            }
+          },
+          {
+            "step": 260,
+            "recorded": [
+              3,
+              3,
+              3
+            ],
+            "control": {
+              "offset": 0,
+              "action": 3,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 7,
+              "feasible": true
+            }
+          },
+          {
+            "step": 312,
+            "recorded": [
+              4,
+              4,
+              4
+            ],
+            "control": {
+              "offset": 0,
+              "action": 4,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 1,
+              "action": 4,
+              "feasible": true
+            }
+          },
+          {
+            "step": 338,
+            "recorded": [
+              3,
+              3,
+              3
+            ],
+            "control": {
+              "offset": 0,
+              "action": 3,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 3,
+              "feasible": true
+            }
+          },
+          {
+            "step": 355,
+            "recorded": [
+              7,
+              7,
+              7
+            ],
+            "control": {
+              "offset": 0,
+              "action": 7,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 7,
+              "feasible": true
+            }
+          },
+          {
+            "step": 402,
+            "recorded": [
+              4,
+              4,
+              4
+            ],
+            "control": {
+              "offset": 0,
+              "action": 1,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 4,
+              "feasible": true
+            }
+          },
+          {
+            "step": 446,
+            "recorded": [
+              1,
+              1,
+              1
+            ],
+            "control": {
+              "offset": 0,
+              "action": 1,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 4,
+              "feasible": true
+            }
+          },
+          {
+            "step": 464,
+            "recorded": [
+              5,
+              5,
+              5
+            ],
+            "control": {
+              "offset": 0,
+              "action": 5,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 1,
+              "action": 5,
+              "feasible": true
+            }
+          },
+          {
+            "step": 501,
+            "recorded": [
+              5,
+              5,
+              5
+            ],
+            "control": {
+              "offset": 0,
+              "action": 2,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 1,
+              "feasible": true
+            }
+          },
+          {
+            "step": 537,
+            "recorded": [
+              8,
+              8,
+              8
+            ],
+            "control": {
+              "offset": 0,
+              "action": 8,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 3,
+              "feasible": true
+            }
+          },
+          {
+            "step": 583,
+            "recorded": [
+              6,
+              6,
+              6
+            ],
+            "control": {
+              "offset": 0,
+              "action": 6,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 6,
+              "feasible": true
+            }
+          },
+          {
+            "step": 591,
+            "recorded": [
+              0,
+              0,
+              0
+            ],
+            "control": {
+              "offset": null,
+              "action": 0,
+              "feasible": false
+            },
+            "trial": {
+              "offset": 0,
+              "action": 2,
+              "feasible": true
+            }
+          }
+        ],
+        "probes": [
+          {
+            "step": 139,
+            "urgent": false,
+            "feasible": [
+              1,
+              3,
+              4,
+              5,
+              6,
+              7
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.238731
+            },
+            "trial": {
+              "action": 6,
+              "stop": 0.339706
+            }
+          },
+          {
+            "step": 140,
+            "urgent": false,
+            "feasible": [
+              1,
+              4,
+              5,
+              6
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.381241
+            },
+            "trial": {
+              "action": 0,
+              "stop": 0.572463
+            }
+          },
+          {
+            "step": 141,
+            "urgent": true,
+            "feasible": [
+              5
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.433506
+            },
+            "trial": {
+              "action": 0,
+              "stop": 0.64304
+            }
+          },
+          {
+            "step": 142,
+            "urgent": true,
+            "feasible": [
+              5
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.424818
+            },
+            "trial": {
+              "action": 0,
+              "stop": 0.690278
+            }
+          },
+          {
+            "step": 143,
+            "urgent": true,
+            "feasible": [
+              4,
+              5,
+              6,
+              7
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.348988
+            },
+            "trial": {
+              "action": 0,
+              "stop": 0.783027
+            }
+          },
+          {
+            "step": 591,
+            "urgent": false,
+            "feasible": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.396773
+            },
+            "trial": {
+              "action": 2,
+              "stop": 0.462998
+            }
+          },
+          {
+            "step": 592,
+            "urgent": false,
+            "feasible": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.333306
+            },
+            "trial": {
+              "action": 2,
+              "stop": 0.326665
+            }
+          },
+          {
+            "step": 593,
+            "urgent": false,
+            "feasible": [
+              1,
+              2,
+              6,
+              7,
+              8
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.313136
+            },
+            "trial": {
+              "action": 2,
+              "stop": 0.307979
+            }
+          },
+          {
+            "step": 594,
+            "urgent": true,
+            "feasible": [
+              1,
+              6,
+              7,
+              8
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.376924
+            },
+            "trial": {
+              "action": 6,
+              "stop": 0.26549
+            }
+          },
+          {
+            "step": 595,
+            "urgent": true,
+            "feasible": [
+              6,
+              7,
+              8
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.504044
+            },
+            "trial": {
+              "action": 7,
+              "stop": 0.398202
+            }
+          },
+          {
+            "step": 596,
+            "urgent": false,
+            "feasible": [],
+            "control": {
+              "action": 0,
+              "stop": 0.55079
+            },
+            "trial": {
+              "action": 8,
+              "stop": 0.434782
+            }
+          }
+        ],
+        "recovered": true,
+        "urgent_ok": 2,
+        "before_risk": [
+          [
+            4,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            0,
+            0
+          ],
+          [
+            6,
+            0,
+            0
+          ]
+        ]
+      },
+      "passed": false,
+      "sensitivity": {
+        "action_changes": 470,
+        "gate_changes": 104,
+        "risk_gate_changes": 6,
+        "mean_abs_move": 0.044473,
+        "p95_abs_move": 0.149749
+      },
+      "held_order": {
+        "start_vs_wait": 0.657823,
+        "risk_start_vs_wait": 0.473118,
+        "keep_vs_brake": 0.619571
+      }
+    },
+    "missing": {
+      "metrics": {
+        "rates": {
+          "keep_moving": 72.297532,
+          "stay": 93.733214,
+          "start_risk": 92.727273,
+          "feasible_risk": 92.718447,
+          "feasible_starts": 90.322581,
+          "urgent_start": 100.0,
+          "moving_to_stop": 0.208551
+        },
+        "exact": 3007,
+        "missed": 3,
+        "same_start_direction": 16,
+        "moved_while_human_waited": 23,
+        "groups": {
+          "hold_move": {
+            "n": 2635,
+            "correct": 1981,
+            "predicted_stop": 1
+          },
+          "hold_stop": {
+            "n": 979,
+            "correct": 896,
+            "predicted_stop": 896
+          },
+          "stop_to_move": {
+            "n": 235,
+            "correct": 25,
+            "predicted_stop": 185
+          },
+          "move_to_stop": {
+            "n": 234,
+            "correct": 3,
+            "predicted_stop": 3
+          },
+          "move_to_other": {
+            "n": 284,
+            "correct": 102,
+            "predicted_stop": 2
+          }
+        },
+        "feasible_starts": 28
+      },
+      "checks": {
+        "escape": true,
+        "wait": false,
+        "moving": true,
+        "still": false,
+        "stop": false
+      },
+      "history": {
+        "summary": {
+          "control": {
+            "immediate": 15,
+            "moved": 15,
+            "feasible": 15
+          },
+          "trial": {
+            "immediate": 14,
+            "moved": 17,
+            "feasible": 17
+          }
+        },
+        "windows": [
+          {
+            "step": 22,
+            "recorded": [
+              5,
+              5,
+              5
+            ],
+            "control": {
+              "offset": 0,
+              "action": 5,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 5,
+              "feasible": true
+            }
+          },
+          {
+            "step": 46,
+            "recorded": [
+              7,
+              7,
+              7
+            ],
+            "control": {
+              "offset": 0,
+              "action": 7,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 6,
+              "feasible": true
+            }
+          },
+          {
+            "step": 67,
+            "recorded": [
+              3,
+              3,
+              3
+            ],
+            "control": {
+              "offset": 0,
+              "action": 3,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 4,
+              "feasible": true
+            }
+          },
+          {
+            "step": 139,
+            "recorded": [
+              0,
+              0,
+              0
+            ],
+            "control": {
+              "offset": null,
+              "action": 0,
+              "feasible": false
+            },
+            "trial": {
+              "offset": 0,
+              "action": 3,
+              "feasible": true
+            }
+          },
+          {
+            "step": 185,
+            "recorded": [
+              4,
+              4,
+              4
+            ],
+            "control": {
+              "offset": 0,
+              "action": 4,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 1,
+              "action": 4,
+              "feasible": true
+            }
+          },
+          {
+            "step": 234,
+            "recorded": [
+              4,
+              4,
+              4
+            ],
+            "control": {
+              "offset": 0,
+              "action": 4,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 5,
+              "feasible": true
+            }
+          },
+          {
+            "step": 260,
+            "recorded": [
+              3,
+              3,
+              3
+            ],
+            "control": {
+              "offset": 0,
+              "action": 3,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 1,
+              "action": 3,
+              "feasible": true
+            }
+          },
+          {
+            "step": 312,
+            "recorded": [
+              4,
+              4,
+              4
+            ],
+            "control": {
+              "offset": 0,
+              "action": 4,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 1,
+              "action": 4,
+              "feasible": true
+            }
+          },
+          {
+            "step": 338,
+            "recorded": [
+              3,
+              3,
+              3
+            ],
+            "control": {
+              "offset": 0,
+              "action": 3,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 3,
+              "feasible": true
+            }
+          },
+          {
+            "step": 355,
+            "recorded": [
+              7,
+              7,
+              7
+            ],
+            "control": {
+              "offset": 0,
+              "action": 7,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 7,
+              "feasible": true
+            }
+          },
+          {
+            "step": 402,
+            "recorded": [
+              4,
+              4,
+              4
+            ],
+            "control": {
+              "offset": 0,
+              "action": 1,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 4,
+              "feasible": true
+            }
+          },
+          {
+            "step": 446,
+            "recorded": [
+              1,
+              1,
+              1
+            ],
+            "control": {
+              "offset": 0,
+              "action": 1,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 5,
+              "feasible": true
+            }
+          },
+          {
+            "step": 464,
+            "recorded": [
+              5,
+              5,
+              5
+            ],
+            "control": {
+              "offset": 0,
+              "action": 5,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 5,
+              "feasible": true
+            }
+          },
+          {
+            "step": 501,
+            "recorded": [
+              5,
+              5,
+              5
+            ],
+            "control": {
+              "offset": 0,
+              "action": 2,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 1,
+              "feasible": true
+            }
+          },
+          {
+            "step": 537,
+            "recorded": [
+              8,
+              8,
+              8
+            ],
+            "control": {
+              "offset": 0,
+              "action": 8,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 8,
+              "feasible": true
+            }
+          },
+          {
+            "step": 583,
+            "recorded": [
+              6,
+              6,
+              6
+            ],
+            "control": {
+              "offset": 0,
+              "action": 6,
+              "feasible": true
+            },
+            "trial": {
+              "offset": 0,
+              "action": 6,
+              "feasible": true
+            }
+          },
+          {
+            "step": 591,
+            "recorded": [
+              0,
+              0,
+              0
+            ],
+            "control": {
+              "offset": null,
+              "action": 0,
+              "feasible": false
+            },
+            "trial": {
+              "offset": 0,
+              "action": 2,
+              "feasible": true
+            }
+          }
+        ],
+        "probes": [
+          {
+            "step": 139,
+            "urgent": false,
+            "feasible": [
+              1,
+              3,
+              4,
+              5,
+              6,
+              7
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.238731
+            },
+            "trial": {
+              "action": 3,
+              "stop": 0.415317
+            }
+          },
+          {
+            "step": 140,
+            "urgent": false,
+            "feasible": [
+              1,
+              4,
+              5,
+              6
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.381241
+            },
+            "trial": {
+              "action": 7,
+              "stop": 0.389442
+            }
+          },
+          {
+            "step": 141,
+            "urgent": true,
+            "feasible": [
+              5
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.433506
+            },
+            "trial": {
+              "action": 6,
+              "stop": 0.48874
+            }
+          },
+          {
+            "step": 142,
+            "urgent": true,
+            "feasible": [
+              5
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.424818
+            },
+            "trial": {
+              "action": 0,
+              "stop": 0.519895
+            }
+          },
+          {
+            "step": 143,
+            "urgent": true,
+            "feasible": [
+              4,
+              5,
+              6,
+              7
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.348988
+            },
+            "trial": {
+              "action": 0,
+              "stop": 0.503307
+            }
+          },
+          {
+            "step": 591,
+            "urgent": false,
+            "feasible": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.396773
+            },
+            "trial": {
+              "action": 2,
+              "stop": 0.399433
+            }
+          },
+          {
+            "step": 592,
+            "urgent": false,
+            "feasible": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.333306
+            },
+            "trial": {
+              "action": 2,
+              "stop": 0.35063
+            }
+          },
+          {
+            "step": 593,
+            "urgent": false,
+            "feasible": [
+              1,
+              2,
+              6,
+              7,
+              8
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.313136
+            },
+            "trial": {
+              "action": 2,
+              "stop": 0.365518
+            }
+          },
+          {
+            "step": 594,
+            "urgent": true,
+            "feasible": [
+              1,
+              6,
+              7,
+              8
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.376924
+            },
+            "trial": {
+              "action": 6,
+              "stop": 0.331506
+            }
+          },
+          {
+            "step": 595,
+            "urgent": true,
+            "feasible": [
+              6,
+              7,
+              8
+            ],
+            "control": {
+              "action": 0,
+              "stop": 0.504044
+            },
+            "trial": {
+              "action": 7,
+              "stop": 0.292256
+            }
+          },
+          {
+            "step": 596,
+            "urgent": false,
+            "feasible": [],
+            "control": {
+              "action": 0,
+              "stop": 0.55079
+            },
+            "trial": {
+              "action": 8,
+              "stop": 0.347594
+            }
+          }
+        ],
+        "recovered": true,
+        "urgent_ok": 2,
+        "before_risk": [
+          [
+            4,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            4
+          ],
+          [
+            6,
+            0,
+            2
+          ]
+        ]
+      },
+      "passed": false,
+      "sensitivity": {
+        "action_changes": 459,
+        "gate_changes": 84,
+        "risk_gate_changes": 2,
+        "mean_abs_move": 0.042331,
+        "p95_abs_move": 0.130353
+      },
+      "held_order": {
+        "start_vs_wait": 0.662182,
+        "risk_start_vs_wait": 0.427419,
+        "keep_vs_brake": 0.635706
+      }
+    }
+  }
+}

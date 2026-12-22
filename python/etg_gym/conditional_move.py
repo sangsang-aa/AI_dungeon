@@ -15,15 +15,16 @@ def choose(gate, direction):
 
 
 class ConditionalMove(nn.Module):
-    def __init__(self):
+    def __init__(self, features=16):
         super().__init__()
-        self.encoder = nn.Sequential(nn.Linear(16, 48), nn.Tanh(), nn.Linear(48, 32), nn.Tanh())
+        self.encoder = nn.Sequential(nn.Linear(features, 48), nn.Tanh(), nn.Linear(48, 32), nn.Tanh())
         self.direction = nn.Linear(32, 1)
         self.gate = nn.Sequential(nn.Linear(96, 32), nn.Tanh(), nn.Linear(32, 2))
 
     def forward(self, obs):
-        if obs.shape[-2:] != (9, 16):
-            raise ValueError("Expected 9 candidate rows with 16 features each")
+        width = self.encoder[0].in_features
+        if obs.shape[-2:] != (9, width):
+            raise ValueError(f"Expected 9 candidate rows with {width} features each")
         encoded = self.encoder(obs)
         moves = encoded[..., 1:, :]
         summary = torch.cat((encoded[..., 0, :], moves.mean(-2), moves.amax(-2)), dim=-1)

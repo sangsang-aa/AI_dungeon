@@ -47,9 +47,11 @@ def train(original, keep, batches, control, trial):
 
 
 @torch.no_grad()
-def predict(control, trial, x):
+def predict(control, trial, x, trial_obs=None):
     dist = control.policy.get_distribution(x).distribution
-    gate, direction = trial(x)
+    if trial_obs is not None:
+        assert torch.equal(trial_obs[..., :16], x)
+    gate, direction = trial(x if trial_obs is None else trial_obs)
     joint = joint_log_probs(gate, direction).exp()
     torch.testing.assert_close(joint.sum(1), torch.ones(len(x)), rtol=0., atol=1e-6)
     torch.testing.assert_close(joint[:, 0], gate.softmax(-1)[:, 0])
@@ -121,13 +123,13 @@ def response(action, valid):
     return dict(offset=None, action=0, feasible=False)
 
 
-def historical(control, trial):
+def historical(control, trial, trial_obs=None):
     tape = bc.ROOT / "artifacts/adr115_ppo/formal/det01.jsonl"
     assert bc.sha(tape) == load(bc.REPORTS / "adr118-behavior.json")["det_sha256"]
     rows = read_rows(tape)
     events = list(decisions(rows))
     x = torch.tensor([r["obs"] for r in rows[:-1]], dtype=torch.float32)
-    outputs = predict(control, trial, x[..., :16])
+    outputs = predict(control, trial, x[..., :16], trial_obs)
     starts = list(transitions(events))
     assert len(starts) == 17 and all(0 <= i <= len(events)-3 for i in starts)
     windows = []
