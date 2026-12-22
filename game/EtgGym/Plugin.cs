@@ -25,6 +25,11 @@ namespace EtgGym
 
         // S2.5-P0 runtime training mode (ADR-029). Public static so TCP/telemetry can read it.
         internal static volatile bool TrainingEnabled;
+        private GameManager _idlePauseOwner;
+        private long _lastFrameTicks;
+        private long _lastResourceTicks;
+        private double _maxFrameMs;
+        private bool _lastFocused;
 
         private static readonly HashSet<Projectile> TrackedProjectiles = new HashSet<Projectile>();
         private static int ProjectilesAdded;
@@ -283,6 +288,8 @@ namespace EtgGym
 
         private void Update()
         {
+            if (_idlePauseOwner != null && (!_idlePauseOwner.IsPaused || !InFixedRoom(_idlePauseOwner)))
+                _idlePauseOwner = null;
             if (Input.GetKeyDown(KeyCode.F1))
             {
                 Logger.LogInfo("[S1-A] F1 runtime character swap disabled: use the normal character-select screen and pick Pilot");
@@ -293,6 +300,7 @@ namespace EtgGym
             TickPauseWatchdog();
             TickFocusKeeper();
             TickDiagnostics();
+            TickArenaResources();
 
             if (Input.GetKeyDown(KeyCode.F8))
             {
@@ -317,7 +325,8 @@ namespace EtgGym
                 return;
             }
 
-            if (ArenaController.ConsumeDeathReset())
+            // Keep a pending death guarded until resume. Setup would force-unpause.
+            if (!GamePaused() && ArenaController.ConsumeDeathReset())
             {
                 Logger.LogWarning("[S1-B] death guard: executing queued soft reset");
                 bool resetOk = ArenaController.IsInDungeon() && ArenaController.SoftReset(player);
@@ -466,7 +475,6 @@ namespace EtgGym
             if (TrainingEnabled == enabled) return;
             LogPixelator("mode-before:" + reason);
             TrainingEnabled = enabled;
-            _tcpWasConnectedForMode = _tcp != null && _tcp.HasClient;
             Logger.LogInfo("[MODE] TrainingMode=" + (enabled ? "ON" : "OFF") + " reason=" + reason
                 + " (watchdog=" + (enabled && _pauseWatchdog ? "active" : "idle") + ")");
             LogPixelator("mode-after:" + reason);
@@ -475,7 +483,29 @@ namespace EtgGym
             {
                 ResetHumanTeleop("training-off");
                 ClearTrainingTimescale();
+                if (reason == "tcp-disconnect") PauseIdleArena();
             }
+        }
+
+        private static bool GamePaused()
+        {
+            return GameManager.HasInstance && GameManager.Instance.IsPaused;
+        }
+
+        private static bool InFixedRoom(GameManager gm)
+        {
+            return gm != null && !gm.IsLoadingLevel && !gm.IsFoyer
+                && ArenaController.IsFixedArenaReady && ArenaController.IsPilot(gm.PrimaryPlayer)
+                && gm.PrimaryPlayer.CurrentRoom == ArenaController.FixedArenaRoom;
+        }
+
+        private void PauseIdleArena()
+        {
+            GameManager gm = GameManager.HasInstance ? GameManager.Instance : null;
+            if (!InFixedRoom(gm) || gm.IsPaused) return;
+            gm.Pause();
+            if (gm.IsPaused) _idlePauseOwner = gm;
+            Logger.LogInfo("[idle] tcp-disconnect paused=" + gm.IsPaused + " frame=" + Time.frameCount);
         }
 
         // ADR-065: leave human teleop mode and clear its per-session state.
@@ -522,7 +552,7 @@ namespace EtgGym
             {
                 LogSource.LogWarning("[BOOT] clear training timescale multiplier failed: " + ex.Message);
             }
-            Time.timeScale = 1f;
+            if (!GamePaused()) Time.timeScale = 1f;
         }
 
         // ADR-031: one-time sanitization at the OFF->ON training boundary. The game can
@@ -539,8 +569,14 @@ namespace EtgGym
                 GameManager gm = GameManager.Instance;
                 if (gm != null && gm.IsPaused)
                 {
+                    if (_idlePauseOwner != gm || !InFixedRoom(gm))
+                    {
+                        LogSource.LogInfo("[idle] preserving existing pause");
+                        return;
+                    }
                     gm.ForceUnpause();
-                    LogSource.LogInfo("[BOOT] training entry: ForceUnpause (was paused)");
+                    _idlePauseOwner = null;
+                    LogSource.LogInfo("[idle] resumed on " + reason);
                 }
                 // ADR-034/036: restore the CONFIGURED steady-state timescale and keep
                 // it alive via a persistent BraveTime multiplier (S3-B runs at 2x).
@@ -651,6 +687,38 @@ namespace EtgGym
             StringBuilder sb = new StringBuilder(256);
             GetWindowText(hwnd, sb, 256);
             return sb.ToString();
+        }
+
+        // Stopwatch includes focus stalls even when Unity clamps deltaTime or is paused.
+        private void TickArenaResources()
+        {
+            if (!_diagnostics || !ArenaController.IsFixedArenaReady || !GameManager.HasInstance
+                || !InFixedRoom(GameManager.Instance))
+            {
+                _lastFrameTicks = 0;
+                _maxFrameMs = 0;
+                return;
+            }
+            long now = System.Diagnostics.Stopwatch.GetTimestamp();
+            long hz = System.Diagnostics.Stopwatch.Frequency;
+            bool focused = Application.isFocused;
+            bool first = _lastFrameTicks == 0;
+            double gap = first ? 0 : 1000.0 * (now - _lastFrameTicks) / hz;
+            _lastFrameTicks = now;
+            _maxFrameMs = Math.Max(_maxFrameMs, gap);
+            if (!first && focused == _lastFocused && now - _lastResourceTicks < 5 * hz) return;
+            _lastFocused = focused;
+            _lastResourceTicks = now;
+            Logger.LogInfo(string.Format(CultureInfo.InvariantCulture,
+                "[arena-perf] utc={0:O} frame={1} render={2} game={3:F4} max_ms={4:F2} focus={5}"
+                + " train={6} paused={7} owned={8} scale={9:F2} heap={10} gc={11} resets={12}"
+                + " deaths={13} enemies={14} bullets={15} tracked={16}",
+                DateTime.UtcNow, Time.frameCount, _renderCount, Time.time, _maxFrameMs, focused,
+                TrainingEnabled, GamePaused(), _idlePauseOwner != null, Time.timeScale,
+                GC.GetTotalMemory(false), GC.CollectionCount(0), ArenaController.SoftResetCount,
+                ArenaController.DeathCount, StaticReferenceManager.AllEnemies.Count,
+                StaticReferenceManager.AllProjectiles.Count, TrackedProjectiles.Count));
+            _maxFrameMs = 0;
         }
 
         private void TickDiagnostics()
@@ -1609,6 +1677,9 @@ namespace EtgGym
                 return;
             }
 
+            // A queued reset or human-mode change must never clear a manual pause.
+            if (GamePaused()) return;
+
             // ADR-034: initialize the decision clock when a client connects.
             // A stale deadline from a previous session must never cause a burst.
             if (!_tcpWasConnected)
@@ -1771,6 +1842,7 @@ namespace EtgGym
             _forceFireDownUntil = 0f;
             _forceFireUpUntil = 0f;
             _lastResetSeq = -1;
+            _hasLastAction = false;
             _tcpResetAckSeq = -1;
             _tcpResetOk = false;
             Logger.LogInfo("[S1-C] client gone; cleared TCP action overrides");

@@ -35,6 +35,7 @@ namespace EtgGym.Arena
 
         /// <summary>Monotonic player-death count; resets only when the process restarts.</summary>
         public static int DeathCount;
+        public static int SoftResetCount { get; private set; }
 
         private static bool _deathResetPending;
         private static RoomHandler _wallRoom;
@@ -721,9 +722,14 @@ namespace EtgGym.Arena
                 return false;
             }
 
-            RoomHandler room = player.CurrentRoom;
-            ClearAllEnemiesInRoom(room);
-            ClearProjectiles();
+            // In the canonical room Setup already clears tracked actors, then
+            // TeleportToFixedArena clears remaining enemies and projectiles.
+            // Destroy is deferred: erasing before ClearSpawned hits the same actors twice.
+            if (!IsFixedArenaReady || player.CurrentRoom != FixedArenaRoom)
+            {
+                ClearAllEnemiesInRoom(player.CurrentRoom);
+                ClearProjectiles();
+            }
 
             if (player.healthHaver != null)
             {
@@ -732,6 +738,7 @@ namespace EtgGym.Arena
             }
 
             bool ok = Setup(player);
+            if (ok) SoftResetCount++;
             if (player.healthHaver != null)
             {
                 Log("[S1-B] soft reset done ok=" + ok
@@ -814,6 +821,7 @@ namespace EtgGym.Arena
             {
                 AIActor actor = copy[i];
                 if (actor == null) continue;
+                Spawned.Remove(actor);
                 room.DeregisterEnemy(actor, true);
                 actor.EraseFromExistence(true);
             }
