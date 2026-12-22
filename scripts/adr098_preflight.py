@@ -10,10 +10,12 @@ if __package__:
     from .adr091_env import BLIND, DIR, PROBE, SEED
     from .adr096_horizon import Arena, HorizonArena, frozen, replay_env
     from .adr097_history import behavior
+    from .adr099_sync import bounded_capture, traced_arena, verify_wire
 else:
     from adr091_env import BLIND, DIR, PROBE, SEED
     from adr096_horizon import Arena, HorizonArena, frozen, replay_env
     from adr097_history import behavior
+    from adr099_sync import bounded_capture, traced_arena, verify_wire
 
 PATTERNS = dict(probe=PROBE, idle=[0], **BLIND)
 MODES = (*PATTERNS, "det", "sampled")
@@ -96,7 +98,7 @@ def capture(folder, model, env):
         step, a, streak = 0, None, 0
         rows = []
         try:
-            with (folder / (mode + ".jsonl")).open("x", encoding="utf8") as f:
+            with bounded_capture():
                 for step in range(2001):
                     if step == 0:
                         x, info = env.reset()
@@ -113,7 +115,6 @@ def capture(folder, model, env):
                                reward=reward, obs=x.tolist(), info=info, terminated=terminal,
                                truncated=truncated)
                     rows.append(row)
-                    f.write(json.dumps(row, allow_nan=False) + "\n")
                     if step and mode not in PATTERNS:
                         streak = stop_damage(streak, a, info["damage_taken"])
                         if streak >= 2:
@@ -133,6 +134,11 @@ def capture(folder, model, env):
                          raw=base.last_raw_obs if base else None)
             (folder / "failure.json").write_text(json.dumps(error, indent=2), encoding="utf8")
             raise
+        finally:
+            env.env.base.client.save(folder / (mode + ".wire.jsonl"))
+            with (folder / (mode + ".jsonl")).open("x", encoding="utf8") as f:
+                for row in rows:
+                    f.write(json.dumps(row, allow_nan=False) + "\n")
 
 
 def verify(folder, model):
@@ -175,6 +181,11 @@ def verify(folder, model):
         if mode == "probe" and len(rows)-1 < len(PROBE):
             break
         result[mode] = summarize(rows, mode, model)
+        wire = folder / (mode + ".wire.jsonl")
+        if wire.exists() or (folder / "probe.wire.jsonl").exists():
+            result[mode]["wire"] = verify_wire(wire, rows)
+            if result[mode]["wire"]["pending_events"]:
+                result[mode]["failed"].append("unmatched_events")
         if result[mode]["failed"]:
             break
     passed = (len(result) == len(MODES) and not any(r["failed"] for r in result.values())
@@ -190,7 +201,7 @@ if __name__ == "__main__":
     parser.add_argument("folder", type=Path)
     parser.add_argument("--capture", action="store_true")
     args = parser.parse_args()
-    env = HorizonArena(Arena())
+    env = traced_arena() if args.capture else HorizonArena(Arena())
     model = frozen(env)
     try:
         if args.capture:
