@@ -43,3 +43,18 @@
 恢复写日志后，先有两条 focus-gained（paused=False → True），随后 SENaturalBloomAndDirtyLens.OnRenderImage 请求临时渲染纹理时报 RenderTextureDesc height must be greater than zero。停顿前 0 条，恢复后归档时已有 10,878 条。确认存在渲染故障，但错误记录在停顿后，无法证明它触发了先前的停顿或 ADR-103 超时。窗口检查报 `computer-use request timed out: activate_window`，恢复检查时 `window id 2230532 was not found`，仅能定位 BepInEx 控制台。未关闭控制台或强杀游戏。
 
 本地证据位于 `artifacts/adr105_idle/`，含 previous 下旧 DLL、PDB、启动日志和 refocus.log，old.csv、old_continued.csv、debug.txt、release.txt 和 tests80.txt。旧 DLL SHA256 前缀 171BB124，候选 59E07960，Debug 和 Release 均 0 错 0 警，80 项单测通过。因新渲染异常暂停，未部署，未启动新进程，断开 101 秒实机对照与 PPO 尚未执行。
+
+## 2026-12-22 新进程断开与重连通过
+
+用户结束旧游戏后确认进程和监听端口已释放。旧日志最终 1,952,641,677 字节，含 2,493,625 次纹理高度错误，压缩归档 previous/final.log.gz，解压 SHA256 与原件一致（e93fb69729152bc290ab5686a106ae3cf9b066db94dd10c7cb9d58a9fc696ec2）。部署已构建的 59E07960，校验 DLL 和 PDB 一致。Steam 启动 PID 35216，选 Pilot，大厅按 F4 进入种子 20261108 房间，窗口为 1440×1080。未改游戏配置或存档文件。
+
+[实机记录](adr105-live.json)。初次沙箱连接因 WinError 10013 被拒，空文件保留在 live35216。获准连接后用新目录 verify35216 运行上面的检查。首次连接前仍允许手动游戏，等候期间有 20 次死亡重置。两段连接各 45 帧连续观测，软重置均成功，训练倍率 2，3 血 0 甲、3 敌、20×20、base=(263,6)，无回退与逃逸。
+
+| 断开区间 | 墙钟秒 | 游戏时间首尾相同 | 重置累计首尾相同 | 死亡累计首尾相同 |
+|---|---:|---:|---:|---:|
+| 首次 | 105.022 | 1662.349 | 21 | 20 |
+| 重连后 | 15.002 | 1665.544 | 22 | 20 |
+
+两段均为插件持有的暂停，无新增刷怪。重连时自动恢复。首次暂停内 36 个系统样本的首末私有提交增加 4.81 MiB，CPU 累计增加 98.39 秒，系统读页中位数为 0，GPU 最忙引擎利用率中位数 9%。暂停仍会渲染。旧进程 ADR-104 的 101 秒空闲样本增加 10 次死亡重置、24.79 MiB 私有提交。新样本有焦点且刚启动，旧样本是长时间后台运行，两者无法单独分离重启、焦点与插件改动的影响。新验收日志未出现纹理高度错误，未复测隔夜失焦切回、手动 Esc 或普通房间。
+
+原始证据为 `artifacts/adr105_idle/new.csv` 和 `artifacts/adr105_idle/verify35216/` 下 result.json、full.log、两次观测和分段日志。后续 [ADR-103](adr103-temperature.md) 遇到首个动作确认超时并自动暂停。
