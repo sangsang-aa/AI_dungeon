@@ -1,0 +1,76 @@
+{
+  "heldout": {
+    "human_stop": {
+      "observe": 222,
+      "invulnerable": 11,
+      "exposed_stop": 1
+    },
+    "control": {
+      "observe": 361,
+      "exposed_stop": 1,
+      "brake": 12,
+      "invulnerable": 1
+    },
+    "pooled": {
+      "observe": 204,
+      "brake": 13,
+      "invulnerable": 1
+    },
+    "trial": {
+      "observe": 450,
+      "brake": 12,
+      "invulnerable": 2
+    },
+    "ppo": {
+      "observe": 384,
+      "exposed_stop": 1,
+      "brake": 12,
+      "invulnerable": 1
+    },
+    "added": {
+      "observe": 113,
+      "invulnerable": 1
+    }
+  },
+  "deterministic_hits": [
+    {
+      "first": 117,
+      "hit": 143,
+      "spans": [
+        {
+          "label": "observe",
+          "first": 117,
+          "last": 138
+        },
+        {
+          "label": "exposed_stop",
+          "first": 139,
+          "last": 143
+        }
+      ],
+      "first_risk": 139
+    },
+    {
+      "first": 588,
+      "hit": 596,
+      "spans": [
+        {
+          "label": "observe",
+          "first": 588,
+          "last": 590
+        },
+        {
+          "label": "exposed_stop",
+          "first": 591,
+          "last": 595
+        },
+        {
+          "label": "no_clear_move",
+          "first": 596,
+          "last": 596
+        }
+      ],
+      "first_risk": 591
+    }
+  ]
+}
