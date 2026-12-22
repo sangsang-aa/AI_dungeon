@@ -1,0 +1,570 @@
+{
+  "seed": 20261221,
+  "plan": {
+    "permutations_sha256": "c9483d3d4e4418b98eb9abb981a4b7e376dbea962cad63d06b901e3dba5d5d27",
+    "epochs": 20,
+    "updates_per_model": 1360,
+    "batch_size": 128,
+    "last_batch": 18,
+    "zero_weight_uses": 4120,
+    "affected_batches": 1281,
+    "max_zero_in_batch": 11
+  },
+  "train_sha256": "79e0f8f929be8db59151371397f0f950006b9595a1dcc9e03aacfae6a3079adc",
+  "budgets": {
+    "start": {
+      "n": 683,
+      "pooled_sum": 2267.1683070659637,
+      "trial_sum": 2049.000006556511,
+      "low": 1.9602097272872925,
+      "high": 6.759130954742432
+    },
+    "stop": {
+      "n": 682,
+      "pooled_sum": 1621.3435176610947,
+      "trial_sum": 2045.9999951124191,
+      "low": 1.8497861623764038,
+      "high": 6.538853168487549
+    },
+    "turn": {
+      "n": 629,
+      "pooled_sum": 2093.48817551136,
+      "trial_sum": 1887.0000027418137,
+      "low": 1.2591552734375,
+      "high": 6.016233921051025
+    }
+  },
+  "sha256": {
+    "control": "2a800a6af7735a23922325d0e3a501491d55095752f2c731ac8cff68968c3ae0",
+    "pooled": "f4cda63462e49dd9ea8c18e060ac1a8d5fe5a9a62a6ba1ad3d2bebc61e4215bb",
+    "trial": "1cc79be0604df8e718f5424f3bc8fd8ab073d5a5f6cee7081322f960ccd0adc3"
+  },
+  "metrics": {
+    "control": {
+      "rates": {
+        "keep_moving": 70.594369,
+        "stay": 96.418979,
+        "start_risk": 67.272727,
+        "feasible_risk": 83.980583,
+        "feasible_starts": 61.290323,
+        "urgent_start": 100.0,
+        "moving_to_stop": 17.101147
+      },
+      "exact": 2988,
+      "missed": 12,
+      "same_start_direction": 10,
+      "moved_while_human_waited": 18,
+      "groups": {
+        "hold_move": {
+          "n": 2635,
+          "correct": 1931,
+          "predicted_stop": 375
+        },
+        "hold_stop": {
+          "n": 979,
+          "correct": 932,
+          "predicted_stop": 932
+        },
+        "stop_to_move": {
+          "n": 235,
+          "correct": 17,
+          "predicted_stop": 201
+        },
+        "move_to_stop": {
+          "n": 234,
+          "correct": 59,
+          "predicted_stop": 59
+        },
+        "move_to_other": {
+          "n": 284,
+          "correct": 49,
+          "predicted_stop": 77
+        }
+      },
+      "feasible_starts": 19,
+      "urgent": [
+        {
+          "step": 141,
+          "action": 0,
+          "feasible": false
+        },
+        {
+          "step": 142,
+          "action": 0,
+          "feasible": false
+        },
+        {
+          "step": 143,
+          "action": 0,
+          "feasible": false
+        },
+        {
+          "step": 594,
+          "action": 0,
+          "feasible": false
+        },
+        {
+          "step": 595,
+          "action": 0,
+          "feasible": false
+        }
+      ]
+    },
+    "pooled": {
+      "rates": {
+        "keep_moving": 74.417796,
+        "stay": 96.418979,
+        "start_risk": 87.272727,
+        "feasible_risk": 91.262136,
+        "feasible_starts": 87.096774,
+        "urgent_start": 100.0,
+        "moving_to_stop": 9.940911
+      },
+      "exact": 3050,
+      "missed": 4,
+      "same_start_direction": 12,
+      "moved_while_human_waited": 21,
+      "groups": {
+        "hold_move": {
+          "n": 2635,
+          "correct": 2014,
+          "predicted_stop": 218
+        },
+        "hold_stop": {
+          "n": 979,
+          "correct": 929,
+          "predicted_stop": 929
+        },
+        "stop_to_move": {
+          "n": 235,
+          "correct": 19,
+          "predicted_stop": 193
+        },
+        "move_to_stop": {
+          "n": 234,
+          "correct": 34,
+          "predicted_stop": 34
+        },
+        "move_to_other": {
+          "n": 284,
+          "correct": 54,
+          "predicted_stop": 52
+        }
+      },
+      "feasible_starts": 27,
+      "urgent": [
+        {
+          "step": 141,
+          "action": 0,
+          "feasible": false
+        },
+        {
+          "step": 142,
+          "action": 0,
+          "feasible": false
+        },
+        {
+          "step": 143,
+          "action": 0,
+          "feasible": false
+        },
+        {
+          "step": 594,
+          "action": 0,
+          "feasible": false
+        },
+        {
+          "step": 595,
+          "action": 0,
+          "feasible": false
+        }
+      ]
+    },
+    "trial": {
+      "rates": {
+        "keep_moving": 69.933959,
+        "stay": 97.314235,
+        "start_risk": 76.363636,
+        "feasible_risk": 87.864078,
+        "feasible_starts": 74.193548,
+        "urgent_start": 100.0,
+        "moving_to_stop": 20.855057
+      },
+      "exact": 2967,
+      "missed": 8,
+      "same_start_direction": 11,
+      "moved_while_human_waited": 19,
+      "groups": {
+        "hold_move": {
+          "n": 2635,
+          "correct": 1916,
+          "predicted_stop": 464
+        },
+        "hold_stop": {
+          "n": 979,
+          "correct": 937,
+          "predicted_stop": 937
+        },
+        "stop_to_move": {
+          "n": 235,
+          "correct": 16,
+          "predicted_stop": 201
+        },
+        "move_to_stop": {
+          "n": 234,
+          "correct": 66,
+          "predicted_stop": 66
+        },
+        "move_to_other": {
+          "n": 284,
+          "correct": 32,
+          "predicted_stop": 90
+        }
+      },
+      "feasible_starts": 23,
+      "urgent": [
+        {
+          "step": 141,
+          "action": 0,
+          "feasible": false
+        },
+        {
+          "step": 142,
+          "action": 0,
+          "feasible": false
+        },
+        {
+          "step": 143,
+          "action": 0,
+          "feasible": false
+        },
+        {
+          "step": 594,
+          "action": 0,
+          "feasible": false
+        },
+        {
+          "step": 595,
+          "action": 0,
+          "feasible": false
+        }
+      ]
+    }
+  },
+  "paired": {
+    "control": {
+      "escape": {
+        "n": 31,
+        "both": 19,
+        "gained": 4,
+        "lost": 0,
+        "neither": 8
+      },
+      "wait": {
+        "n": 24,
+        "both": 3,
+        "gained": 2,
+        "lost": 3,
+        "neither": 16
+      },
+      "moving": {
+        "n": 2635,
+        "both": 2146,
+        "gained": 25,
+        "lost": 114,
+        "neither": 350
+      },
+      "still": {
+        "n": 979,
+        "both": 928,
+        "gained": 9,
+        "lost": 4,
+        "neither": 38
+      },
+      "stop": {
+        "n": 234,
+        "both": 53,
+        "gained": 13,
+        "lost": 6,
+        "neither": 162
+      }
+    },
+    "pooled": {
+      "escape": {
+        "n": 31,
+        "both": 23,
+        "gained": 0,
+        "lost": 4,
+        "neither": 4
+      },
+      "wait": {
+        "n": 24,
+        "both": 3,
+        "gained": 2,
+        "lost": 0,
+        "neither": 19
+      },
+      "moving": {
+        "n": 2635,
+        "both": 2170,
+        "gained": 1,
+        "lost": 247,
+        "neither": 217
+      },
+      "still": {
+        "n": 979,
+        "both": 929,
+        "gained": 8,
+        "lost": 0,
+        "neither": 42
+      },
+      "stop": {
+        "n": 234,
+        "both": 34,
+        "gained": 32,
+        "lost": 0,
+        "neither": 168
+      }
+    }
+  },
+  "history": [
+    {
+      "step": 139,
+      "feasible": [
+        1,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "control": {
+        "action": 0,
+        "stop": 0.238731
+      },
+      "pooled": {
+        "action": 0,
+        "stop": 0.22397
+      },
+      "trial": {
+        "action": 0,
+        "stop": 0.271998
+      }
+    },
+    {
+      "step": 140,
+      "feasible": [
+        1,
+        4,
+        5,
+        6
+      ],
+      "control": {
+        "action": 0,
+        "stop": 0.381241
+      },
+      "pooled": {
+        "action": 0,
+        "stop": 0.404239
+      },
+      "trial": {
+        "action": 0,
+        "stop": 0.46342
+      }
+    },
+    {
+      "step": 141,
+      "feasible": [
+        5
+      ],
+      "control": {
+        "action": 0,
+        "stop": 0.433506
+      },
+      "pooled": {
+        "action": 0,
+        "stop": 0.44533
+      },
+      "trial": {
+        "action": 0,
+        "stop": 0.527824
+      }
+    },
+    {
+      "step": 142,
+      "feasible": [
+        5
+      ],
+      "control": {
+        "action": 0,
+        "stop": 0.424818
+      },
+      "pooled": {
+        "action": 0,
+        "stop": 0.423903
+      },
+      "trial": {
+        "action": 0,
+        "stop": 0.508986
+      }
+    },
+    {
+      "step": 143,
+      "feasible": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "control": {
+        "action": 0,
+        "stop": 0.348988
+      },
+      "pooled": {
+        "action": 0,
+        "stop": 0.32347
+      },
+      "trial": {
+        "action": 0,
+        "stop": 0.399326
+      }
+    },
+    {
+      "step": 591,
+      "feasible": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "control": {
+        "action": 0,
+        "stop": 0.396773
+      },
+      "pooled": {
+        "action": 0,
+        "stop": 0.40374
+      },
+      "trial": {
+        "action": 0,
+        "stop": 0.406886
+      }
+    },
+    {
+      "step": 592,
+      "feasible": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "control": {
+        "action": 0,
+        "stop": 0.333306
+      },
+      "pooled": {
+        "action": 2,
+        "stop": 0.29113
+      },
+      "trial": {
+        "action": 2,
+        "stop": 0.329403
+      }
+    },
+    {
+      "step": 593,
+      "feasible": [
+        1,
+        2,
+        6,
+        7,
+        8
+      ],
+      "control": {
+        "action": 0,
+        "stop": 0.313136
+      },
+      "pooled": {
+        "action": 2,
+        "stop": 0.244115
+      },
+      "trial": {
+        "action": 0,
+        "stop": 0.307002
+      }
+    },
+    {
+      "step": 594,
+      "feasible": [
+        1,
+        6,
+        7,
+        8
+      ],
+      "control": {
+        "action": 0,
+        "stop": 0.376924
+      },
+      "pooled": {
+        "action": 0,
+        "stop": 0.315477
+      },
+      "trial": {
+        "action": 0,
+        "stop": 0.386463
+      }
+    },
+    {
+      "step": 595,
+      "feasible": [
+        6,
+        7,
+        8
+      ],
+      "control": {
+        "action": 0,
+        "stop": 0.504044
+      },
+      "pooled": {
+        "action": 0,
+        "stop": 0.440076
+      },
+      "trial": {
+        "action": 0,
+        "stop": 0.540122
+      }
+    },
+    {
+      "step": 596,
+      "feasible": [],
+      "control": {
+        "action": 0,
+        "stop": 0.55079
+      },
+      "pooled": {
+        "action": 0,
+        "stop": 0.464514
+      },
+      "trial": {
+        "action": 0,
+        "stop": 0.578209
+      }
+    }
+  ],
+  "checks": {
+    "escape": true,
+    "wait": false,
+    "moving": false,
+    "still": true,
+    "stop": true
+  },
+  "passed": false
+}
