@@ -119,29 +119,35 @@ def assess(policy, data):
                 predicted_switches=int((pred!=prev).sum()))
 
 
+def fit_bc(train, name):
+    model = new_model(Arena(predictive=name != "control"), fixed_penalty=name != "learned")
+    policy = model.policy
+    with torch.no_grad():
+        policy.action_net.weight.copy_(torch.eye(9))
+        policy.action_net.bias.zero_()
+    opt = torch.optim.Adam(policy.features_extractor.parameters(), lr=.003)
+    x, prev, y = train
+    if name == "control":
+        x = x.clone()
+        x[:, :, :5] = 0
+    for epoch in range(20):
+        for ids in torch.randperm(len(x)).split(128):
+            dist = policy.get_distribution(x[ids])
+            loss = -(dist.log_prob(y[ids]) * (1. + 2 * (prev[ids]!=y[ids]))).mean()
+            policy.zero_grad()
+            loss.backward()
+            opt.step()
+    return model
+
+
 def offline(variants):
     episodes, sessions, ms = demos()
     train = tensors(episodes[0]+episodes[1])
     valid = tensors(episodes[2])
     evidence = dict(sessions=sessions, timing_ms=ms, training_pairs=len(train[0]))
     for name in variants:
-        model = new_model(Arena(predictive=name != "control"), fixed_penalty=name != "learned")
+        model = fit_bc(train, name)
         policy = model.policy
-        with torch.no_grad():
-            policy.action_net.weight.copy_(torch.eye(9))
-            policy.action_net.bias.zero_()
-        opt = torch.optim.Adam(policy.features_extractor.parameters(), lr=.003)
-        x, prev, y = train
-        if name=="control":
-            x = x.clone()
-            x[:, :, :5] = 0
-        for epoch in range(20):
-            for ids in torch.randperm(len(x)).split(128):
-                dist = policy.get_distribution(x[ids])
-                loss = -(dist.log_prob(y[ids]) * (1. + 2 * (prev[ids]!=y[ids]))).mean()
-                policy.zero_grad()
-                loss.backward()
-                opt.step()
         vx = valid[0].clone()
         if name=="control":
             vx[:, :, :5] = 0
