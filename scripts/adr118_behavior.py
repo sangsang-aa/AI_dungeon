@@ -44,8 +44,8 @@ def classify(bullet, enemy, invulnerable, previous, action):
     return label, source, risk, urgent
 
 
-def decisions(rows):
-    age = previous = 0
+def decisions(rows, *, previous=0, age=0):
+    """Human recordings can have an executed command before the first pair."""
     for step, (before, after) in enumerate(zip(rows, rows[1:]), 1):
         raw = before["raw"]
         action = after["action"]
