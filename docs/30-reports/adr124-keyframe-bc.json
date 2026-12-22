@@ -1,0 +1,168 @@
+{
+  "seed": 20261221,
+  "plan": {
+    "permutations_sha256": "c9483d3d4e4418b98eb9abb981a4b7e376dbea962cad63d06b901e3dba5d5d27",
+    "epochs": 20,
+    "updates_per_model": 1360,
+    "batch_size": 128,
+    "last_batch": 18,
+    "zero_weight_uses": 4120,
+    "affected_batches": 1281,
+    "max_zero_in_batch": 11
+  },
+  "train_sha256": "79e0f8f929be8db59151371397f0f950006b9595a1dcc9e03aacfae6a3079adc",
+  "control_sha256": "2a800a6af7735a23922325d0e3a501491d55095752f2c731ac8cff68968c3ae0",
+  "trial_sha256": "f4cda63462e49dd9ea8c18e060ac1a8d5fe5a9a62a6ba1ad3d2bebc61e4215bb",
+  "switch_range": [
+    1.3969404697418213,
+    7.4788126945495605
+  ],
+  "control": {
+    "rates": {
+      "keep_moving": 70.594369,
+      "stay": 96.418979,
+      "start_risk": 67.272727,
+      "feasible_risk": 83.980583,
+      "feasible_starts": 61.290323,
+      "urgent_start": 100.0,
+      "moving_to_stop": 17.101147
+    },
+    "exact": 2988,
+    "missed": 12,
+    "same_start_direction": 10,
+    "moved_while_human_waited": 18,
+    "groups": {
+      "hold_move": {
+        "n": 2635,
+        "correct": 1931,
+        "predicted_stop": 375
+      },
+      "hold_stop": {
+        "n": 979,
+        "correct": 932,
+        "predicted_stop": 932
+      },
+      "stop_to_move": {
+        "n": 235,
+        "correct": 17,
+        "predicted_stop": 201
+      },
+      "move_to_stop": {
+        "n": 234,
+        "correct": 59,
+        "predicted_stop": 59
+      },
+      "move_to_other": {
+        "n": 284,
+        "correct": 49,
+        "predicted_stop": 77
+      }
+    },
+    "feasible_starts": 19,
+    "urgent": [
+      {
+        "step": 141,
+        "action": 0,
+        "feasible": false
+      },
+      {
+        "step": 142,
+        "action": 0,
+        "feasible": false
+      },
+      {
+        "step": 143,
+        "action": 0,
+        "feasible": false
+      },
+      {
+        "step": 594,
+        "action": 0,
+        "feasible": false
+      },
+      {
+        "step": 595,
+        "action": 0,
+        "feasible": false
+      }
+    ]
+  },
+  "trial": {
+    "rates": {
+      "keep_moving": 74.417796,
+      "stay": 96.418979,
+      "start_risk": 87.272727,
+      "feasible_risk": 91.262136,
+      "feasible_starts": 87.096774,
+      "urgent_start": 100.0,
+      "moving_to_stop": 9.940911
+    },
+    "exact": 3050,
+    "missed": 4,
+    "same_start_direction": 12,
+    "moved_while_human_waited": 21,
+    "groups": {
+      "hold_move": {
+        "n": 2635,
+        "correct": 2014,
+        "predicted_stop": 218
+      },
+      "hold_stop": {
+        "n": 979,
+        "correct": 929,
+        "predicted_stop": 929
+      },
+      "stop_to_move": {
+        "n": 235,
+        "correct": 19,
+        "predicted_stop": 193
+      },
+      "move_to_stop": {
+        "n": 234,
+        "correct": 34,
+        "predicted_stop": 34
+      },
+      "move_to_other": {
+        "n": 284,
+        "correct": 54,
+        "predicted_stop": 52
+      }
+    },
+    "feasible_starts": 27,
+    "urgent": [
+      {
+        "step": 141,
+        "action": 0,
+        "feasible": false
+      },
+      {
+        "step": 142,
+        "action": 0,
+        "feasible": false
+      },
+      {
+        "step": 143,
+        "action": 0,
+        "feasible": false
+      },
+      {
+        "step": 594,
+        "action": 0,
+        "feasible": false
+      },
+      {
+        "step": 595,
+        "action": 0,
+        "feasible": false
+      }
+    ]
+  },
+  "checks": {
+    "escape": true,
+    "wait": false,
+    "moving": true,
+    "still": false,
+    "stop": false
+  },
+  "passed": false
+}
