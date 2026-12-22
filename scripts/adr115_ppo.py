@@ -40,8 +40,8 @@ def load(path):
     return json.loads(path.read_text(encoding="utf8"))
 
 
-def new_ppo(bc):
-    model = PPO("MlpPolicy", traced_arena(), seed=SEED, device="cpu", n_steps=512, **PARAMS,
+def new_ppo(bc, env=None):
+    model = PPO("MlpPolicy", traced_arena() if env is None else env, seed=SEED, device="cpu", n_steps=512, **PARAMS,
                 policy_kwargs=dict(features_extractor_class=DirectionScores,
                                    share_features_extractor=False, ortho_init=False, net_arch=[],
                                    features_extractor_kwargs=dict(fixed_penalty=False),
@@ -50,12 +50,13 @@ def new_ppo(bc):
     p = model.policy
     critic = [t.clone() for t in p.vf_features_extractor.parameters()]
     actor = bc.policy.pi_features_extractor.state_dict()
-    actor["score.0.weight"] = torch.nn.functional.pad(actor["score.0.weight"], (0, 1))
+    extra = model.observation_space.shape[-1] - 16
+    actor["score.0.weight"] = torch.nn.functional.pad(actor["score.0.weight"], (0, extra))
     p.pi_features_extractor.load_state_dict(actor)
     p.action_net.load_state_dict(bc.policy.action_net.state_dict())
     assert not set(p.pi_features_extractor.parameters()).intersection(p.vf_features_extractor.parameters())
     assert all(torch.equal(v, t) for v, t in zip(critic, p.vf_features_extractor.parameters(), strict=True))
-    assert p.pi_features_extractor.score[0].weight[:, -1].count_nonzero() == 0
+    assert p.pi_features_extractor.score[0].weight[:, 16:].count_nonzero() == 0
     assert not model.num_timesteps and not p.optimizer.state
     assert isinstance(p.optimizer, torch.optim.Adam) and p.optimizer.defaults["eps"] == 1e-5
     p.set_training_mode(False)
@@ -145,8 +146,8 @@ def play(folder, model, name, seed, det, train):
         env.close()
 
 
-def measure(folder, model, name, seed, det, train):
-    stats, buf = verify_episode(folder, name, model, seed, det=det)
+def measure(folder, model, name, seed, det, train, *, replay_factory=replay_env):
+    stats, buf = verify_episode(folder, name, model, seed, det=det, replay_factory=replay_factory)
     rows = read_rows(folder / (name + ".jsonl"))
     _, d = describe(rows)
     runs = stop_runs(rows)

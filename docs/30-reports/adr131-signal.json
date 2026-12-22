@@ -1,0 +1,310 @@
+{
+  "all": {
+    "stop": {
+      "n": 403,
+      "reward": -0.0302643,
+      "advantage": 0.0201684,
+      "negative": 141,
+      "direct_damage": -0.1861631,
+      "normalized": -0.8947228,
+      "negative_uses": 677,
+      "uses": 1209,
+      "negative_all_epochs": 214,
+      "mean_stop_delta": -0.0012283,
+      "stop_decreased": 276
+    },
+    "move": {
+      "n": 2801,
+      "reward": -0.0030645,
+      "advantage": 0.1421539,
+      "negative": 385,
+      "direct_damage": -0.0665529,
+      "normalized": -0.1159836,
+      "negative_uses": 2967,
+      "uses": 8403,
+      "negative_all_epochs": 909,
+      "mean_stop_delta": -0.0003927,
+      "stop_decreased": 1857
+    }
+  },
+  "imminent": {
+    "stop": {
+      "n": 72,
+      "reward": -0.2245194,
+      "advantage": -0.2670956,
+      "negative": 61,
+      "direct_damage": -0.4489272,
+      "normalized": -2.6664024,
+      "negative_uses": 192,
+      "uses": 216,
+      "negative_all_epochs": 62,
+      "mean_stop_delta": -0.0034061,
+      "stop_decreased": 60
+    },
+    "move": {
+      "n": 751,
+      "reward": -0.0396003,
+      "advantage": 0.0824983,
+      "negative": 170,
+      "direct_damage": -0.1150873,
+      "normalized": -0.4424576,
+      "negative_uses": 954,
+      "uses": 2253,
+      "negative_all_epochs": 299,
+      "mean_stop_delta": -0.0005488,
+      "stop_decreased": 544
+    }
+  },
+  "later": {
+    "stop": {
+      "n": 331,
+      "reward": 0.0119906,
+      "advantage": 0.0826549,
+      "negative": 80,
+      "direct_damage": -0.129006,
+      "normalized": -0.5093423,
+      "negative_uses": 485,
+      "uses": 993,
+      "negative_all_epochs": 152,
+      "mean_stop_delta": -0.0007546,
+      "stop_decreased": 216
+    },
+    "move": {
+      "n": 2050,
+      "reward": 0.01032,
+      "advantage": 0.1640082,
+      "negative": 215,
+      "direct_damage": -0.0487728,
+      "normalized": 0.0036173,
+      "negative_uses": 2013,
+      "uses": 6150,
+      "negative_all_epochs": 610,
+      "mean_stop_delta": -0.0003356,
+      "stop_decreased": 1313
+    }
+  },
+  "short_dt": {
+    "stop": {
+      "n": 76,
+      "reward": -0.0847421,
+      "advantage": 0.0292586,
+      "negative": 24,
+      "direct_damage": -0.1654021,
+      "normalized": -0.9435705,
+      "negative_uses": 128,
+      "uses": 228,
+      "negative_all_epochs": 39,
+      "mean_stop_delta": -0.0016116,
+      "stop_decreased": 54
+    },
+    "move": {
+      "n": 659,
+      "reward": -0.0264071,
+      "advantage": 0.1289614,
+      "negative": 94,
+      "direct_damage": -0.068348,
+      "normalized": -0.2132076,
+      "negative_uses": 756,
+      "uses": 1977,
+      "negative_all_epochs": 230,
+      "mean_stop_delta": -8e-05,
+      "stop_decreased": 405
+    }
+  },
+  "long_dt": {
+    "stop": {
+      "n": 327,
+      "reward": -0.0176028,
+      "advantage": 0.0180557,
+      "negative": 117,
+      "direct_damage": -0.1909883,
+      "normalized": -0.8833698,
+      "negative_uses": 549,
+      "uses": 981,
+      "negative_all_epochs": 175,
+      "mean_stop_delta": -0.0011393,
+      "stop_decreased": 222
+    },
+    "move": {
+      "n": 2142,
+      "reward": 0.004117,
+      "advantage": 0.1462126,
+      "negative": 291,
+      "direct_damage": -0.0660007,
+      "normalized": -0.086072,
+      "negative_uses": 2211,
+      "uses": 6426,
+      "negative_all_epochs": 679,
+      "mean_stop_delta": -0.0004889,
+      "stop_decreased": 1452
+    }
+  },
+  "few": {
+    "stop": {
+      "n": 29,
+      "reward": -0.333531,
+      "advantage": -0.2478617,
+      "negative": 26,
+      "direct_damage": -0.4828386,
+      "normalized": -2.7222256,
+      "negative_uses": 80,
+      "uses": 87,
+      "negative_all_epochs": 25,
+      "mean_stop_delta": -0.0031348,
+      "stop_decreased": 19
+    },
+    "move": {
+      "n": 141,
+      "reward": -0.1906085,
+      "advantage": -0.0975578,
+      "negative": 65,
+      "direct_damage": -0.2543839,
+      "normalized": -1.3253834,
+      "negative_uses": 262,
+      "uses": 423,
+      "negative_all_epochs": 84,
+      "mean_stop_delta": -0.0002806,
+      "stop_decreased": 87
+    }
+  },
+  "many": {
+    "stop": {
+      "n": 374,
+      "reward": -0.0067489,
+      "advantage": 0.0409515,
+      "negative": 115,
+      "direct_damage": -0.1631589,
+      "normalized": -0.753018,
+      "negative_uses": 597,
+      "uses": 1122,
+      "negative_all_epochs": 189,
+      "mean_stop_delta": -0.0010805,
+      "stop_decreased": 257
+    },
+    "move": {
+      "n": 2660,
+      "reward": 0.0068767,
+      "advantage": 0.1548604,
+      "negative": 320,
+      "direct_damage": -0.0565965,
+      "normalized": -0.0518764,
+      "negative_uses": 2705,
+      "uses": 7980,
+      "negative_all_epochs": 825,
+      "mean_stop_delta": -0.0003987,
+      "stop_decreased": 1770
+    }
+  },
+  "long": {
+    "stop": {
+      "n": 22,
+      "reward": -0.0336545,
+      "advantage": -0.0751282,
+      "negative": 9,
+      "direct_damage": -0.2443364,
+      "normalized": -1.1551022,
+      "negative_uses": 49,
+      "uses": 66,
+      "negative_all_epochs": 15,
+      "mean_stop_delta": -0.0008355,
+      "stop_decreased": 14
+    },
+    "move": {
+      "n": 94,
+      "reward": 0.0065181,
+      "advantage": 0.1223211,
+      "negative": 12,
+      "direct_damage": -0.0295829,
+      "normalized": -0.2820811,
+      "negative_uses": 145,
+      "uses": 282,
+      "negative_all_epochs": 46,
+      "mean_stop_delta": 0.0004239,
+      "stop_decreased": 41
+    }
+  },
+  "long_near": {
+    "stop": {
+      "n": 5,
+      "reward": -0.18706,
+      "advantage": -0.4218567,
+      "negative": 5,
+      "direct_damage": -0.6434877,
+      "normalized": -2.8611971,
+      "negative_uses": 15,
+      "uses": 15,
+      "negative_all_epochs": 5,
+      "mean_stop_delta": -0.0034114,
+      "stop_decreased": 5
+    },
+    "move": {
+      "n": 12,
+      "reward": -0.0289667,
+      "advantage": -0.0553457,
+      "negative": 4,
+      "direct_damage": -0.1419693,
+      "normalized": -1.1952346,
+      "negative_uses": 22,
+      "uses": 36,
+      "negative_all_epochs": 7,
+      "mean_stop_delta": -0.0010859,
+      "stop_decreased": 11
+    }
+  },
+  "damaged": {
+    "stop": {
+      "n": 34,
+      "reward": -0.4885353,
+      "advantage": -0.3064274,
+      "negative": 34,
+      "direct_damage": -0.5467282,
+      "normalized": -2.9502754,
+      "negative_uses": 101,
+      "uses": 102,
+      "negative_all_epochs": 33,
+      "mean_stop_delta": -0.0040744,
+      "stop_decreased": 29
+    },
+    "move": {
+      "n": 70,
+      "reward": -0.57463,
+      "advantage": -0.5201378,
+      "negative": 70,
+      "direct_damage": -0.5759527,
+      "normalized": -3.0591814,
+      "negative_uses": 210,
+      "uses": 210,
+      "negative_all_epochs": 70,
+      "mean_stop_delta": 0.0002202,
+      "stop_decreased": 39
+    }
+  },
+  "no_damage": {
+    "stop": {
+      "n": 369,
+      "reward": 0.0119612,
+      "advantage": 0.0502613,
+      "negative": 107,
+      "direct_damage": -0.1529404,
+      "normalized": -0.7053222,
+      "negative_uses": 576,
+      "uses": 1107,
+      "negative_all_epochs": 181,
+      "mean_stop_delta": -0.0009661,
+      "stop_decreased": 247
+    },
+    "move": {
+      "n": 2731,
+      "reward": 0.0115856,
+      "advantage": 0.1591295,
+      "negative": 315,
+      "direct_damage": -0.0534962,
+      "normalized": -0.0405447,
+      "negative_uses": 2757,
+      "uses": 8193,
+      "negative_all_epochs": 839,
+      "mean_stop_delta": -0.0004084,
+      "stop_decreased": 1818
+    }
+  }
+}

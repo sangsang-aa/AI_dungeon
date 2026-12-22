@@ -67,7 +67,7 @@ def decision(model, x, det):
 
 
 def collect(folder, name, env, model, seed, det=False, connection=None, monitor=None):
-    client = env.env.base.client
+    client = env.unwrapped.base.client
     rows = []
     model.policy.set_training_mode(False)
     torch.manual_seed(seed)
@@ -89,7 +89,7 @@ def collect(folder, name, env, model, seed, det=False, connection=None, monitor=
                     if i == 1:
                         reset_event["decision_end_ns"] = perf_counter_ns()
                     x, reward, done, trunc, info = env.step(a)
-                raw = env.env.base.last_raw_obs
+                raw = env.unwrapped.base.last_raw_obs
                 frame_ok(raw)
                 assert client.sock is connection and not trunc
                 rows.append(dict(action=a, value=value, logp=logp, raw=raw, obs=x.tolist(),
@@ -102,7 +102,7 @@ def collect(folder, name, env, model, seed, det=False, connection=None, monitor=
             raise RuntimeError("Missing episode boundary")
     except Exception as exc:
         save_json(folder / "failure.json", dict(name=name, step=i, action=a,
-                  requested=client.seq, error=repr(exc), raw=env.env.base.last_raw_obs))
+                  requested=client.seq, error=repr(exc), raw=env.unwrapped.base.last_raw_obs))
         raise
     finally:
         client.save(folder / (name + ".wire.jsonl"))
@@ -136,11 +136,11 @@ def build_buffer(model, rows):
     return buf, error
 
 
-def verify_episode(folder, name, model, seed, det=False):
+def verify_episode(folder, name, model, seed, det=False, *, replay_factory=replay_env):
     rows = read_rows(folder / (name + ".jsonl"))
     wire = verify_wire(folder / (name + ".wire.jsonl"), rows)
     assert not wire["pending_events"]
-    replay = replay_env(rows)
+    replay = replay_factory(rows)
     torch.manual_seed(seed)
     if model is not None:
         model.policy.set_training_mode(False)
