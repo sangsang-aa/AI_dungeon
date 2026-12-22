@@ -1,7 +1,7 @@
 import unittest
 
 from scripts.adr115_ppo import plan
-from scripts.adr116_sampling import N, first_decisions, follow, schedule, total, verify_stop
+from scripts.adr116_sampling import N, check_sample, first_decisions, follow, schedule, total, verify_stop
 
 
 def game(name, events, complete=True):
@@ -16,6 +16,25 @@ def sample(actions, losses, i=0):
 
 
 class BatchSampling(unittest.TestCase):
+    def test_supplement_uses_exact_remaining_seeds(self):
+        jobs = schedule(True)
+        self.assertEqual(schedule()[:34] + jobs, schedule())
+        self.assertEqual(jobs[0], ("ep035", 20264255))
+        self.assertEqual(jobs[-1], ("ep064", 20264284))
+        verify_stop([], "lost", dict(name="ep035", error="lost"), True)
+
+    def test_only_supplement_accepts_verified_death(self):
+        death = dict(game("ep035", []), behavior_flags=["survival"], reason="death")
+        check_sample(death, True)
+        self.assertEqual(death["behavior_flags"], ["survival"])
+        with self.assertRaises(RuntimeError):
+            check_sample(death, False)
+        for change in (dict(complete=False), dict(reason="timeout"), dict(long_hits=2),
+                       dict(behavior_flags=["survival", "changes"])):
+            with self.assertRaises(RuntimeError):
+                check_sample(dict(death, **change), True)
+        verify_stop([dict(death, name=name) for name, _ in schedule(True)], None, None, True)
+
     def test_complete_death_must_explain_batch_stop(self):
         ok = dict(game("ep001", []), behavior_flags=[])
         dead = dict(game("ep002", []), behavior_flags=["survival"], reason="death")

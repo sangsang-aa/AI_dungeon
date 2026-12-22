@@ -18,10 +18,20 @@ else:
 
 SOURCE = ROOT / "artifacts/adr115_ppo"
 N = 64
+PREFIX = 34
+ORIGINAL = ROOT / "artifacts/adr116_sampling"
 
 
-def schedule():
-    return [(f"ep{i+1:03d}", SEED+3000+i) for i in range(N)]
+def schedule(supplement=False):
+    start = PREFIX if supplement else 0
+    return [(f"ep{i+1:03d}", SEED+3000+i) for i in range(start, N)]
+
+
+def check_sample(game, supplement):
+    if supplement and game["complete"] and game["reason"] == "death":
+        assert "survival" in game["behavior_flags"]
+        game = dict(game, behavior_flags=[f for f in game["behavior_flags"] if f != "survival"])
+    check_stats(game, True)
 
 
 def prepare():
@@ -123,34 +133,39 @@ def first_decisions(games):
     return runs
 
 
-def verify_stop(games, error, failure):
+def verify_stop(games, error, failure, supplement=False):
     """Distinguish interrupted collection from a rejected complete terminal episode."""
     complete = [g for g in games if g["complete"]]
     assert games[:len(complete)] == complete
     if failure is not None:
         assert error and failure["error"] == error
-        assert failure["name"] == schedule()[len(complete)][0]
+        assert failure["name"] == schedule(supplement)[len(complete)][0]
         assert len(games) <= len(complete) + 1
     else:
         assert games and len(complete) == len(games)
     for i, game in enumerate(complete):
         try:
-            check_stats(game, True)
+            check_sample(game, supplement)
         except RuntimeError as exc:
             assert i == len(games)-1 and failure is None and repr(exc) == error
             return
-    assert failure is not None or (not error and len(games) == N)
+    assert failure is not None or (not error and len(games) == len(schedule(supplement)))
 
 
-def report(folder):
+def report(folder, supplement=False):
     """Verify the saved chain of digests without replaying the full policy."""
     summary = load(folder / "summary.json")
     plan = load(folder / "plan.json")
-    assert plan == summary["plan"] and plan["action_seeds"] == dict(schedule())
+    jobs = schedule(supplement)
+    assert plan == summary["plan"] and plan["action_seeds"] == dict(jobs)
+    assert plan["episodes"] == len(jobs) and plan["training_seed"] == SEED and plan["temperature"] == 1.
+    if supplement:
+        assert plan["accept_natural_death"] is True
+        assert plan["parent"] == sha(ORIGINAL / "summary.json")
     assert plan["checkpoint"] == sha(SOURCE / "train4.zip") == load(REPORTS / "adr115-ppo.json")["frozen_sha256"]
     games = []
     for i, record in enumerate(summary["records"]):
-        name, seed = schedule()[i]
+        name, seed = jobs[i]
         path = folder / (name+".json")
         assert record == dict(name=name, sha256=sha(path))
         g = load(path)
@@ -159,10 +174,10 @@ def report(folder):
         assert sha(folder / (name+".wire.jsonl")) == g["wire_sha256"]
         games.append(g)
     assert summary["totals"] == total(games)
-    assert summary["complete"] == (not summary["error"] and len(games) == N)
+    assert summary["complete"] == (not summary["error"] and len(games) == len(jobs))
     assert summary["error"] or summary["complete"]
     failure = folder / "failure.json"
-    verify_stop(games, summary["error"], load(failure) if failure.exists() else None)
+    verify_stop(games, summary["error"], load(failure) if failure.exists() else None, supplement)
     runs = first_decisions(games)
     assert len(runs) == summary["totals"]["near_runs"]
     keys = ("name", "steps", "complete", "reason", "damage", "stop_hits", "long_hits", "max_dt_ms",
@@ -170,11 +185,14 @@ def report(folder):
     return dict(summary=summary, first_decisions=runs, games=[{k: g[k] for k in keys} for g in games])
 
 
-def run(folder, live):
+def run(folder, live, supplement=False):
     model, digest = prepare()
     original = {k: v.clone() for k, v in model.policy.state_dict().items()}
-    plan = dict(training_seed=SEED, checkpoint=digest, temperature=1., episodes=N,
-                action_seeds=dict(schedule()))
+    jobs = schedule(supplement)
+    plan = dict(training_seed=SEED, checkpoint=digest, temperature=1., episodes=len(jobs),
+                action_seeds=dict(jobs))
+    if supplement:
+        plan.update(parent=sha(ORIGINAL / "summary.json"), accept_natural_death=True)
     if live:
         folder.mkdir(parents=True, exist_ok=False)
         save_json(folder / "plan.json", plan)
@@ -183,7 +201,7 @@ def run(folder, live):
     games = []
     error = None
     try:
-        for name, seed in schedule():
+        for name, seed in jobs:
             path = folder / (name+".json")
             if live:
                 print("Starting", name, seed, flush=True)
@@ -210,7 +228,7 @@ def run(folder, live):
             if not result["complete"]:
                 break
             if live:
-                check_stats(result, True)
+                check_sample(result, supplement)
     except Exception as exc:
         error = error or repr(exc)
         raise
@@ -221,7 +239,7 @@ def run(folder, live):
         if not live:
             error = load(summary)["error"]
         counts = total(games)
-        data = dict(plan=plan, totals=counts, error=error, complete=not error and counts["episodes"] == N,
+        data = dict(plan=plan, totals=counts, error=error, complete=not error and counts["episodes"] == len(jobs),
                     records=[dict(name=g["name"], sha256=sha(folder / (g["name"]+".json"))) for g in games])
         if live:
             save_json(summary, data)
@@ -230,22 +248,53 @@ def run(folder, live):
         print(json.dumps(counts), flush=True)
 
 
+def verify_parent():
+    original = report(ORIGINAL)
+    assert original == load(REPORTS / "adr116-sampling.json")
+    assert original["summary"]["totals"]["episodes"] == len(original["games"]) == PREFIX
+    assert original["games"][-1]["reason"] == "death"
+    assert original["games"][-1]["behavior_flags"] == ["survival"]
+
+
+def combined_report(folder):
+    extra = report(folder, True)
+    records = load(ORIGINAL / "summary.json")["records"] + extra["summary"]["records"]
+    games = []
+    for i, record in enumerate(records):
+        name, seed = schedule()[i]
+        path = (ORIGINAL if i < PREFIX else folder) / (name + ".json")
+        assert record == dict(name=name, sha256=sha(path))
+        game = load(path)
+        assert game["name"] == name and game["seed"] == seed
+        games.append(game)
+    counts = total(games)
+    runs = first_decisions(games)
+    assert len(runs) == counts["near_runs"]
+    deaths = [g["name"] for g in games if g["complete"] and g["reason"] == "death"]
+    assert counts["episodes"] == len(deaths) + counts["timeouts"]
+    return dict(supplement=extra, complete=extra["summary"]["complete"] and counts["episodes"] == N,
+                totals=counts, deaths=deaths, first_decisions=runs)
+
+
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("Assertions required")
     parser = argparse.ArgumentParser()
     parser.add_argument("folder", type=Path)
+    parser.add_argument("--supplement", action="store_true", help="ADR-117 only, episodes 35-64")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--capture", action="store_true")
     mode.add_argument("--report", action="store_true")
     opts = parser.parse_args()
+    if opts.supplement:
+        verify_parent()
     if not opts.report:
-        run(opts.folder, opts.capture)
+        run(opts.folder, opts.capture, opts.supplement)
     if not opts.capture:
-        evidence = report(opts.folder)
-        archive = REPORTS / "adr116-sampling.json"
+        evidence = combined_report(opts.folder) if opts.supplement else report(opts.folder)
+        archive = REPORTS / ("adr117-sampling.json" if opts.supplement else "adr116-sampling.json")
         if opts.report and not archive.exists():
             save_json(archive, evidence)
         if archive.exists():
             assert load(archive) == evidence
-        print(evidence["summary"]["totals"])
+        print(evidence["totals"] if opts.supplement else evidence["summary"]["totals"])

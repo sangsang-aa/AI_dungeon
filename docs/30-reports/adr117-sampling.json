@@ -1,0 +1,848 @@
+{
+  "supplement": {
+    "summary": {
+      "plan": {
+        "training_seed": 20261221,
+        "checkpoint": "7f23b560ce17fe8a8a5d2274fe26bb6cd1bba35737a7750a3615d145b3231ba5",
+        "temperature": 1.0,
+        "episodes": 30,
+        "action_seeds": {
+          "ep035": 20264255,
+          "ep036": 20264256,
+          "ep037": 20264257,
+          "ep038": 20264258,
+          "ep039": 20264259,
+          "ep040": 20264260,
+          "ep041": 20264261,
+          "ep042": 20264262,
+          "ep043": 20264263,
+          "ep044": 20264264,
+          "ep045": 20264265,
+          "ep046": 20264266,
+          "ep047": 20264267,
+          "ep048": 20264268,
+          "ep049": 20264269,
+          "ep050": 20264270,
+          "ep051": 20264271,
+          "ep052": 20264272,
+          "ep053": 20264273,
+          "ep054": 20264274,
+          "ep055": 20264275,
+          "ep056": 20264276,
+          "ep057": 20264277,
+          "ep058": 20264278,
+          "ep059": 20264279,
+          "ep060": 20264280,
+          "ep061": 20264281,
+          "ep062": 20264282,
+          "ep063": 20264283,
+          "ep064": 20264284
+        },
+        "parent": "aac8be48735b390e6b66d31b65f95d61a0e452c868afc53886442fa931dfee28",
+        "accept_natural_death": true
+      },
+      "totals": {
+        "episodes": 30,
+        "steps": 24463,
+        "timeouts": 29,
+        "damage": 29.5,
+        "hits": 59,
+        "stop_hits": 15,
+        "long_hits": 0,
+        "long_steps": 287,
+        "max_dt_ms": 146.0,
+        "risk": 60,
+        "near": 4,
+        "near_per_1000": 0.16351224297919306,
+        "near_games": 3,
+        "near_runs": 4,
+        "moved": 4,
+        "moved_displaced": 4,
+        "held": 0,
+        "top_stop": 0,
+        "incomplete_three": 0,
+        "held_then_moved": 0,
+        "held_hit_steps": [],
+        "held_hit_runs": 0,
+        "coverage": false
+      },
+      "error": null,
+      "complete": true,
+      "records": [
+        {
+          "name": "ep035",
+          "sha256": "5ff08878d33acfe8ccdb85029d9cc800b6e5cb40078cbda8cb375c68bad4ee35"
+        },
+        {
+          "name": "ep036",
+          "sha256": "103c4b674b8a6acd9c73c60e5a6a22a73e3fe63d09477a4d306612e95c728694"
+        },
+        {
+          "name": "ep037",
+          "sha256": "a3381a4de3e8b9365ab83a40335bf9eba245717d5ca38351afb33fe9bd3b58e9"
+        },
+        {
+          "name": "ep038",
+          "sha256": "8f52060db23659ccd64ee04dba9370253053293d2019cc5cc474f72995b7379c"
+        },
+        {
+          "name": "ep039",
+          "sha256": "071540cab32cbb0c2576ad15e38e6c4ca91a98237cd53db59222c9723dcba435"
+        },
+        {
+          "name": "ep040",
+          "sha256": "35e2c625ec95c13c047496a90ce18e83ca52a6d223411de56c229dd136e60f5c"
+        },
+        {
+          "name": "ep041",
+          "sha256": "922a340e992bb9ff0ca18f09f67a4e279f9d34a8457c543864130def1b48bdbb"
+        },
+        {
+          "name": "ep042",
+          "sha256": "fa7eac12b9f0ecd50f3b9217624596f9c7318f6ed0c5af69f644e0da343ead6a"
+        },
+        {
+          "name": "ep043",
+          "sha256": "4aba5da5e3cb3838ec93f4cabc756801855315c73e1856af02910cdc133a5137"
+        },
+        {
+          "name": "ep044",
+          "sha256": "42dec58c2d5ff7b2099c2bb5e537dc3e28180e2598127abe6a5c47504cc415ea"
+        },
+        {
+          "name": "ep045",
+          "sha256": "ce2d1cec4ed630f3c7b15115225bf06d8c3064f39cfe85680031275927062614"
+        },
+        {
+          "name": "ep046",
+          "sha256": "211f61f57d3710169661671e822d282318a873ef4319e698f5338f39610585be"
+        },
+        {
+          "name": "ep047",
+          "sha256": "c263f839aa632ce4e2df27fab383abb73458a07d21d33da5c965ecd519ccf98d"
+        },
+        {
+          "name": "ep048",
+          "sha256": "42f69d73035b0e8e29d94fb0059e391f66c389f0874c1c0039dd1337b071e73b"
+        },
+        {
+          "name": "ep049",
+          "sha256": "b701ffca2f0a7b44c3f6f4b9354a8529edc9cb773f2b475fa9ed35adfd07ce4f"
+        },
+        {
+          "name": "ep050",
+          "sha256": "fc6b42eadd49449a8de3747dfd543c59760324336bdc955207a1179e287724b6"
+        },
+        {
+          "name": "ep051",
+          "sha256": "69b6bbd45136df10679b03df9272c19de1ce623f7c08ec267591a864f4b8e289"
+        },
+        {
+          "name": "ep052",
+          "sha256": "ea313bae48723d47f8bd159ef043c59b352f5f30b65cd136f9bbfad08a2be594"
+        },
+        {
+          "name": "ep053",
+          "sha256": "682b1314daf3261ecb3dfed9437d296205e7eac3adbe49a987200f21d27b9ac6"
+        },
+        {
+          "name": "ep054",
+          "sha256": "3bd6ac67547510c4cd96ee3d975bc6354876a23142e73f9e95d045d0c605cf88"
+        },
+        {
+          "name": "ep055",
+          "sha256": "994e9f760b9ad8277e35956325896924187f226aeb894782b47dc262028897b6"
+        },
+        {
+          "name": "ep056",
+          "sha256": "7f4ca878c6c165bb2a7681ab681231f7fa0b25ca16d7421ea69cc2ac324414d7"
+        },
+        {
+          "name": "ep057",
+          "sha256": "6d2d3c37faa8551d2187f4a127bb9d5f85cb3f84ae27ad60861d6c72147748e4"
+        },
+        {
+          "name": "ep058",
+          "sha256": "4280fc7186032fb8325368a2bdaa4ff3eae7939eb41a849b358bae477af8ad8f"
+        },
+        {
+          "name": "ep059",
+          "sha256": "0b42ac083cc909ee1d1a2b46d0747b17c54d0c036da127fd42f2cc98b447f617"
+        },
+        {
+          "name": "ep060",
+          "sha256": "64afe406afcb26097978f0ec766687d6a6720bb513489d21365a7587ff6d576a"
+        },
+        {
+          "name": "ep061",
+          "sha256": "b9846d7d5d19c28540dee4d8b6f77fb5704c59f046f8a8620399547b667548d0"
+        },
+        {
+          "name": "ep062",
+          "sha256": "7d3e07f633aceb00c12872d4f1c3905c9918460db791d3ce9931dea2feedb13d"
+        },
+        {
+          "name": "ep063",
+          "sha256": "b475abaefe5c87860ee62a290e26a1335eff9a322a8920a5587157a8c055b4d1"
+        },
+        {
+          "name": "ep064",
+          "sha256": "aee89d685e09552295898c78fa4a335bcebf41b26989d68c93178770e33825b3"
+        }
+      ]
+    },
+    "first_decisions": [
+      {
+        "name": "ep040",
+        "start": 573,
+        "step": 580,
+        "top": 8,
+        "action": 7,
+        "first_move": 580,
+        "hit": null,
+        "outcome": "moved_unhurt"
+      },
+      {
+        "name": "ep045",
+        "start": 146,
+        "step": 152,
+        "top": 3,
+        "action": 5,
+        "first_move": 152,
+        "hit": null,
+        "outcome": "moved_unhurt"
+      },
+      {
+        "name": "ep045",
+        "start": 635,
+        "step": 645,
+        "top": 3,
+        "action": 2,
+        "first_move": 645,
+        "hit": null,
+        "outcome": "moved_unhurt"
+      },
+      {
+        "name": "ep055",
+        "start": 450,
+        "step": 460,
+        "top": 1,
+        "action": 8,
+        "first_move": 460,
+        "hit": null,
+        "outcome": "moved_unhurt"
+      }
+    ],
+    "games": [
+      {
+        "name": "ep035",
+        "steps": 820,
+        "complete": true,
+        "reason": "timeout",
+        "damage": 0.5,
+        "stop_hits": 0,
+        "long_hits": 0,
+        "max_dt_ms": 81.0,
+        "switches_s": 6.35,
+        "long_steps": 3,
+        "events": [],
+        "behavior_flags": []
+      },
+      {
+        "name": "ep036",
+        "steps": 819,
+        "complete": true,
+        "reason": "timeout",
+        "damage": 2.0,
+        "stop_hits": 1,
+        "long_hits": 0,
+        "max_dt_ms": 114.0,
+        "switches_s": 5.9833,
+        "long_steps": 4,
+        "events": [],
+        "behavior_flags": []
+      },
+      {
+        "name": "ep037",
+        "steps": 819,
+        "complete": true,
+        "reason": "timeout",
+        "damage": 2.0,
+        "stop_hits": 0,
+        "long_hits": 0,
+        "max_dt_ms": 80.0,
+        "switches_s": 5.7167,
+        "long_steps": 5,
+        "events": [],
+        "behavior_flags": []
+      },
+      {
+        "name": "ep038",
+        "steps": 822,
+        "complete": true,
+        "reason": "timeout",
+        "damage": 1.0,
+        "stop_hits": 1,
+        "long_hits": 0,
+        "max_dt_ms": 100.0,
+        "switches_s": 6.0333,
+        "long_steps": 8,
+        "events": [],
+        "behavior_flags": []
+      },
+      {
+        "name": "ep039",
+        "steps": 821,
+        "complete": true,
+        "reason": "timeout",
+        "damage": 1.5,
+        "stop_hits": 1,
+        "long_hits": 0,
+        "max_dt_ms": 80.0,
+        "switches_s": 6.2333,
+        "long_steps": 10,
+        "events": [],
+        "behavior_flags": []
+      },
+      {
+        "name": "ep040",
+        "steps": 815,
+        "complete": true,
+        "reason": "timeout",
+        "damage": 0.5,
+        "stop_hits": 0,
+        "long_hits": 0,
+        "max_dt_ms": 146.0,
+        "switches_s": 5.85,
+        "long_steps": 16,
+        "events": [
+          {
+            "step": 580,
+            "start": 573,
+            "prior": 7,
+            "action": 7,
+            "displacement": 0.4379999999999882,
+            "observed": 3,
+            "first_move": 580,
+            "hits": [],
+            "held_hits": [],
+            "top": 8,
+            "p_stop": 0.16327330470085144
+          }
+        ],
+        "behavior_flags": []
+      },
+      {
+        "name": "ep041",
+        "steps": 820,
+        "complete": true,
+        "reason": "timeout",
+        "damage": 2.0,
+        "stop_hits": 1,
+        "long_hits": 0,
+        "max_dt_ms": 80.0,
+        "switches_s": 5.7833,
+        "long_steps": 0,
+        "events": [],
+        "behavior_flags": []
+      },
+      {
+        "name": "ep042",
+        "steps": 819,
+        "complete": true,
+        "reason": "timeout",
+        "damage": 0.5,
+        "stop_hits": 0,
+        "long_hits": 0,
+        "max_dt_ms": 99.0,
+        "switches_s": 6.2333,
+        "long_steps": 2,
+        "events": [],
+        "behavior_flags": []
+      },
+      {
+        "name": "ep043",
+        "steps": 822,
+        "complete": true,
+        "reason": "timeout",
+        "damage": 1.5,
+        "stop_hits": 0,
+        "long_hits": 0,
+        "max_dt_ms": 79.0,
+        "switches_s": 5.8167,
+        "long_steps": 9,
+        "events": [],
+        "behavior_flags": []
+      },
+      {
+        "name": "ep044",
+        "steps": 821,
+        "complete": true,
+        "reason": "timeout",
+        "damage": 0.5,
+        "stop_hits": 0,
+        "long_hits": 0,
+        "max_dt_ms": 146.0,
+        "switches_s": 5.4333,
+        "long_steps": 23,
+        "events": [],
+        "behavior_flags": []
+      },
+      {
+        "name": "ep045",
+        "steps": 821,
+        "complete": true,
+        "reason": "timeout",
+        "damage": 0.0,
+        "stop_hits": 0,
+        "long_hits": 0,
+        "max_dt_ms": 80.0,
+        "switches_s": 6.3333,
+        "long_steps": 7,
+        "events": [
+          {
+            "step": 152,
+            "start": 146,
+            "prior": 6,
+            "action": 5,
+            "displacement": 0.375,
+            "observed": 3,
+            "first_move": 152,
+            "hits": [],
+            "held_hits": [],
+            "top": 3,
+            "p_stop": 0.1165904849767685
+          },
+          {
+            "step": 645,
+            "start": 635,
+            "prior": 10,
+            "action": 2,
+            "displacement": 0.3535533905932738,
+            "observed": 3,
+            "first_move": 645,
+            "hits": [],
+            "held_hits": [],
+            "top": 3,
+            "p_stop": 0.12268736213445663
+          }
+        ],
+        "behavior_flags": []
+      },
+      {
+        "name": "ep046",
+        "steps": 822,
+        "complete": true,
+        "reason": "timeout",
+        "damage": 1.5,
+        "stop_hits": 0,
+        "long_hits": 0,
+        "max_dt_ms": 99.0,
+        "switches_s": 5.4167,
+        "long_steps": 15,
+        "events": [],
+        "behavior_flags": []
+      },
+      {
+        "name": "ep047",
+        "steps": 822,
+        "complete": true,
+        "reason": "timeout",
+        "damage": 0.0,
+        "stop_hits": 0,
+        "long_hits": 0,
+        "max_dt_ms": 99.0,
+        "switches_s": 6.0167,
+        "long_steps": 10,
+        "events": [],
+        "behavior_flags": []
+      },
+      {
+        "name": "ep048",
+        "steps": 819,
+        "complete": true,
+        "reason": "timeout",
+        "damage": 0.5,
+        "stop_hits": 1,
+        "long_hits": 0,
+        "max_dt_ms": 114.0,
+        "switches_s": 5.8167,
+        "long_steps": 17,
+        "events": [],
+        "behavior_flags": []
+      },
+      {
+        "name": "ep049",
+        "steps": 824,
+        "complete": true,
+        "reason": "timeout",
+        "damage": 0.0,
+        "stop_hits": 0,
+        "long_hits": 0,
+        "max_dt_ms": 80.0,
+        "switches_s": 6.1333,
+        "long_steps": 18,
+        "events": [],
+        "behavior_flags": []
+      },
+      {
+        "name": "ep050",
+        "steps": 820,
+        "complete": true,
+        "reason": "timeout",
+        "damage": 0.5,
+        "stop_hits": 1,
+        "long_hits": 0,
+        "max_dt_ms": 110.0,
+        "switches_s": 6.0,
+        "long_steps": 11,
+        "events": [],
+        "behavior_flags": []
+      },
+      {
+        "name": "ep051",
+        "steps": 821,
+        "complete": true,
+        "reason": "timeout",
+        "damage": 1.5,
+        "stop_hits": 0,
+        "long_hits": 0,
+        "max_dt_ms": 80.0,
+        "switches_s": 5.9167,
+        "long_steps": 6,
+        "events": [],
+        "behavior_flags": []
+      },
+      {
+        "name": "ep052",
+        "steps": 819,
+        "complete": true,
+        "reason": "timeout",
+        "damage": 1.0,
+        "stop_hits": 1,
+        "long_hits": 0,
+        "max_dt_ms": 99.0,
+        "switches_s": 6.1833,
+        "long_steps": 8,
+        "events": [],
+        "behavior_flags": []
+      },
+      {
+        "name": "ep053",
+        "steps": 824,
+        "complete": true,
+        "reason": "timeout",
+        "damage": 1.0,
+        "stop_hits": 2,
+        "long_hits": 0,
+        "max_dt_ms": 79.0,
+        "switches_s": 6.0833,
+        "long_steps": 14,
+        "events": [],
+        "behavior_flags": []
+      },
+      {
+        "name": "ep054",
+        "steps": 819,
+        "complete": true,
+        "reason": "timeout",
+        "damage": 1.0,
+        "stop_hits": 0,
+        "long_hits": 0,
+        "max_dt_ms": 105.0,
+        "switches_s": 6.3833,
+        "long_steps": 4,
+        "events": [],
+        "behavior_flags": []
+      },
+      {
+        "name": "ep055",
+        "steps": 817,
+        "complete": true,
+        "reason": "timeout",
+        "damage": 0.5,
+        "stop_hits": 0,
+        "long_hits": 0,
+        "max_dt_ms": 80.0,
+        "switches_s": 5.7167,
+        "long_steps": 20,
+        "events": [
+          {
+            "step": 460,
+            "start": 450,
+            "prior": 10,
+            "action": 8,
+            "displacement": 0.4412346314604136,
+            "observed": 3,
+            "first_move": 460,
+            "hits": [],
+            "held_hits": [],
+            "top": 1,
+            "p_stop": 0.18629711866378784
+          }
+        ],
+        "behavior_flags": []
+      },
+      {
+        "name": "ep056",
+        "steps": 821,
+        "complete": true,
+        "reason": "timeout",
+        "damage": 0.5,
+        "stop_hits": 0,
+        "long_hits": 0,
+        "max_dt_ms": 98.0,
+        "switches_s": 6.3667,
+        "long_steps": 8,
+        "events": [],
+        "behavior_flags": []
+      },
+      {
+        "name": "ep057",
+        "steps": 660,
+        "complete": true,
+        "reason": "death",
+        "damage": 3.0,
+        "stop_hits": 4,
+        "long_hits": 0,
+        "max_dt_ms": 80.0,
+        "switches_s": 6.5041,
+        "long_steps": 7,
+        "events": [],
+        "behavior_flags": [
+          "survival"
+        ]
+      },
+      {
+        "name": "ep058",
+        "steps": 825,
+        "complete": true,
+        "reason": "timeout",
+        "damage": 0.5,
+        "stop_hits": 1,
+        "long_hits": 0,
+        "max_dt_ms": 103.0,
+        "switches_s": 6.0167,
+        "long_steps": 6,
+        "events": [],
+        "behavior_flags": []
+      },
+      {
+        "name": "ep059",
+        "steps": 820,
+        "complete": true,
+        "reason": "timeout",
+        "damage": 1.0,
+        "stop_hits": 0,
+        "long_hits": 0,
+        "max_dt_ms": 80.0,
+        "switches_s": 5.75,
+        "long_steps": 7,
+        "events": [],
+        "behavior_flags": []
+      },
+      {
+        "name": "ep060",
+        "steps": 822,
+        "complete": true,
+        "reason": "timeout",
+        "damage": 1.0,
+        "stop_hits": 0,
+        "long_hits": 0,
+        "max_dt_ms": 112.0,
+        "switches_s": 6.3833,
+        "long_steps": 11,
+        "events": [],
+        "behavior_flags": []
+      },
+      {
+        "name": "ep061",
+        "steps": 822,
+        "complete": true,
+        "reason": "timeout",
+        "damage": 0.5,
+        "stop_hits": 0,
+        "long_hits": 0,
+        "max_dt_ms": 80.0,
+        "switches_s": 6.0667,
+        "long_steps": 2,
+        "events": [],
+        "behavior_flags": []
+      },
+      {
+        "name": "ep062",
+        "steps": 823,
+        "complete": true,
+        "reason": "timeout",
+        "damage": 1.5,
+        "stop_hits": 1,
+        "long_hits": 0,
+        "max_dt_ms": 95.0,
+        "switches_s": 5.8667,
+        "long_steps": 16,
+        "events": [],
+        "behavior_flags": []
+      },
+      {
+        "name": "ep063",
+        "steps": 822,
+        "complete": true,
+        "reason": "timeout",
+        "damage": 1.5,
+        "stop_hits": 0,
+        "long_hits": 0,
+        "max_dt_ms": 79.0,
+        "switches_s": 6.2667,
+        "long_steps": 9,
+        "events": [],
+        "behavior_flags": []
+      },
+      {
+        "name": "ep064",
+        "steps": 822,
+        "complete": true,
+        "reason": "timeout",
+        "damage": 0.5,
+        "stop_hits": 0,
+        "long_hits": 0,
+        "max_dt_ms": 122.0,
+        "switches_s": 6.2167,
+        "long_steps": 11,
+        "events": [],
+        "behavior_flags": []
+      }
+    ]
+  },
+  "complete": true,
+  "totals": {
+    "episodes": 64,
+    "steps": 52284,
+    "timeouts": 62,
+    "damage": 64.5,
+    "hits": 129,
+    "stop_hits": 34,
+    "long_hits": 0,
+    "long_steps": 575,
+    "max_dt_ms": 172.0,
+    "risk": 119,
+    "near": 13,
+    "near_per_1000": 0.24864203197919058,
+    "near_games": 9,
+    "near_runs": 10,
+    "moved": 10,
+    "moved_displaced": 10,
+    "held": 3,
+    "top_stop": 3,
+    "incomplete_three": 0,
+    "held_then_moved": 3,
+    "held_hit_steps": [],
+    "held_hit_runs": 0,
+    "coverage": true
+  },
+  "deaths": [
+    "ep034",
+    "ep057"
+  ],
+  "first_decisions": [
+    {
+      "name": "ep004",
+      "start": 78,
+      "step": 85,
+      "top": 6,
+      "action": 0,
+      "first_move": 86,
+      "hit": null,
+      "outcome": "moved_unhurt"
+    },
+    {
+      "name": "ep005",
+      "start": 400,
+      "step": 406,
+      "top": 2,
+      "action": 2,
+      "first_move": 406,
+      "hit": null,
+      "outcome": "moved_unhurt"
+    },
+    {
+      "name": "ep007",
+      "start": 461,
+      "step": 467,
+      "top": 1,
+      "action": 4,
+      "first_move": 467,
+      "hit": null,
+      "outcome": "moved_unhurt"
+    },
+    {
+      "name": "ep014",
+      "start": 142,
+      "step": 148,
+      "top": 0,
+      "action": 0,
+      "first_move": 150,
+      "hit": 150,
+      "outcome": "hit_at_start"
+    },
+    {
+      "name": "ep016",
+      "start": 561,
+      "step": 569,
+      "top": 7,
+      "action": 4,
+      "first_move": 569,
+      "hit": null,
+      "outcome": "moved_unhurt"
+    },
+    {
+      "name": "ep032",
+      "start": 396,
+      "step": 403,
+      "top": 2,
+      "action": 2,
+      "first_move": 403,
+      "hit": null,
+      "outcome": "moved_unhurt"
+    },
+    {
+      "name": "ep040",
+      "start": 573,
+      "step": 580,
+      "top": 8,
+      "action": 7,
+      "first_move": 580,
+      "hit": null,
+      "outcome": "moved_unhurt"
+    },
+    {
+      "name": "ep045",
+      "start": 146,
+      "step": 152,
+      "top": 3,
+      "action": 5,
+      "first_move": 152,
+      "hit": null,
+      "outcome": "moved_unhurt"
+    },
+    {
+      "name": "ep045",
+      "start": 635,
+      "step": 645,
+      "top": 3,
+      "action": 2,
+      "first_move": 645,
+      "hit": null,
+      "outcome": "moved_unhurt"
+    },
+    {
+      "name": "ep055",
+      "start": 450,
+      "step": 460,
+      "top": 1,
+      "action": 8,
+      "first_move": 460,
+      "hit": null,
+      "outcome": "moved_unhurt"
+    }
+  ]
+}
