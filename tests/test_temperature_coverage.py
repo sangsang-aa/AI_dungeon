@@ -4,11 +4,41 @@ import numpy as np
 import torch
 
 from scripts.adr103_temperature import (PPO, SOURCE, counts, distribution_check, schedule,
-                                        temperature, useful)
+                                        temperature, useful, warm_sampling)
 from scripts.adr100_episodes import decision
 
 
 class FrozenTemperature(unittest.TestCase):
+    def test_warmup_preserves_rng_parameters_and_sample_stream(self):
+        model = PPO.load(SOURCE, device="cpu")
+        p = model.policy
+        p.requires_grad_(False)
+        p.set_training_mode(False)
+        weights = {key: v.clone() for key, v in p.state_dict().items()}
+        x = torch.linspace(-1., 1., 12*9*17).reshape(12, 9, 17)
+
+        def sample(t):
+            with temperature(p, t):
+                probs = p.get_distribution(x).distribution.probs.clone()
+                outputs = [decision(model, obs.numpy(), False) for obs in x]
+            return probs, outputs, torch.get_rng_state()
+
+        with torch.random.fork_rng(devices=[]):
+            for name, seed, t in schedule():
+                with self.subTest(name=name):
+                    torch.manual_seed(seed)
+                    before = torch.get_rng_state()
+                    probs, outputs, after = sample(t)
+                    torch.set_rng_state(before)
+                    warm_sampling(model)
+                    self.assertTrue(torch.equal(before, torch.get_rng_state()))
+                    new_probs, new_outputs, new_after = sample(t)
+                    self.assertTrue(torch.equal(probs, new_probs))
+                    self.assertEqual(outputs, new_outputs)
+                    self.assertTrue(torch.equal(after, new_after))
+        for key, v in p.state_dict().items():
+            self.assertTrue(torch.equal(v, weights[key]))
+
     def test_order_and_gate(self):
         plan = list(schedule())
         self.assertEqual(len({n for n, _, _ in plan}), 8)

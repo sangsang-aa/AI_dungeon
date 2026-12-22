@@ -3,7 +3,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
-from time import sleep
+from time import perf_counter_ns, sleep
 
 import numpy as np
 import torch
@@ -77,11 +77,17 @@ def collect(folder, name, env, model, seed, det=False, connection=None, monitor=
             for i in range(2001):
                 if i == 0:
                     x, info = env.reset()
+                    reset_event = client.events[-1]
+                    reset_event["reset_return_ns"] = perf_counter_ns()
                     if connection is None:
                         connection = client.sock
                     reward, done, trunc = 0., False, False
                 else:
+                    if i == 1:
+                        reset_event["decision_start_ns"] = perf_counter_ns()
                     a, value, logp = decision(model, x, det)
+                    if i == 1:
+                        reset_event["decision_end_ns"] = perf_counter_ns()
                     x, reward, done, trunc, info = env.step(a)
                 raw = env.env.base.last_raw_obs
                 frame_ok(raw)

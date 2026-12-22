@@ -46,6 +46,17 @@ def temperature(policy, t):
         handle.remove()
 
 
+def warm_sampling(model):
+    """Initialize CPU sampling before the first TCP reset without consuming its RNG."""
+    if model.policy.training or model.device.type != "cpu":
+        raise ValueError("Expected a frozen CPU policy in evaluation mode")
+    x = np.zeros(model.observation_space.shape, dtype=np.float32)
+    with torch.random.fork_rng(devices=[]):
+        for t in (1., .55):
+            with temperature(model.policy, t):
+                decision(model, x, False)
+
+
 def counts(d):
     late = d["age"] >= 6
     stop = d["action"] == 0
@@ -157,6 +168,7 @@ def run(folder, live):
     original = {k: v.clone() for k, v in model.policy.state_dict().items()}
     if live:
         folder.mkdir(parents=True, exist_ok=False)
+        warm_sampling(model)
     env = traced_arena()
     conn = previous = None
     result = dict(source_sha256=DIGEST, episodes={}, complete=False)
