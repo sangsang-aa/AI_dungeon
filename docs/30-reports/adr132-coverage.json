@@ -1,0 +1,900 @@
+{
+  "human": {
+    "base": {
+      "exact": 2988,
+      "maintain": 2635,
+      "det_stop": 375,
+      "expected_stop": 671.4443969726562,
+      "holds": 979,
+      "expected_start": 446.6778259277344
+    },
+    "mix": {
+      "exact": 2988,
+      "maintain": 2635,
+      "det_stop": 375,
+      "expected_stop": 483.7232971191406,
+      "holds": 979,
+      "expected_start": 156.0029296875
+    }
+  },
+  "paired": {
+    "base": {
+      "steps": 14124,
+      "seconds": 960.0,
+      "changes": 5944,
+      "damage": 15.0,
+      "hits": 30,
+      "stop_hits": 10,
+      "long_hits": 0,
+      "stops": 4805,
+      "long_steps": 190,
+      "games": 16,
+      "deaths": 0,
+      "near": 1,
+      "near_games": 1,
+      "runs": 1,
+      "held_runs": 0,
+      "moved_runs": 1,
+      "held": 0,
+      "moved": 1,
+      "held_hits": 0,
+      "moved_hits": 0,
+      "per_k": 0.07080147267063155,
+      "per_min": 0.0625,
+      "runs_min": 0.0625,
+      "damage_min": 0.9375,
+      "changes_s": 6.191666666666666,
+      "max_dt_ms": 150.0,
+      "peak_stop": 13,
+      "peak_wall": 9,
+      "error": 9.800480675892231e-07,
+      "bins": [
+        14116,
+        3,
+        5,
+        0
+      ],
+      "near_bins": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "idle": 109,
+      "blocked": 3,
+      "moves": 9319,
+      "blocked_hits": 0,
+      "prior_750ms": {
+        "steps": 0,
+        "games": 0,
+        "runs": 0,
+        "held": 0,
+        "hits": 0
+      }
+    },
+    "mix": {
+      "steps": 14120,
+      "seconds": 960.0,
+      "changes": 2636,
+      "damage": 8.0,
+      "hits": 16,
+      "stop_hits": 3,
+      "long_hits": 1,
+      "stops": 6195,
+      "long_steps": 1597,
+      "games": 16,
+      "deaths": 0,
+      "near": 20,
+      "near_games": 11,
+      "runs": 16,
+      "held_runs": 3,
+      "moved_runs": 14,
+      "held": 6,
+      "moved": 14,
+      "held_hits": 1,
+      "moved_hits": 0,
+      "per_k": 1.4164305949008498,
+      "per_min": 1.25,
+      "runs_min": 1.0,
+      "damage_min": 0.5,
+      "changes_s": 2.745833333333333,
+      "max_dt_ms": 180.0,
+      "peak_stop": 25,
+      "peak_wall": 9,
+      "error": 1.7800416749480519e-06,
+      "bins": [
+        14111,
+        3,
+        4,
+        2
+      ],
+      "near_bins": [
+        20,
+        0,
+        0,
+        0
+      ],
+      "idle": 36,
+      "blocked": 0,
+      "moves": 7925,
+      "blocked_hits": 0,
+      "prior_750ms": {
+        "steps": 7,
+        "games": 5,
+        "runs": 5,
+        "held": 4,
+        "hits": 1
+      }
+    }
+  },
+  "complete": true,
+  "eligible": true,
+  "rejected": [
+    {
+      "name": "pair01_base",
+      "attempt": 0
+    }
+  ],
+  "stopped_at": null,
+  "error": null,
+  "pairs": {
+    "pair01": {
+      "base": {
+        "seed": 20266221,
+        "seconds": 60.0,
+        "steps": 883,
+        "damage": 1.0,
+        "long_steps": 16,
+        "long_hits": 0,
+        "median_ms": 70.0,
+        "runs": 0,
+        "events": []
+      },
+      "mix": {
+        "seed": 20266221,
+        "seconds": 60.0,
+        "steps": 887,
+        "damage": 0.5,
+        "long_steps": 124,
+        "long_hits": 0,
+        "median_ms": 70.0,
+        "runs": 1,
+        "events": [
+          {
+            "step": 773,
+            "start": 767,
+            "action": 1,
+            "hit": false,
+            "ms": 60,
+            "prior_ms": 400,
+            "contact": {
+              "bullet": 3,
+              "enemy": null
+            },
+            "top": 1,
+            "feasible": true,
+            "base_stop": 0.17852522562628784,
+            "sampled_stop": 0.12443645709161369,
+            "sampled_feasible": 0.8712890025874126
+          }
+        ]
+      }
+    },
+    "pair02": {
+      "mix": {
+        "seed": 20266222,
+        "seconds": 60.0,
+        "steps": 885,
+        "damage": 1.0,
+        "long_steps": 90,
+        "long_hits": 0,
+        "median_ms": 70.0,
+        "runs": 2,
+        "events": [
+          {
+            "step": 378,
+            "start": 369,
+            "action": 4,
+            "hit": false,
+            "ms": 70,
+            "prior_ms": 630,
+            "contact": {
+              "bullet": 3,
+              "enemy": null
+            },
+            "top": 7,
+            "feasible": true,
+            "base_stop": 0.19649343343125272,
+            "sampled_stop": 0.2677324532435076,
+            "sampled_feasible": 0.7298168865530278
+          },
+          {
+            "step": 577,
+            "start": 566,
+            "action": 0,
+            "hit": false,
+            "ms": 70,
+            "prior_ms": 760,
+            "contact": {
+              "bullet": 3,
+              "enemy": null
+            },
+            "top": 7,
+            "feasible": false,
+            "base_stop": 0.131449097947325,
+            "sampled_stop": 0.05169140734348325,
+            "sampled_feasible": 0.9455919289167276
+          },
+          {
+            "step": 578,
+            "start": 566,
+            "action": 0,
+            "hit": false,
+            "ms": 60,
+            "prior_ms": 830,
+            "contact": {
+              "bullet": 2,
+              "enemy": null
+            },
+            "top": 7,
+            "feasible": false,
+            "base_stop": 0.24780667486220265,
+            "sampled_stop": 0.23370293144108542,
+            "sampled_feasible": 0.7602763867518422
+          }
+        ]
+      },
+      "base": {
+        "seed": 20266222,
+        "seconds": 60.0,
+        "steps": 886,
+        "damage": 0.5,
+        "long_steps": 18,
+        "long_hits": 0,
+        "median_ms": 70.0,
+        "runs": 0,
+        "events": []
+      }
+    },
+    "pair03": {
+      "base": {
+        "seed": 20266223,
+        "seconds": 60.0,
+        "steps": 887,
+        "damage": 1.5,
+        "long_steps": 12,
+        "long_hits": 0,
+        "median_ms": 70.0,
+        "runs": 0,
+        "events": []
+      },
+      "mix": {
+        "seed": 20266223,
+        "seconds": 60.0,
+        "steps": 885,
+        "damage": 0.5,
+        "long_steps": 111,
+        "long_hits": 0,
+        "median_ms": 70.0,
+        "runs": 1,
+        "events": [
+          {
+            "step": 45,
+            "start": 39,
+            "action": 7,
+            "hit": false,
+            "ms": 70,
+            "prior_ms": 400,
+            "contact": {
+              "bullet": 3,
+              "enemy": null
+            },
+            "top": 7,
+            "feasible": true,
+            "base_stop": 0.15053254279907488,
+            "sampled_stop": 0.092197107547249,
+            "sampled_feasible": 0.9004224619563473
+          }
+        ]
+      }
+    },
+    "pair04": {
+      "mix": {
+        "seed": 20266224,
+        "seconds": 60.0,
+        "steps": 886,
+        "damage": 0.5,
+        "long_steps": 111,
+        "long_hits": 0,
+        "median_ms": 70.0,
+        "runs": 0,
+        "events": []
+      },
+      "base": {
+        "seed": 20266224,
+        "seconds": 60.0,
+        "steps": 886,
+        "damage": 1.5,
+        "long_steps": 15,
+        "long_hits": 0,
+        "median_ms": 70.0,
+        "runs": 0,
+        "events": []
+      }
+    },
+    "pair05": {
+      "base": {
+        "seed": 20266225,
+        "seconds": 60.0,
+        "steps": 884,
+        "damage": 0.5,
+        "long_steps": 12,
+        "long_hits": 0,
+        "median_ms": 70.0,
+        "runs": 0,
+        "events": []
+      },
+      "mix": {
+        "seed": 20266225,
+        "seconds": 60.0,
+        "steps": 885,
+        "damage": 0.0,
+        "long_steps": 84,
+        "long_hits": 0,
+        "median_ms": 70.0,
+        "runs": 2,
+        "events": [
+          {
+            "step": 155,
+            "start": 145,
+            "action": 5,
+            "hit": false,
+            "ms": 70,
+            "prior_ms": 660,
+            "contact": {
+              "bullet": 3,
+              "enemy": null
+            },
+            "top": 5,
+            "feasible": true,
+            "base_stop": 0.13447464729830091,
+            "sampled_stop": 0.03522983895410666,
+            "sampled_feasible": 0.9572686284688171
+          },
+          {
+            "step": 740,
+            "start": 733,
+            "action": 5,
+            "hit": false,
+            "ms": 60,
+            "prior_ms": 470,
+            "contact": {
+              "bullet": 3,
+              "enemy": null
+            },
+            "top": 5,
+            "feasible": true,
+            "base_stop": 0.25724218406918353,
+            "sampled_stop": 0.1709699260169512,
+            "sampled_feasible": 0.8109863989540655
+          }
+        ]
+      }
+    },
+    "pair06": {
+      "mix": {
+        "seed": 20266226,
+        "seconds": 60.0,
+        "steps": 887,
+        "damage": 0.5,
+        "long_steps": 73,
+        "long_hits": 0,
+        "median_ms": 70.0,
+        "runs": 1,
+        "events": [
+          {
+            "step": 504,
+            "start": 489,
+            "action": 3,
+            "hit": false,
+            "ms": 70,
+            "prior_ms": 1000,
+            "contact": {
+              "bullet": 3,
+              "enemy": null
+            },
+            "top": 4,
+            "feasible": true,
+            "base_stop": 0.12498742115749155,
+            "sampled_stop": 0.03258938407814706,
+            "sampled_feasible": 0.9645507404616004
+          }
+        ]
+      },
+      "base": {
+        "seed": 20266226,
+        "seconds": 60.0,
+        "steps": 888,
+        "damage": 1.0,
+        "long_steps": 19,
+        "long_hits": 0,
+        "median_ms": 70.0,
+        "runs": 0,
+        "events": []
+      }
+    },
+    "pair07": {
+      "base": {
+        "seed": 20266227,
+        "seconds": 60.0,
+        "steps": 884,
+        "damage": 1.5,
+        "long_steps": 1,
+        "long_hits": 0,
+        "median_ms": 70.0,
+        "runs": 0,
+        "events": []
+      },
+      "mix": {
+        "seed": 20266227,
+        "seconds": 60.0,
+        "steps": 885,
+        "damage": 0.0,
+        "long_steps": 102,
+        "long_hits": 0,
+        "median_ms": 70.0,
+        "runs": 3,
+        "events": [
+          {
+            "step": 169,
+            "start": 155,
+            "action": 5,
+            "hit": false,
+            "ms": 70,
+            "prior_ms": 960,
+            "contact": {
+              "bullet": 3,
+              "enemy": null
+            },
+            "top": 7,
+            "feasible": true,
+            "base_stop": 0.20612315015466448,
+            "sampled_stop": 0.19437888264928094,
+            "sampled_feasible": 0.8042563404540591
+          },
+          {
+            "step": 443,
+            "start": 437,
+            "action": 3,
+            "hit": false,
+            "ms": 60,
+            "prior_ms": 400,
+            "contact": {
+              "bullet": 3,
+              "enemy": null
+            },
+            "top": 3,
+            "feasible": true,
+            "base_stop": 0.24002207784536506,
+            "sampled_stop": 0.2684820610240046,
+            "sampled_feasible": 0.7278319817216292
+          },
+          {
+            "step": 532,
+            "start": 525,
+            "action": 5,
+            "hit": false,
+            "ms": 70,
+            "prior_ms": 480,
+            "contact": {
+              "bullet": 3,
+              "enemy": null
+            },
+            "top": 5,
+            "feasible": true,
+            "base_stop": 0.15964723768465294,
+            "sampled_stop": 0.049806761825208115,
+            "sampled_feasible": 0.9418150204680794
+          }
+        ]
+      }
+    },
+    "pair08": {
+      "mix": {
+        "seed": 20266228,
+        "seconds": 60.0,
+        "steps": 887,
+        "damage": 0.5,
+        "long_steps": 114,
+        "long_hits": 0,
+        "median_ms": 70.0,
+        "runs": 1,
+        "events": [
+          {
+            "step": 865,
+            "start": 858,
+            "action": 2,
+            "hit": false,
+            "ms": 70,
+            "prior_ms": 470,
+            "contact": {
+              "bullet": 3,
+              "enemy": null
+            },
+            "top": 2,
+            "feasible": true,
+            "base_stop": 0.08761671442997855,
+            "sampled_stop": 0.021957672314050228,
+            "sampled_feasible": 0.975391436485296
+          }
+        ]
+      },
+      "base": {
+        "seed": 20266228,
+        "seconds": 60.0,
+        "steps": 884,
+        "damage": 1.0,
+        "long_steps": 5,
+        "long_hits": 0,
+        "median_ms": 70.0,
+        "runs": 1,
+        "events": [
+          {
+            "step": 216,
+            "start": 210,
+            "action": 8,
+            "hit": false,
+            "ms": 70,
+            "prior_ms": 410,
+            "contact": {
+              "bullet": 3,
+              "enemy": null
+            },
+            "top": 3,
+            "feasible": true,
+            "base_stop": 0.17674179962068085,
+            "sampled_stop": 0.17674179962068085,
+            "sampled_feasible": 0.806434301157364
+          }
+        ]
+      }
+    },
+    "pair09": {
+      "base": {
+        "seed": 20266229,
+        "seconds": 60.0,
+        "steps": 885,
+        "damage": 0.5,
+        "long_steps": 16,
+        "long_hits": 0,
+        "median_ms": 70.0,
+        "runs": 0,
+        "events": []
+      },
+      "mix": {
+        "seed": 20266229,
+        "seconds": 60.0,
+        "steps": 863,
+        "damage": 0.0,
+        "long_steps": 138,
+        "long_hits": 0,
+        "median_ms": 70.0,
+        "runs": 1,
+        "events": [
+          {
+            "step": 473,
+            "start": 464,
+            "action": 8,
+            "hit": false,
+            "ms": 80,
+            "prior_ms": 640,
+            "contact": {
+              "bullet": 3,
+              "enemy": null
+            },
+            "top": 8,
+            "feasible": true,
+            "base_stop": 0.18595516243256344,
+            "sampled_stop": 0.08556414272022342,
+            "sampled_feasible": 0.9055017064943408
+          }
+        ]
+      }
+    },
+    "pair10": {
+      "mix": {
+        "seed": 20266230,
+        "seconds": 60.0,
+        "steps": 881,
+        "damage": 0.0,
+        "long_steps": 125,
+        "long_hits": 0,
+        "median_ms": 70.0,
+        "runs": 0,
+        "events": []
+      },
+      "base": {
+        "seed": 20266230,
+        "seconds": 60.0,
+        "steps": 878,
+        "damage": 0.5,
+        "long_steps": 2,
+        "long_hits": 0,
+        "median_ms": 70.0,
+        "runs": 0,
+        "events": []
+      }
+    },
+    "pair11": {
+      "base": {
+        "seed": 20266231,
+        "seconds": 60.0,
+        "steps": 879,
+        "damage": 2.0,
+        "long_steps": 9,
+        "long_hits": 0,
+        "median_ms": 70.0,
+        "runs": 0,
+        "events": []
+      },
+      "mix": {
+        "seed": 20266231,
+        "seconds": 60.0,
+        "steps": 883,
+        "damage": 0.0,
+        "long_steps": 109,
+        "long_hits": 0,
+        "median_ms": 70.0,
+        "runs": 1,
+        "events": [
+          {
+            "step": 745,
+            "start": 732,
+            "action": 0,
+            "hit": false,
+            "ms": 60,
+            "prior_ms": 900,
+            "contact": {
+              "bullet": 3,
+              "enemy": null
+            },
+            "top": 0,
+            "feasible": false,
+            "base_stop": 0.29133393747269554,
+            "sampled_stop": 0.7013198278273594,
+            "sampled_feasible": 0.29047923848418605
+          },
+          {
+            "step": 746,
+            "start": 732,
+            "action": 7,
+            "hit": false,
+            "ms": 80,
+            "prior_ms": 960,
+            "contact": {
+              "bullet": 2,
+              "enemy": null
+            },
+            "top": 7,
+            "feasible": true,
+            "base_stop": 0.2128158752515042,
+            "sampled_stop": 0.10332289882047152,
+            "sampled_feasible": 0.8897984580892165
+          }
+        ]
+      }
+    },
+    "pair12": {
+      "mix": {
+        "seed": 20266232,
+        "seconds": 60.0,
+        "steps": 882,
+        "damage": 0.5,
+        "long_steps": 50,
+        "long_hits": 0,
+        "median_ms": 70.0,
+        "runs": 0,
+        "events": []
+      },
+      "base": {
+        "seed": 20266232,
+        "seconds": 60.0,
+        "steps": 879,
+        "damage": 1.0,
+        "long_steps": 11,
+        "long_hits": 0,
+        "median_ms": 70.0,
+        "runs": 0,
+        "events": []
+      }
+    },
+    "pair13": {
+      "base": {
+        "seed": 20266233,
+        "seconds": 60.0,
+        "steps": 882,
+        "damage": 1.0,
+        "long_steps": 4,
+        "long_hits": 0,
+        "median_ms": 70.0,
+        "runs": 0,
+        "events": []
+      },
+      "mix": {
+        "seed": 20266233,
+        "seconds": 60.0,
+        "steps": 881,
+        "damage": 2.5,
+        "long_steps": 84,
+        "long_hits": 1,
+        "median_ms": 70.0,
+        "runs": 1,
+        "events": [
+          {
+            "step": 499,
+            "start": 489,
+            "action": 0,
+            "hit": false,
+            "ms": 70,
+            "prior_ms": 660,
+            "contact": {
+              "bullet": 3,
+              "enemy": null
+            },
+            "top": 0,
+            "feasible": false,
+            "base_stop": 0.3746832364330046,
+            "sampled_stop": 0.8285191148564934,
+            "sampled_feasible": 0.13037826920721945
+          },
+          {
+            "step": 500,
+            "start": 489,
+            "action": 0,
+            "hit": false,
+            "ms": 70,
+            "prior_ms": 730,
+            "contact": {
+              "bullet": 2,
+              "enemy": null
+            },
+            "top": 0,
+            "feasible": false,
+            "base_stop": 0.5409192330412654,
+            "sampled_stop": 0.885006228924346,
+            "sampled_feasible": 0.06492841327738692
+          },
+          {
+            "step": 501,
+            "start": 489,
+            "action": 0,
+            "hit": true,
+            "ms": 70,
+            "prior_ms": 800,
+            "contact": {
+              "bullet": 1,
+              "enemy": null
+            },
+            "top": 0,
+            "feasible": false,
+            "base_stop": 0.5583921884786133,
+            "sampled_stop": 0.8888303962531404,
+            "sampled_feasible": 0.008373521852518915
+          }
+        ]
+      }
+    },
+    "pair14": {
+      "mix": {
+        "seed": 20266234,
+        "seconds": 60.0,
+        "steps": 883,
+        "damage": 0.5,
+        "long_steps": 69,
+        "long_hits": 0,
+        "median_ms": 70.0,
+        "runs": 0,
+        "events": []
+      },
+      "base": {
+        "seed": 20266234,
+        "seconds": 60.0,
+        "steps": 878,
+        "damage": 0.0,
+        "long_steps": 26,
+        "long_hits": 0,
+        "median_ms": 70.0,
+        "runs": 0,
+        "events": []
+      }
+    },
+    "pair15": {
+      "base": {
+        "seed": 20266235,
+        "seconds": 60.0,
+        "steps": 880,
+        "damage": 0.5,
+        "long_steps": 14,
+        "long_hits": 0,
+        "median_ms": 70.0,
+        "runs": 0,
+        "events": []
+      },
+      "mix": {
+        "seed": 20266235,
+        "seconds": 60.0,
+        "steps": 881,
+        "damage": 0.5,
+        "long_steps": 123,
+        "long_hits": 0,
+        "median_ms": 70.0,
+        "runs": 2,
+        "events": [
+          {
+            "step": 477,
+            "start": 468,
+            "action": 3,
+            "hit": false,
+            "ms": 70,
+            "prior_ms": 630,
+            "contact": {
+              "bullet": 3,
+              "enemy": null
+            },
+            "top": 3,
+            "feasible": true,
+            "base_stop": 0.12003214595629191,
+            "sampled_stop": 0.03959088315943975,
+            "sampled_feasible": 0.9545921694035371
+          },
+          {
+            "step": 575,
+            "start": 569,
+            "action": 8,
+            "hit": false,
+            "ms": 70,
+            "prior_ms": 400,
+            "contact": {
+              "bullet": 2,
+              "enemy": null
+            },
+            "top": 0,
+            "feasible": true,
+            "base_stop": 0.27282016544430876,
+            "sampled_stop": 0.5862735967715935,
+            "sampled_feasible": 0.4008236398335241
+          }
+        ]
+      }
+    },
+    "pair16": {
+      "mix": {
+        "seed": 20266236,
+        "seconds": 60.0,
+        "steps": 879,
+        "damage": 0.5,
+        "long_steps": 90,
+        "long_hits": 0,
+        "median_ms": 70.0,
+        "runs": 0,
+        "events": []
+      },
+      "base": {
+        "seed": 20266236,
+        "seconds": 60.0,
+        "steps": 881,
+        "damage": 1.0,
+        "long_steps": 10,
+        "long_hits": 0,
+        "median_ms": 70.0,
+        "runs": 0,
+        "events": []
+      }
+    }
+  },
+  "pairs_more_equal_fewer_runs": [
+    10,
+    6,
+    0
+  ]
+}

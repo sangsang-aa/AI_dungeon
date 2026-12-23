@@ -171,7 +171,7 @@ def verify_checkpoint(model, path):
         np.random.set_state(state)
 
 
-def verify_rejection(folder, name, model, seed, det, train):
+def verify_rejection(folder, name, model, seed, det, train, *, wire_check=p.verify_wire):
     """Replay a rejected transition or monitor stop without constructing a rollout."""
     failure = p.load(folder / "failure.json")
     assert failure["name"] == name and not (folder / (name+".zip")).exists()
@@ -189,7 +189,7 @@ def verify_rejection(folder, name, model, seed, det, train):
     if step == len(rows):
         rows.append(dict(action=failure["action"], seq=failure["requested"], raw=failure["raw"]))
     assert 0 < step == len(rows)-1 and rows[-1]["raw"] == failure["raw"]
-    wire = p.verify_wire(folder / (name+".wire.jsonl"), rows)
+    wire = wire_check(folder / (name+".wire.jsonl"), rows)
     assert not wire["pending_events"]
     monitor = p.StopMonitor(not train)
     env = temporal_replay(rows)
