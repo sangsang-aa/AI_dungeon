@@ -174,19 +174,22 @@ def old_ack_wire(path, rows):
     return dict(wire, pending_events=[])
 
 
-def episode(root, name, model, seed, mode, live, rejected, *, train=False, det=False):
+def episode(root, name, model, seed, mode, live, rejected, *, train=False, det=False,
+            monitor_damage=True, ready=None):
     for attempt in range(4):
         folder = root / name / str(attempt)
         if not folder.exists():
             if not live:
                 raise FileNotFoundError(folder)
-            if attempt:
+            if ready is not None:
+                ready(attempt)
+            elif attempt:
                 if not t.wait_ready(t.PERF_LOG, 90):
                     raise TimeoutError("Waiting for foreground plugin pause")
             folder.mkdir(parents=True, exist_ok=False)
             try:
                 with sampling(model.policy, mode):
-                    t.play(folder, name, model, seed, det, False)
+                    t.play(folder, name, model, seed, det, False, monitor_damage=monitor_damage)
             except RuntimeError:
                 if not (folder / "failure.json").exists():
                     raise
@@ -195,7 +198,8 @@ def episode(root, name, model, seed, mode, live, rejected, *, train=False, det=F
         stale = p.load(folder / "failure.json")["error"].startswith('RuntimeError("Inconsistent transition after seq=')
         with sampling(model.policy, mode):
             reason = t.verify_rejection(folder, name, model, seed, det, False,
-                                        wire_check=old_ack_wire if stale else p.verify_wire)
+                                        wire_check=old_ack_wire if stale else p.verify_wire,
+                                        monitor_damage=monitor_damage)
         rejected.append(dict(name=name, attempt=attempt, reason=reason))
         if not (stale or t.recoverable(reason)) or attempt == 3:
             raise RuntimeError(reason)

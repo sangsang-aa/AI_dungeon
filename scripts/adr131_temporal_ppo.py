@@ -122,13 +122,14 @@ def initialize():
                                   max_prob_error=float((initial.probs-original.probs).abs().max()))
 
 
-def play(folder, name, model, seed, deterministic, train):
+def play(folder, name, model, seed, deterministic, train, *, monitor_damage=True):
     model.policy.set_training_mode(False)
     p.warm_sampling(model)
     p.decision(model, np.zeros((9, 65), dtype=np.float32), True)
     env = TemporalArena(p.traced_arena())
     try:
-        p.collect(folder, name, env, model, seed, det=deterministic, monitor=p.StopMonitor(not train))
+        monitor = p.StopMonitor(not train) if monitor_damage else None
+        p.collect(folder, name, env, model, seed, det=deterministic, monitor=monitor)
     finally:
         env.close()
 
@@ -171,7 +172,7 @@ def verify_checkpoint(model, path):
         np.random.set_state(state)
 
 
-def verify_rejection(folder, name, model, seed, det, train, *, wire_check=p.verify_wire):
+def verify_rejection(folder, name, model, seed, det, train, *, wire_check=p.verify_wire, monitor_damage=True):
     """Replay a rejected transition or monitor stop without constructing a rollout."""
     failure = p.load(folder / "failure.json")
     assert failure["name"] == name and not (folder / (name+".zip")).exists()
@@ -207,7 +208,8 @@ def verify_rejection(folder, name, model, seed, det, train, *, wire_check=p.veri
                 x, reward, done, trunc, info = env.step(a)
                 np.testing.assert_array_equal(x, row["obs"])
                 assert info == row["info"] and reward == row["reward"] and not trunc
-                monitor(a, info)
+                if monitor_damage:
+                    monitor(a, info)
             except RuntimeError as exc:
                 assert i == step and repr(exc) == failure["error"]
                 last, bad = rows[-2]["raw"], rows[-1]["raw"]
