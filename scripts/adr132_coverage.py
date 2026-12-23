@@ -86,9 +86,9 @@ def opportunities(d, interval):
                  hit=bool(d["loss"][i] > 0), ms=int(interval[i])) for i in idx]
 
 
-def inspect(folder, name, model, seed, mode):
+def inspect(folder, name, model, seed, mode, *, train=False, det=False):
     with sampling(model.policy, mode):
-        stats, buf = p.measure(folder, model, name, seed, False, False, replay_factory=t.temporal_replay)
+        stats, buf = p.measure(folder, model, name, seed, det, train, replay_factory=t.temporal_replay)
     rows = p.read_rows(folder / (name+".jsonl"))
     x, d = p.describe(rows)
     current = torch.cat((x[..., :16], x[..., -1:]), -1)
@@ -102,7 +102,7 @@ def inspect(folder, name, model, seed, mode):
     stats.update(mode=mode, wall=t.wall_stats(rows), events=events, error=err,
                  stops=int((d["action"] == 0).sum()), median_ms=float(np.median(ms)),
                  bins=np.histogram(ms, [0, 91, 121, 151, 201])[0].tolist())
-    return stats
+    return stats, buf
 
 
 def aggregate(games):
@@ -174,7 +174,7 @@ def old_ack_wire(path, rows):
     return dict(wire, pending_events=[])
 
 
-def episode(root, name, model, seed, mode, live, rejected):
+def episode(root, name, model, seed, mode, live, rejected, *, train=False, det=False):
     for attempt in range(4):
         folder = root / name / str(attempt)
         if not folder.exists():
@@ -186,15 +186,15 @@ def episode(root, name, model, seed, mode, live, rejected):
             folder.mkdir(parents=True, exist_ok=False)
             try:
                 with sampling(model.policy, mode):
-                    t.play(folder, name, model, seed, False, False)
+                    t.play(folder, name, model, seed, det, False)
             except RuntimeError:
                 if not (folder / "failure.json").exists():
                     raise
         if not (folder / "failure.json").exists():
-            return inspect(folder, name, model, seed, mode)
+            return inspect(folder, name, model, seed, mode, train=train, det=det)
         stale = p.load(folder / "failure.json")["error"].startswith('RuntimeError("Inconsistent transition after seq=')
         with sampling(model.policy, mode):
-            reason = t.verify_rejection(folder, name, model, seed, False, False,
+            reason = t.verify_rejection(folder, name, model, seed, det, False,
                                         wire_check=old_ack_wire if stale else p.verify_wire)
         rejected.append(dict(name=name, attempt=attempt, reason=reason))
         if not (stale or t.recoverable(reason)) or attempt == 3:
@@ -218,7 +218,7 @@ def run(root, live=False):
                 raise TimeoutError("Waiting for foreground plugin pause")
         for name, seed, mode in plan():
             try:
-                stats = episode(root, name, model, seed, mode, live, result["rejected"])
+                stats, _ = episode(root, name, model, seed, mode, live, result["rejected"])
                 result["games"][name] = stats
                 print(name, stats["seconds"], stats["damage"], stats["groups"]["near"], stats["wall"], flush=True)
                 t.check_wall_training(stats, stats["wall"])

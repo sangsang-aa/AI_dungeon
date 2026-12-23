@@ -68,7 +68,7 @@ def human(model, data):
     return restart_metrics(pred, prev, y)
 
 
-def update(model, buf, checkpoint, *, preserve_shuffle=False):
+def update(model, buf, checkpoint, *, preserve_shuffle=False, restore_distribution=None):
     if not buf.full or buf.buffer_size < 2:
         raise ValueError("Incomplete rollout")
     start = perf_counter()
@@ -108,6 +108,8 @@ def update(model, buf, checkpoint, *, preserve_shuffle=False):
             if shuffle is not None:
                 np.random.set_state(shuffle)
         assert restored.num_timesteps == model.num_timesteps
+        if restore_distribution is not None:
+            restore_distribution(restored.policy)
         assert not restored.policy.pi_features_extractor.fixed_penalty
         for k, v in p.state_dict().items():
             assert torch.equal(v, restored.policy.state_dict()[k])
