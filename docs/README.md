@@ -1,7 +1,7 @@
 # 文档导航
 
 > **先看根目录 `START_HERE.md`（当前唯一入口）**；本文件只做完整目录与旧路径映射。
-> 2026-12-18 收尾更新：P3/P4/固定房均为历史完成项；**S3 固定房 move-only 已收口（ADR-074）——唯一过门策略为 ADR-071 规则/启发式 bot（20/20 局 60.0s、0 死亡、`bot_pass=true`）**；PPO（ADR-057/059/062）与 BC/DAgger/蒸馏（ADR-067/068/069/072/073）均未过门并归档；无进行中任务，Stage C 冻结。详见 `DECISIONS.md` ADR-055~074、`STATE.md`、`NEXT.md`、`docs/40-ops/RUNBOOK.md` §28~38。
+> 2026-12-23 更新。[ADR-134 仅移动 PPO](30-reports/adr134-512.md)已通过固定房间生存验收。[ADR-135](30-reports/adr135-move-roll.md)记录已有翻滚开关与待验证项。
 > 历史记录里出现的旧路径，按本文末尾的映射表查找。
 
 ---
@@ -35,7 +35,7 @@ D:\AI_dungen\
    │  ├─ S3-C-reproduce.md   # 固定 seed 复现（失败）
    │  ├─ S3-fixed-arena.md   # 固定 runtime 房间（ADR-050 ✅）
    │  ├─ S3-retrain.md       # 历史：S3 重训四阶段（ADR-051）
-   │  └─ S3-human-demo.md    # 当前路线：human teleop/BC/DAgger（ADR-063）
+   │  └─ S3-human-demo.md    # 真人示范采集历史（ADR-063）
    ├─ 30-reports\            # 阶段报告（历史 + 失败分析）
    │  ├─ S0-report.md
    │  ├─ S3-report.md        # 历史/负结果
@@ -81,7 +81,7 @@ D:\AI_dungen\
 | `S3-C-reproduce.md` | 固定 seed 房间复现记录（已判定失败） |
 | `S3-fixed-arena.md` | 固定 runtime 战斗房间（ADR-050 ✅ 实机验收） |
 | `S3-retrain.md` | 历史任务：S3 重训四阶段（ADR-051；阶段 0/1/2 ✅，阶段 3 训练 ✅ + 20 局 eval ❌ 未达标） |
-| `S3-human-demo.md` | **当前路线**：human teleop → BC → DAgger → PPO（ADR-063） |
+| `S3-human-demo.md` | 真人示范与早期模仿学习流程（ADR-063） |
 
 ### 30-reports：阶段报告
 
@@ -113,7 +113,7 @@ D:\AI_dungen\
 
 **查游戏 API：** `docs/10-design/game-api-notes.md`
 
-**做当前任务：** 先看 `docs/00-status/NEXT.md`（当前路线：ADR-063 human demonstration；Stage C 冻结）；human teleop/BC/DAgger 方案见 `docs/20-tasks/S3-human-demo.md`；ADR-062 B′ 负结果见 `artifacts/adr062_threat_fix/adr062_stage_b_prime_verdict.json`；历史回顾：S3 重训 `docs/20-tasks/S3-retrain.md`（ADR-051）、固定房 `docs/20-tasks/S3-fixed-arena.md`（ADR-050）+ RUNBOOK §19、P4 `docs/20-tasks/S2.5-console.md` §7、P3 `artifacts/p3_smoke.json`
+**当前任务**请先读 [下一步](00-status/NEXT.md) 和 [翻滚接口验收标准](30-reports/adr135-move-roll.md)。
 
 **跑命令：** `docs/40-ops/RUNBOOK.md`
 

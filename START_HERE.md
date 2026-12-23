@@ -1,6 +1,6 @@
 # START HERE — 当前唯一路径
 
-> 更新时间：2026-12-18
+> 更新时间 2026-12-23。当前任务见 [ADR-135 翻滚开关与验收](docs/30-reports/adr135-move-roll.md)。
 > 本文件只做导航，不存状态。状态以 `docs/00-status/STATE.md` + `docs/00-status/NEXT.md` + `docs/00-status/DECISIONS.md` 为准。
 
 ---
@@ -24,7 +24,9 @@ P3 ✅ 完成（ADR-045~048）
   -> ADR-070 人工混合接管 DAgger：诊断 BC 速度照抄捷径（清零 vx/vy/speed 93.9%→31.8%）
   -> ADR-071 规则/启发式 bot ✅ 20/20 局 60s（bot_pass=true）
   -> ADR-072 蒸馏 ❌ 12.162s → ADR-073 离线 DAgger ❌ 14.384s
-  -> ADR-074 收尾：规则 bot 交付，学习路线归档；无进行中任务；Stage C 冻结
+  -> ADR-074 规则 bot 交付，早期学习实验归档
+  -> ADR-134 多帧 PPO 完成 512 局训练，固定房间正式验收通过
+  -> ADR-135 恢复原移动与翻滚接口，已核对开关，待实现和实测
 ```
 
 关键事实：
@@ -36,8 +38,8 @@ P3 ✅ 完成（ADR-045~048）
 - 固定房（ADR-050）：✅ **实机验收通过**（2026-12-17 11:45）——3 次独立启动（PID 13460/9232/11128）base/dims/玩家/3 敌 local 全一致，截图 + TCP 45s smoke（1155 obs/0 重连/0 `arena_escape`）通过，无 fallback；DLL SHA256 `8898197B…D4B5303`。证据 `artifacts/fixed_arena_live/20261217_1145_final/acceptance_summary.json`。C# Debug/Release 0 错 0 警。
 - S3 重训（ADR-051）：✅ 阶段 0/1/2 全完成；阶段 3 从零 100k 训练 ✅（end_step=100352、曲线健康、escape=0/fallback=0/NaN=0，`artifacts/ppo_retrain/train_100k_evidence.json`），20 局 eval ❌ **未达标**（环境判据全过、性能判据全败：smp=19.5s/det=13.7s/ratio=0.70/s3c_pass=false/death_rate=1.0，干净的能力失败非卡门假阳性；`artifacts/ppo_retrain/s3_eval_20ep_acceptance.json`），续训到 500k 待用户决策。发现 escape/camping 从未进 Python 评估链，已补 C# additive `fixed`/`escape_count` + Python eval 硬判据；`artifacts/s3_retrain_smoke.json` 8/8、回归全绿、Debug/Release 0 错 0 警。阶段 2 实机 PASS（12:19，PID 7288）：只读 TCP 抓真实 raw obs 含 `fixed=True escape_count=0 base=(263,6) dims=(20,20)`，383 obs/0 重连/0 NaN/0 fallback；证据 `artifacts/fixed_arena_live/20261217_1219_phase2_verify/acceptance_summary.json`。方案见 `docs/20-tasks/S3-retrain.md` + RUNBOOK §21。
 - 启动快捷键（ADR-052）：✅ 已实现，`scripts/launch_console.bat`（Ctrl+Alt+C）/ `launch_train.bat`（Ctrl+Alt+T，固化从零 100k）/ `create_shortcuts.ps1`，`artifacts/launcher_smoke.json` 7/7。桌面 `.lnk` 需用户本地跑 `powershell -File .\scripts\create_shortcuts.ps1` 生成（沙箱禁 COM）。见 RUNBOOK §20。
-- 当前状态（2026-12-18 收尾，ADR-074）：**S3 固定房 move-only 已收口**。唯一过门交付为 ADR-071 规则/启发式 bot（20/20 局 60.0s、0 死亡、`mean_damage=0.725`、`det_median=60.0`、`bot_pass=true`，`artifacts/adr071_rule_bot/bot_eval_20ep.json`）；PPO（ADR-057/059/062）与 BC/DAgger/蒸馏（ADR-067/068/069/072/073）均未过门并归档（ADR-070 诊断 BC 速度捷径）。无进行中任务；Stage C 冻结。详见 `DECISIONS.md` ADR-074。
-- 当前限制：Stage C 不自动执行；不调 reward / `ent_coef` 重跑 1000 局；不覆盖 ADR-060/061/062 旧证据；一次手操只作可行性/参考，不直接当完整 BC 数据集。
+- [ADR-134 仅移动基线](docs/30-reports/adr134-512.md)已存档于 `986fb77`。确定性 50 局无伤，原分布采样 50 局满时。真人动作一致性下降，尚未验证其他敌群。
+- 当前分支 `codex/adr135-move-roll` 先核对已有 `move_only` 和 `roll_enabled` 开关。运行代码仍为仅移动模式。
 
 ---
 
@@ -46,10 +48,10 @@ P3 ✅ 完成（ADR-045~048）
 1. `AGENTS.md` — 工作协议
 2. `docs/00-status/STATE.md` — 现在在哪
 3. `docs/00-status/NEXT.md` — 下一步做什么
-4. `docs/00-status/DECISIONS.md` — 最近 ADR（P3：ADR-045~048；P4：ADR-049；固定房：ADR-044/050；S3 重训：ADR-051；启动快捷键：ADR-052；真禁翻滚/反作弊：ADR-055~059；墙边脱离：ADR-060；威胁感知：ADR-061/062；human demo：ADR-063）
+4. `docs/00-status/DECISIONS.md` 与 `docs/00-status/GLOSSARY.md` — 最近决策和术语，翻滚开关追溯 ADR-053、055、135
 5. 当前任务文档：
-   - 当前路线：`docs/20-tasks/S3-human-demo.md`（ADR-063：human teleop → BC → DAgger → PPO）
-   - 当前决策点：`docs/00-status/NEXT.md`（human demo 待开始；Stage C 冻结）
+   - [当前任务与验收](docs/30-reports/adr135-move-roll.md)
+   - [上一阶段的训练记录和限制](docs/30-reports/adr134-512.md)
    - S3 重训（历史）：`docs/20-tasks/S3-retrain.md`（ADR-051 四阶段 + 验收）
    - 固定房：`docs/20-tasks/S3-fixed-arena.md`；实机验收步骤 `docs/40-ops/RUNBOOK.md` §19
    - P4（已完成）：`docs/20-tasks/S2.5-console.md` §7
@@ -67,7 +69,7 @@ P3 ✅ 完成（ADR-045~048）
 | 我想知道 | 看哪里 |
 |---|---|
 | 现在做到哪了 | `docs/00-status/STATE.md` |
-| 下一个任务是什么 | `docs/00-status/NEXT.md`（当前：无进行中任务，ADR-074 已收尾；Stage C 冻结） |
+| 下一个任务是什么 | [下一步](docs/00-status/NEXT.md) · [恢复移动与翻滚](docs/30-reports/adr135-move-roll.md) |
 | human demo 怎么做 | `docs/20-tasks/S3-human-demo.md`；ADR-063 |
 | S3 重训做了什么、四阶段与验收 | `docs/20-tasks/S3-retrain.md`；ADR-051；`artifacts/s3_retrain_smoke.json` |
 | 怎么一键开控制台/训练、快捷键 | RUNBOOK §20；ADR-052；`scripts/launch_console.bat` / `launch_train.bat` / `create_shortcuts.ps1`；`artifacts/launcher_smoke.json` |
@@ -87,6 +89,7 @@ P3 ✅ 完成（ADR-045~048）
 
 | 内容 | 路径 |
 |---|---|
+| ADR-134 仅移动 PPO | [汇总](docs/30-reports/adr134-512.json) · 本机 `artifacts/adr134_live/train512.zip` |
 | P3 离线验收 | `artifacts/p3_smoke.json` |
 | P3 实机面板 | `artifacts/p3_live_panel.png` |
 | P3 卡片渲染 | `artifacts/p3_cards_render.png` |
