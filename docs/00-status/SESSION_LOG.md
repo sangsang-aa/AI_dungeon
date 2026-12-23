@@ -1785,3 +1785,8 @@
   - **撞敌**：step 64 敌 hp 15→12（-3），3 敌数量/GUID 不变；step 68 玩家掉 0.5 血（rolling/invuln=True、无弹幕）。
   - **滚中重置**：C# reset_ok=True 但重置后 `rolling=True`，`_arena_start` 抛 `Invalid fixed arena start after soft reset`；0.4s 后重试通过。落地重置直接通过。
 - 结论：三项风险全部确认；训练前需先修动作执行（滚中锁方向/忽略输入）与滚中重置。文档同步 STATE/NEXT/code-guide；脚本与报告提交。未训练、未改环境/奖励/判据。
+
+## 2026-12-23 ADR-135 风险 2 补充复核
+
+- 按用户反馈复核 `a74b2e0` 和 `artifacts/adr135_live/{20261223_214004,20261223_214132}/session.jsonl`。按步号核对两轮血量、纵向速度、敌数、弹数及六次空地翻滚的无敌状态。两轮均在第 64 步敌人掉 3 血，第 68 步玩家掉 0.5 血，间隔 283 / 296 ms。
+- 查阅本机 AIActor 和 HealthHaver，核对受击无敌与翻滚无敌。日志没有直接记录伤害来源。离线调用 `outcome_step` 确认两轮均计入 0.5 失血。[证据与结论](../30-reports/adr135-move-roll.md)已更新。未修改运行代码、奖励或原始证据，未启动游戏与训练。

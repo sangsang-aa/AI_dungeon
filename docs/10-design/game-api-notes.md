@@ -120,7 +120,8 @@ public class PlayerController : GameActor
 - [Plugin.ApplyTcpAction](../../game/EtgGym/Plugin.cs#L1799) 每次写入 `usingForcedInput=true` 和最新的 `forcedInput`。只在按钮从 0 到 1 且未翻滚时调用 `ForceStartDodgeRoll(Vector2)`，没有保存返回值。滚动中按下也会更新 `_prevRoll`，落地后持续按住不会补触发。清理输入和发出零按钮的重置请求均会释放按钮。
 - 本机 `PlayerController.cs:1708–1721,7091–7163` 显示起滚会保存方向，但普通翻滚的速度取决于输入路径。真人使用起滚时锁定的方向，强制输入使用当前 `forcedInput.normalized`。后续零向量会使翻滚自身的速度项归零，反向会改变该项的方向，击退等分量仍可产生位移。实机需比较轨迹，不能凭动画判定移动正确。
 - 强制接口直接进入 `StartDodgeRoll`，仍检查方向、翻滚次数、飞行和定身。手动入口还有额外条件。`IsDodgeRolling` 排除 `AdditionalDelay`（见闪现结束路径）。TCP 的 `dodge_cd` 仅重复 `rolling` 的 0/1 值，`invuln` 取自 `!HealthHaver.IsVulnerable`，两者均不能给出实际剩余翻滚冷却时间。
-- 本机 `AIActor.cs:1736` 和 `PlayerController.cs:3830–3852` 确认符合条件的碰撞会调用 `ApplyRollDamage`，同一滚中对同一敌人去重。伤害由角色属性决定。可从 TCP 的敌方 `hp/max_hp` 和数量检查后果。尚未测得本房间实际撞击伤害。
+- 本机 `AIActor.cs:1734–1750` 与 `PlayerController.cs:3830–3852` 显示，翻滚撞敌时可调用 `ApplyRollDamage`，同一滚中对同一敌人去重。玩家的接触伤害另由 `ReceivesTouchDamage` 和血量组件检查。两轮[实测](../30-reports/adr135-move-roll.md)均为敌人先掉 3 血，玩家 4 步后掉 0.5 血。
+- `HealthHaver.cs:266–280,619–647,822–824,1347–1362` 显示，游戏检查动画无敌帧和受击保护，普通玩家伤害在此路径限制为至多 0.5，受击后可立刻进入保护期。TCP 的 `invuln` 是采样时状态，不能用受伤后的读数反推伤害结算前的状态。`rolling=True` 也不保证仍受翻滚保护。
 - [固定房重置](../../game/EtgGym/Arena/ArenaController.cs#L356) 会传送再调用 `PlayerController.Reinitialize()`，本机该函数只重新初始化刚体和召回跟随者，未见显式结束翻滚。需测试局末正在翻滚时的下一次重置。
 
 ## 5. BraveInput / GungeonActions（InControl）
