@@ -68,6 +68,7 @@ P3 ✅ 完成（ADR-045~048）
 
 | 我想知道 | 看哪里 |
 |---|---|
+| **代码在哪、每个文件干什么** | [代码指南](docs/10-design/code-guide.md)（模块/脚本/测试/当前参数/高频问题索引） |
 | 现在做到哪了 | `docs/00-status/STATE.md` |
 | 下一个任务是什么 | [下一步](docs/00-status/NEXT.md) · [恢复移动与翻滚](docs/30-reports/adr135-move-roll.md) |
 | human demo 怎么做 | `docs/20-tasks/S3-human-demo.md`；ADR-063 |

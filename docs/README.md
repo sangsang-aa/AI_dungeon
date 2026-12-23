@@ -19,8 +19,9 @@ D:\AI_dungen\
    │  ├─ DECISIONS.md
    │  ├─ GLOSSARY.md
    │  └─ SESSION_LOG.md
-   ├─ 10-design\             # 接口、协议、游戏 API
-   │  └─ game-api-notes.md
+   ├─ 10-design\             # 接口、协议、游戏 API、代码地图
+   │  ├─ game-api-notes.md
+   │  └─ code-guide.md       # 代码指南：模块/脚本/测试/参数/证据地图
    ├─ 20-tasks\              # 阶段计划与任务单
    │  ├─ S1-plan.md
    │  ├─ S1-A-fixed-room.md
@@ -63,6 +64,7 @@ D:\AI_dungen\
 | 文件 | 作用 |
 |---|---|
 | `game-api-notes.md` | 已核实的 ETG 类/字段/方法签名 |
+| `code-guide.md` | **代码指南**：目录结构、当前主线数据流、`python/etg_gym` 模块表、`scripts/` 地图、当前训练参数、测试与证据约定、高频问题索引 |
 
 ### 20-tasks：阶段计划与任务单
 
