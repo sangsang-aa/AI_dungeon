@@ -127,7 +127,7 @@ ADR-135 计划把动作改为 `MultiDiscrete([9,2])`（第二维翻滚），并�
 | 报告/复验 | `adr134_report.py`、`adr131_behavior.py`、`adr131_signal.py`、`adr132_report.py`、`adr133_report.py` | 只读汇总、人类指标、行为/优势审计 |
 | 采样评估 | `adr113_watch.py`、`adr114_stability.py`、`adr116_sampling.py` | 单局/4 局/34 局冻结 BC 或 PPO 采样；ADR-117 的 30 局补采用同一套 `adr116_sampling.py` 逻辑 |
 | 离线诊断 | `adr118_behavior.py`、`adr119_human_behavior.py`、`adr120_temperature.py`、`adr121_action_scores.py`、`adr122_grouped_actions.py`、`adr123_timing.py`、`adr126_stop_context.py`、`adr129_shot_history.py` | 行为分类、真人基准、温度扫描、动作排名、分组解码、停步段、发弹历史等（只读） |
-| 当前分支 | `adr135_probe.py` | 离线核对包装器、两个动作分量、联合概率、缓冲区和重载。见[查证与验收](../30-reports/adr135-move-roll.md) |
+| 当前分支 | `adr135_probe.py`、`adr135_live.py` | `adr135_probe.py` 离线核对包装器、两个动作分量、联合概率、缓冲区和重载；`adr135_live.py` 实机短测（方向/撞敌/滚中重置），证据 `artifacts/adr135_live/`。见[查证与验收](../30-reports/adr135-move-roll.md) |
 
 ### 4.2 共享基础设施（ADR-090~109，仍被主线脚本 import）
 

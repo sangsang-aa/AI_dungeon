@@ -77,3 +77,46 @@
 - **观测边界。** [mpc.py](../../python/etg_gym/mpc.py) 已遍历敌人和弹幕，按步行速度预测，未模拟翻滚位移。9×65 中有无敌和移动历史，没有显式滚动状态或上次按钮。阶段 A 保持原观测，单独报告持续按住、滚中重复请求及未起滚情况。
 
 阶段 B 的 TCP 敌人列表已有 GUID 和血量，弹幕列表未携带发射者标识。重置时按 GUID 核对三只普通子弹怪和一只蓝色霰弹枪敌怪，另用实机观察或独立日志确认新敌人参与攻击，不能仅凭弹幕总数推断。
+
+## 2026-12-23 实机短测结果（第一轮，运行代码仍是仅移动）
+
+命令（仓库根目录，需游戏已在固定房并解除暂停）：
+`.\.venv\Scripts\python.exe -B -X utf8 scripts\adr135_live.py`
+
+证据：`artifacts/adr135_live/20261223_214132/`（干净重跑，`summary.json` + `session.jsonl`）；首跑 `artifacts/adr135_live/20261223_214004/` 原始逐帧一致（首跑摘要因脚本只在外层检查 hp，撞敌步记在滚动结束步 72；原始 `session.jsonl` 的 hp 变化同样在 step 64；脚本已修正为逐步检测）。
+环境：原固定房 3 只 Bullet Kin，`EtgGymEnv(strict_arena_reset=True)` + `DemoAActionWrapper(move_only=False, roll_enabled=True)`；不训练、不改观测/奖励/环境配置。全程 83 步、11 次 reset；`max_dt=0.079s`（≤0.2）、`dt_clipped=0`、`fixed` 全 True、`escape_count=0`、`roll_disabled=False`、`move_only=False`。
+
+### 基本输入：通过
+
+- 两次按下：`requested_roll_sum=6`（按下 1 步 + 持续按住 4 步 + 第二次按下 1 步）、`effective_roll_sum=6`；上升沿 2 次、观测到的起滚 2 次、`untriggered_requests=0`。
+- 持续按住 `[3,1]` 不会补触发新翻滚；每次翻滚持续 9 个决策步；释放并落地后再按可再次起滚。
+- 落地后软重置：`reset_ok=True`、`rolling=False`、`invuln=False`、hp 3.0、3 敌、0 弹。局首同样满足 `rolling=False`、`invuln=False`。
+
+### 风险 1（确认）：强制输入会中途改变滚动的移动方向或让其停住
+
+| 起滚后每步输入 | 滚动步数 | Δx（自 reset 点） | vx 范围 | 结束 x | 观察 |
+|---|---:|---:|---|---:|---|
+| `[3,0]`（继续右） | 9 | **+5.44** | +2.1 → +10.7 | 16.25 | 正常向右 |
+| `[0,0]`（停） | 9 | **+0.81** | 0 → +10.7 | 12.06 | 第 2 步起 vx=0，原地滚动完余下 8 步 |
+| `[7,0]`（反向） | 9 | **−3.94** | −10.7 ~ +10.7 | 7.81 | 第 2 步立即反向，滚完停在起滚点左侧 |
+
+- 三组全程 dy=0、最小墙距 2.31、最近敌距 3.60、无掉血 → 排除碰墙、碰敌、击退；两轮结果一致（首跑 +5.5 / +0.81 / −3.88）。
+- 与静态核对一致：`forcedInput` 逐帧参与滚动速度项，零向量使滚动位移归零，反向会翻转该项；与真人“起滚方向锁定”不符。**训练前必须先修动作执行**（例如滚动期间忽略输入方向 / 按起滚方向锁定），否则 PPO 可能学出真人做不出的停滚或转向。
+
+### 风险 2（确认）：翻滚撞敌造成 3 点伤害，敌人数仍 3
+
+- step 64（`rolling=True`、`invuln=True`）：敌人 hp `[15,15,15] → [12,15,15]`，单次 **3.0** 伤害；敌人数仍 3、GUID 不变 → 本次未触发三敌检查，未发生击杀。
+- step 68 玩家掉 0.5 血（hp 3.0→2.5）。当时 `rolling=True`、`invuln=True`、弹幕数 0、最近敌 1.28 格；首跑同样 step 68 掉 0.5。telemetry 没有伤害来源标识，不能断定是接触伤害；需下一轮单独核对（或先记录“滚入敌群会掉血”）。
+- 风险提示：Bullet Kin 15 hp、每次 3 点，连续撞 5 次即可击杀；`frame_ok` 逐帧要求三敌，若撞死会中断采集。本轮没有击杀样本。
+
+### 风险 3（确认）：滚中软重置不结束翻滚，严格校验失败
+
+- 翻滚中立即 reset：C# `reset_ok=True`、`reset_ack_seq`/`last_action_seq` 已配对，但重置后的观测是 `rolling=True`（出生点 x=11.25,y=11.125，hp 3.0、invuln=False、3 敌、0 弹）→ `EtgGymEnv._arena_start` 抛 `RuntimeError('Invalid fixed arena start after soft reset')`；间隔 0.4 s 再 reset 通过（`rolling=False`）。
+- 落地后 reset：通过（`rolling=False`、`invuln=False`、hp 3.0、3 敌、0 弹）。
+- 结论：`SoftReset`/`_arena_start` 目前只等残留无敌，不等翻滚。严格校验会拦截、不会静默污染数据；但滚中 reset 会失败。需要 C# `SoftReset` 显式结束翻滚，或在 `_arena_start` 增加翻滚等待（不建议放宽校验）。
+
+### 本轮未覆盖
+
+- 持续按住跨过落地是否触发下一滚（本轮在落地前已释放；静态核对 `_prevRoll` 保持 1 不触发）。
+- 撞敌时玩家掉血的来源归因；连续撞同一敌直至击杀时 `frame_ok` 的行为。
+- 方向问题（风险 1）修复后的复测：动作锁/输入屏蔽方案落地前不启动训练。

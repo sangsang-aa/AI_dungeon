@@ -1775,3 +1775,13 @@
 - 核对本机游戏代码和数据库。蓝色变体为 `BulletShotgunMan_Blue`，生成 GUID 与图鉴 ID 已区分。发现强制输入下翻滚方向随当前移动变化，碰撞可伤敌，软重置未显式结束翻滚。[游戏接口证据](../10-design/game-api-notes.md)。
 - 运行 `.\.venv\Scripts\python.exe -B -X utf8 scripts\adr135_probe.py`，18 组合、原分布与仅移动混合、双分量缓冲区及内存重载均通过，两种概率比最大偏差均为 0。运行 `.\.venv\Scripts\python.exe -B -X utf8 -m unittest discover -s tests`，193/193 通过。
 - [后续短测和 PPO 接入项](../30-reports/adr135-move-roll.md)已记录。未更改运行代码、训练环境或参数，未连接游戏、生成敌人或更新策略。
+
+## 2026-12-23 ADR-135 实机短测（第一轮）
+- 新增 `scripts/adr135_live.py`（不改观测/奖励/环境配置；不训练）：基本输入、方向锁定（`[3,1]` 后给 `[3,0]`/`[0,0]`/`[7,0]`）、撞敌、滚中/落地软重置。
+- 首次运行受阻：游戏进程在用户重启前的 TCP 探针后 AppHang（21:29:51，Application Hang），证据 `artifacts/adr135_live/20261223_213149/failure.txt`。用户重启后，游戏因焦点丢失暂停，先切前台+Esc 解除暂停再跑。
+- 实测（`artifacts/adr135_live/20261223_214132/`，83 步、11 reset、`max_dt=0.079s`、`fixed` 全 True）：
+  - 基本：2 次按下/2 次起滚/0 未起滚请求；持续按住不补触发；落地重置干净。
+  - **方向确认有问题**：保持 `[3,0]` Δx=+5.44；`[0,0]` 原地滚完 Δx=+0.81；`[7,0]` 中途反向 Δx=−3.94（vx +10.7→−10.7）；无碰墙/碰敌/掉血。
+  - **撞敌**：step 64 敌 hp 15→12（-3），3 敌数量/GUID 不变；step 68 玩家掉 0.5 血（rolling/invuln=True、无弹幕）。
+  - **滚中重置**：C# reset_ok=True 但重置后 `rolling=True`，`_arena_start` 抛 `Invalid fixed arena start after soft reset`；0.4s 后重试通过。落地重置直接通过。
+- 结论：三项风险全部确认；训练前需先修动作执行（滚中锁方向/忽略输入）与滚中重置。文档同步 STATE/NEXT/code-guide；脚本与报告提交。未训练、未改环境/奖励/判据。
