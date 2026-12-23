@@ -11,6 +11,30 @@ from scripts.adr100_episodes import build_buffer
 
 
 class LongRun(unittest.TestCase):
+    def test_timeout_requires_one_unanswered_action_after_valid_prefix(self):
+        raw = dict(reset_ack_seq=1)
+        rows = [dict(raw=raw, seq=1, terminated=False, truncated=False)]
+        failure = dict(raw=raw, requested=2, step=1, action=3)
+        request = dict(seq=2, move=3, reset=0, shoot=0, roll=0, reload=0, interact=0, aim=0)
+        events = [dict(kind="recv", raw=raw, status="reset", requested=1, at_ns=1),
+                  dict(kind="send", request=request, at_ns=2),
+                  dict(kind="read_error", error="TimeoutError('timed out')", at_ns=3)]
+        with patch.object(r.p, "read_rows", return_value=events):
+            r.t.verify_step_timeout(None, rows, failure)
+            for obj, change in [(request, dict(seq=3)), (request, dict(move=4)),
+                                (rows[0], dict(terminated=True)), (events[-1], dict(error="disconnect")),
+                                (failure, dict(raw=None)), (events[-1], dict(at_ns=1))]:
+                with patch.dict(obj, change), self.assertRaises(AssertionError):
+                    r.t.verify_step_timeout(None, rows, failure)
+            rows.append(dict(rows[0], seq=2))
+            request.update(seq=3)
+            failure.update(requested=3, step=2)
+            with patch.object(r.p, "verify_wire", return_value=dict(pending_events=["send", "read_error"])):
+                r.t.verify_step_timeout(None, rows, failure)
+            with patch.object(r.p, "verify_wire", return_value=dict(
+                    pending_events=["send", "old", "read_error"])), self.assertRaises(AssertionError):
+                r.t.verify_step_timeout(None, rows, failure)
+
     def test_phases_and_seeds(self):
         entries = list(r.plan())
         self.assertEqual(len(set(e[1] for e in entries)), 628)

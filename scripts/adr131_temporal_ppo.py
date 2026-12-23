@@ -172,6 +172,26 @@ def verify_checkpoint(model, path):
         np.random.set_state(state)
 
 
+def verify_step_timeout(path, rows, failure):
+    """The last command was sent but never yielded a new observation."""
+    assert failure["step"] == len(rows) > 0 and failure["raw"] == rows[-1]["raw"]
+    assert all(not r["terminated"] and not r["truncated"] for r in rows)
+    events = p.read_rows(path)
+    previous, sent, error = events[-3:]
+    if len(rows) > 1:
+        assert p.verify_wire(path, rows)["pending_events"] == ["send", "read_error"]
+    else:
+        assert previous["kind"] == "recv" and previous["status"] == "reset"
+        assert previous["requested"] == rows[0]["seq"] == previous["raw"]["reset_ack_seq"]
+    assert previous["raw"] == rows[-1]["raw"] and sent["kind"] == "send"
+    request = sent["request"]
+    assert request["seq"] == failure["requested"] == rows[-1]["seq"] + 1
+    assert request["move"] == failure["action"] and not any(
+        request[k] for k in ("reset", "shoot", "roll", "reload", "interact", "aim"))
+    assert error["kind"] == "read_error" and error["error"] == "TimeoutError('timed out')"
+    assert previous["at_ns"] <= sent["at_ns"] < error["at_ns"]
+
+
 def verify_rejection(folder, name, model, seed, det, train, *, wire_check=p.verify_wire, monitor_damage=True):
     """Replay a rejected transition or monitor stop without constructing a rollout."""
     failure = p.load(folder / "failure.json")
@@ -179,7 +199,8 @@ def verify_rejection(folder, name, model, seed, det, train, *, wire_check=p.veri
     assert not (folder / (name+".json")).exists()
     rows = p.read_rows(folder / (name+".jsonl"))
     step = failure["step"]
-    if failure["error"] == RESET_TIMEOUT:
+    timed_out = failure["error"] == RESET_TIMEOUT
+    if timed_out and step == 0:
         assert step == 0 and not rows and failure["raw"] is None and failure["action"] is None
         sent, error = p.read_rows(folder / (name+".wire.jsonl"))
         assert sent["kind"] == "send" and sent["request"]["reset"] == 1
@@ -187,11 +208,14 @@ def verify_rejection(folder, name, model, seed, det, train, *, wire_check=p.veri
         assert error["kind"] == "read_error" and error["error"] == "TimeoutError('timed out')"
         assert error["at_ns"] > sent["at_ns"]
         return RESET_TIMEOUT
-    if step == len(rows):
-        rows.append(dict(action=failure["action"], seq=failure["requested"], raw=failure["raw"]))
-    assert 0 < step == len(rows)-1 and rows[-1]["raw"] == failure["raw"]
-    wire = wire_check(folder / (name+".wire.jsonl"), rows)
-    assert not wire["pending_events"]
+    if timed_out:
+        verify_step_timeout(folder / (name+".wire.jsonl"), rows, failure)
+    else:
+        if step == len(rows):
+            rows.append(dict(action=failure["action"], seq=failure["requested"], raw=failure["raw"]))
+        assert 0 < step == len(rows)-1 and rows[-1]["raw"] == failure["raw"]
+        wire = wire_check(folder / (name+".wire.jsonl"), rows)
+        assert not wire["pending_events"]
     monitor = p.StopMonitor(not train)
     env = temporal_replay(rows)
     torch.manual_seed(seed)
@@ -208,10 +232,11 @@ def verify_rejection(folder, name, model, seed, det, train, *, wire_check=p.veri
                 x, reward, done, trunc, info = env.step(a)
                 np.testing.assert_array_equal(x, row["obs"])
                 assert info == row["info"] and reward == row["reward"] and not trunc
+                assert not timed_out or not done
                 if monitor_damage:
                     monitor(a, info)
             except RuntimeError as exc:
-                assert i == step and repr(exc) == failure["error"]
+                assert not timed_out and i == step and repr(exc) == failure["error"]
                 last, bad = rows[-2]["raw"], rows[-1]["raw"]
                 if "'dt_clipped': True" in failure["error"]:
                     p.frame_ok(bad)
@@ -225,6 +250,10 @@ def verify_rejection(folder, name, model, seed, det, train, *, wire_check=p.veri
                       "frames", bad["frame"]-last["frame"],
                       "game_ms", round(1000*(bad["time"]-last["time"]), 3))
                 return repr(exc)
+        if timed_out:
+            assert p.decision(model, x, det)[0] == failure["action"]
+            print("Verified observation timeout", name, step, "discarding attempt", flush=True)
+            return failure["error"]
         raise AssertionError("Expected a rejected transition")
     finally:
         env.close()

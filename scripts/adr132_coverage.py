@@ -147,7 +147,7 @@ def eligible(out):
             and b["damage_min"] <= 1.25*a["damage_min"])
 
 
-def old_ack_wire(path, rows):
+def old_ack_wire(path, rows, *, clipped=False):
     """Validate a rejected prefix and exactly one unconsumed old-action observation."""
     wire = p.verify_wire(path, rows[:-1])
     assert wire["pending_events"] == ["send", "old", "match"]
@@ -169,9 +169,17 @@ def old_ack_wire(path, rows):
         assert raw["events"]["death_count"] == last["events"]["death_count"]
         assert raw["player"]["hp"] == last["player"]["hp"] and not raw["player"]["rolling"]
         last = raw
-    assert last["time"]-prior["raw"]["time"] <= .2
+    elapsed = last["time"]-prior["raw"]["time"]
+    assert np.isfinite(elapsed) and (elapsed > .2) == clipped
     wire["rejected_tail"] = wire.pop("pending_events")
     return dict(wire, pending_events=[])
+
+
+def clipped_wire(path, rows):
+    """A time jump can mask one stale reply before the matching observation."""
+    if len(rows) >= 3 and rows[-1]["raw"]["seq"] == rows[-2]["raw"]["seq"] + 2:
+        return old_ack_wire(path, rows, clipped=True)
+    return p.verify_wire(path, rows)
 
 
 def episode(root, name, model, seed, mode, live, rejected, *, train=False, det=False,
@@ -195,10 +203,14 @@ def episode(root, name, model, seed, mode, live, rejected, *, train=False, det=F
                     raise
         if not (folder / "failure.json").exists():
             return inspect(folder, name, model, seed, mode, train=train, det=det)
-        stale = p.load(folder / "failure.json")["error"].startswith('RuntimeError("Inconsistent transition after seq=')
+        error = p.load(folder / "failure.json")["error"]
+        stale = error.startswith('RuntimeError("Inconsistent transition after seq=')
+        check = old_ack_wire if stale else p.verify_wire
+        if t.recoverable(error) and error != t.RESET_TIMEOUT:
+            check = clipped_wire
         with sampling(model.policy, mode):
             reason = t.verify_rejection(folder, name, model, seed, det, False,
-                                        wire_check=old_ack_wire if stale else p.verify_wire,
+                                        wire_check=check,
                                         monitor_damage=monitor_damage)
         rejected.append(dict(name=name, attempt=attempt, reason=reason))
         if not (stale or t.recoverable(reason)) or attempt == 3:

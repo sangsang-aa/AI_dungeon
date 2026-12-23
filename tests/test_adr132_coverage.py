@@ -5,7 +5,7 @@ from unittest.mock import patch
 import numpy as np
 import torch
 
-from scripts.adr132_coverage import (aggregate, eligible, mixture, old_ack_wire, opportunities,
+from scripts.adr132_coverage import (aggregate, clipped_wire, eligible, mixture, old_ack_wire, opportunities,
                                      p, plan, sampling, PAIRS)
 from scripts.adr132_report import prior_ms
 
@@ -30,6 +30,19 @@ class Coverage(unittest.TestCase):
         with patch.object(p, "read_rows", return_value=events), patch.object(
                 p, "verify_wire", side_effect=lambda *_: dict(pending_events=["send", "old", "match"])):
             self.assertEqual(old_ack_wire(None, rows)["rejected_tail"], ["send", "old", "match"])
+            prefix = [dict(seq=4)] + rows
+            with self.assertRaises(AssertionError):
+                clipped_wire(None, prefix)
+            with patch.dict(after, time=.21):
+                self.assertEqual(clipped_wire(None, prefix)["rejected_tail"], ["send", "old", "match"])
+                with self.assertRaises(AssertionError):
+                    old_ack_wire(None, rows)
+                with patch.object(p, "verify_wire", return_value=dict(
+                        pending_events=["send", "old", "old", "match"])), self.assertRaises(AssertionError):
+                    clipped_wire(None, prefix)
+                for change in (dict(seq=12), dict(last_action_seq=6), dict(player=dict(hp=2.5, rolling=False))):
+                    with patch.dict(stale, change), self.assertRaises(AssertionError):
+                        clipped_wire(None, prefix)
             for change in (dict(seq=12), dict(last_action_seq=6), dict(reset_ack_seq=2),
                            dict(player=dict(hp=2.5, rolling=False)), dict(time=.15)):
                 with patch.dict(stale, change), self.assertRaises(AssertionError):
