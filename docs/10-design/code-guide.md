@@ -1,6 +1,6 @@
 # 代码指南（Code Guide）
 
-> 更新时间：2026-12-23 · 分支 `codex/adr135-move-roll`（HEAD `63f6fac`）
+> 更新时间：2026-12-23 · 分支 `codex/adr135-move-roll`
 > 用途：一页看懂「现在工程有哪些代码、每个文件干什么、主线怎么跑」，减少逐文件翻找。
 > 状态和决策仍以 `docs/00-status/{STATE,NEXT,DECISIONS}.md` 为准；本文件只做代码地图。
 
@@ -10,7 +10,7 @@
 
 固定 20×20 房间、3 只 Bullet Kin、上限 60 秒、仅九选一移动（停 + 8 方向）。
 **ADR-134** 的 512 局多帧混合采样 PPO 已通过固定房验收：确定性 50/50 无伤，原分布采样 50/50 满时（36 局无伤），两组均无长停受伤。
-**下一步 ADR-135**：在原三敌环境恢复翻滚（`[9,2]`）训练，通过后冻结权重，再加 1 只蓝色霰弹枪敌怪做独立测试。当前分支尚无 `adr135_*.py`，运行代码仍是仅移动。
+**下一步 ADR-135** 在原三敌环境恢复翻滚（`[9,2]`）训练，通过后冻结权重，再加 1 只蓝色霰弹枪敌怪做独立测试。`adr135_probe.py` 只验证离线组件，运行代码仍是仅移动。
 
 ---
 
@@ -127,7 +127,7 @@ ADR-135 计划把动作改为 `MultiDiscrete([9,2])`（第二维翻滚），并�
 | 报告/复验 | `adr134_report.py`、`adr131_behavior.py`、`adr131_signal.py`、`adr132_report.py`、`adr133_report.py` | 只读汇总、人类指标、行为/优势审计 |
 | 采样评估 | `adr113_watch.py`、`adr114_stability.py`、`adr116_sampling.py` | 单局/4 局/34 局冻结 BC 或 PPO 采样；ADR-117 的 30 局补采用同一套 `adr116_sampling.py` 逻辑 |
 | 离线诊断 | `adr118_behavior.py`、`adr119_human_behavior.py`、`adr120_temperature.py`、`adr121_action_scores.py`、`adr122_grouped_actions.py`、`adr123_timing.py`、`adr126_stop_context.py`、`adr129_shot_history.py` | 行为分类、真人基准、温度扫描、动作排名、分组解码、停步段、发弹历史等（只读） |
-| 当前分支 | —（`adr135_*.py` 未创建） | 计划见 `docs/30-reports/adr135-move-roll.md` |
+| 当前分支 | `adr135_probe.py` | 离线核对包装器、两个动作分量、联合概率、缓冲区和重载。见[查证与验收](../30-reports/adr135-move-roll.md) |
 
 ### 4.2 共享基础设施（ADR-090~109，仍被主线脚本 import）
 

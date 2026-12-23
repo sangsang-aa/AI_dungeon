@@ -115,6 +115,14 @@ public class PlayerController : GameActor
   - 纯躲避 Demo 不需要射击，建议不启用 `forceFire*`。
 - 瞄准：`forceAimPoint = target;` 后 `unadjustedAimPoint` 会稳定等于 target；结束后设 `null` 恢复鼠标/右摇杆瞄准。
 
+### ADR-135 翻滚输入与位移（2026-12-23，静态核对）
+
+- [Plugin.ApplyTcpAction](../../game/EtgGym/Plugin.cs#L1799) 每次写入 `usingForcedInput=true` 和最新的 `forcedInput`。只在按钮从 0 到 1 且未翻滚时调用 `ForceStartDodgeRoll(Vector2)`，没有保存返回值。滚动中按下也会更新 `_prevRoll`，落地后持续按住不会补触发。清理输入和发出零按钮的重置请求均会释放按钮。
+- 本机 `PlayerController.cs:1708–1721,7091–7163` 显示起滚会保存方向，但普通翻滚的速度取决于输入路径。真人使用起滚时锁定的方向，强制输入使用当前 `forcedInput.normalized`。后续零向量会使翻滚自身的速度项归零，反向会改变该项的方向，击退等分量仍可产生位移。实机需比较轨迹，不能凭动画判定移动正确。
+- 强制接口直接进入 `StartDodgeRoll`，仍检查方向、翻滚次数、飞行和定身。手动入口还有额外条件。`IsDodgeRolling` 排除 `AdditionalDelay`（见闪现结束路径）。TCP 的 `dodge_cd` 仅重复 `rolling` 的 0/1 值，`invuln` 取自 `!HealthHaver.IsVulnerable`，两者均不能给出实际剩余翻滚冷却时间。
+- 本机 `AIActor.cs:1736` 和 `PlayerController.cs:3830–3852` 确认符合条件的碰撞会调用 `ApplyRollDamage`，同一滚中对同一敌人去重。伤害由角色属性决定。可从 TCP 的敌方 `hp/max_hp` 和数量检查后果。尚未测得本房间实际撞击伤害。
+- [固定房重置](../../game/EtgGym/Arena/ArenaController.cs#L356) 会传送再调用 `PlayerController.Reinitialize()`，本机该函数只重新初始化刚体和召回跟随者，未见显式结束翻滚。需测试局末正在翻滚时的下一次重置。
+
 ## 5. BraveInput / GungeonActions（InControl）
 
 ```csharp
@@ -198,6 +206,18 @@ public class EnemyDatabase : AssetBundleDatabase<AIActor, EnemyDatabaseEntry>
 - `AIActor.Spawn(prefab, player.CenterPosition + offset, room, true, AwakenAnimationType.Spawn, true)` 可生成并注册到当前房间。
 - 生成 3 个后：`room.GetActiveEnemiesCount(All) == 3`，`RoomClear == 3`。
 - `healthHaver.ApplyDamage(99999f, Vector2.zero, "EtgGym", CoreDamageTypes.None, DamageCategory.Unstoppable, true, null, true)` 可全部清除；1 秒后 `alive=0, roomAll=0, roomClear=0`。
+
+### ADR-135 蓝色霰弹枪敌怪（2026-12-23，离线查证）
+
+本机 `EtG_Data/StreamingAssets/Assets` 下只读解析 `enemies_base_001` 中的 EnemyDatabase 和预制体，再与 `encounters_base_001` 交叉核对。以现有 BulletMan 校准字段，三条记录均核对了路径、AIActor 所属 GameObject 名、同一对象上的图鉴组件及图鉴名称键。
+
+| 预制体名 | EnemyGuid（生成用） | 图鉴名称键 |
+|---|---|---|
+| BulletMan | `01972dee89fc4404a5c408d50007dad5` | `#BULLETGUNDEAD_ENCNAME` |
+| BulletShotgunMan | `128db2f0781141bcb505d8f00f9e4d47` | `#SHOTGUNMAN_ENCNAME` |
+| **BulletShotgunMan_Blue** | `b54d89f9e802455cbb2b8a96a31e8259` | `#SHOTGUNMANBLUE_ENCNAME` |
+
+目标路径为 `Assets/Data/Enemies/BulletShotgunMan_Blue.prefab`。蓝色变体的图鉴 ID 为 `94a688d529f544c9b2525c6223ccb18b`，仅用于对照。阶段 B 使用 `EnemyDatabase.GetOrLoadByGuid` 按 EnemyGuid 加载，再核对预制体和生成实例的 `EnemyGuid`。尚未在游戏中加载或生成第四只。
 
 ## 7. Dungeonator.RoomHandler
 

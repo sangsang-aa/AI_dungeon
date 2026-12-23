@@ -1769,3 +1769,9 @@
 ## 2026-12-23 代码指南（code-guide）
 - 新增 `docs/10-design/code-guide.md`：目录结构、当前主线数据流（mpc 9×16 → horizon 9×17 → temporal 9×65 → DirectionScores → Discrete(9)）、`python/etg_gym` 模块表、`scripts/` 按 ADR 分组地图（主线 ADR-110~134、共享基础设施 ADR-090~109、已归档 ADR-050~084）、ADR-134 当前训练参数、测试（193 项）/证据约定、高频问题索引。
 - 在 `docs/README.md`、`START_HERE.md`、`STATE.md` 增加入口；未改代码与证据。
+
+## 2026-12-23 ADR-135 离线接口查证
+
+- 核对本机游戏代码和数据库。蓝色变体为 `BulletShotgunMan_Blue`，生成 GUID 与图鉴 ID 已区分。发现强制输入下翻滚方向随当前移动变化，碰撞可伤敌，软重置未显式结束翻滚。[游戏接口证据](../10-design/game-api-notes.md)。
+- 运行 `.\.venv\Scripts\python.exe -B -X utf8 scripts\adr135_probe.py`，18 组合、原分布与仅移动混合、双分量缓冲区及内存重载均通过，两种概率比最大偏差均为 0。运行 `.\.venv\Scripts\python.exe -B -X utf8 -m unittest discover -s tests`，193/193 通过。
+- [后续短测和 PPO 接入项](../30-reports/adr135-move-roll.md)已记录。未更改运行代码、训练环境或参数，未连接游戏、生成敌人或更新策略。
