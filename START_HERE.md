@@ -39,7 +39,7 @@ P3 ✅ 完成（ADR-045~048）
 - S3 重训（ADR-051）：✅ 阶段 0/1/2 全完成；阶段 3 从零 100k 训练 ✅（end_step=100352、曲线健康、escape=0/fallback=0/NaN=0，`artifacts/ppo_retrain/train_100k_evidence.json`），20 局 eval ❌ **未达标**（环境判据全过、性能判据全败：smp=19.5s/det=13.7s/ratio=0.70/s3c_pass=false/death_rate=1.0，干净的能力失败非卡门假阳性；`artifacts/ppo_retrain/s3_eval_20ep_acceptance.json`），续训到 500k 待用户决策。发现 escape/camping 从未进 Python 评估链，已补 C# additive `fixed`/`escape_count` + Python eval 硬判据；`artifacts/s3_retrain_smoke.json` 8/8、回归全绿、Debug/Release 0 错 0 警。阶段 2 实机 PASS（12:19，PID 7288）：只读 TCP 抓真实 raw obs 含 `fixed=True escape_count=0 base=(263,6) dims=(20,20)`，383 obs/0 重连/0 NaN/0 fallback；证据 `artifacts/fixed_arena_live/20261217_1219_phase2_verify/acceptance_summary.json`。方案见 `docs/20-tasks/S3-retrain.md` + RUNBOOK §21。
 - 启动快捷键（ADR-052）：✅ 已实现，`scripts/launch_console.bat`（Ctrl+Alt+C）/ `launch_train.bat`（Ctrl+Alt+T，固化从零 100k）/ `create_shortcuts.ps1`，`artifacts/launcher_smoke.json` 7/7。桌面 `.lnk` 需用户本地跑 `powershell -File .\scripts\create_shortcuts.ps1` 生成（沙箱禁 COM）。见 RUNBOOK §20。
 - [ADR-134 仅移动基线](docs/30-reports/adr134-512.md)已存档于 `986fb77`。确定性 50 局无伤，原分布采样 50 局满时。真人动作一致性下降，尚未验证其他敌群。
-- 当前分支 `codex/adr135-move-roll` 先核对已有 `move_only` 和 `roll_enabled` 开关。运行代码仍为仅移动模式。
+- 当前分支 `codex/adr135-move-roll` 已通过脚本翻滚方向与重置实测。多帧 PPO 仍为仅移动模式，下一步接入双分量动作。
 
 ---
 

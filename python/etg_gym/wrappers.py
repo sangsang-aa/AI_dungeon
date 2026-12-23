@@ -427,11 +427,13 @@ class DemoAActionWrapper(gym.ActionWrapper):
         # In move_only mode roll is structurally impossible, so it is always
         # disabled regardless of the `roll_enabled` argument.
         self.roll_enabled = False if self.move_only else bool(roll_enabled)
+        self._roll_direction = 0
         self._last_nonzero_move = 0
         self._last_requested_roll = 0
         self._last_effective_roll = 0
 
     def reset(self, **kwargs: Any):
+        self._roll_direction = 0
         result = self.env.reset(**kwargs)
         self._last_nonzero_move = 0
         self._last_requested_roll = 0
@@ -450,7 +452,11 @@ class DemoAActionWrapper(gym.ActionWrapper):
             roll = 0
         self._last_requested_roll = roll
         self._last_effective_roll = roll if self.roll_enabled else 0
-        if move != 0:
+        # Forced input otherwise steers the roll on every game frame. Preserve
+        # the button (including releases), but ignore steering until landing.
+        if self._roll_direction:
+            move = self._roll_direction
+        elif move != 0:
             self._last_nonzero_move = move
         # ADR-039 fallback applies only to a roll that is actually delivered;
         # a suppressed roll must not inject an artificial movement direction.
@@ -459,8 +465,17 @@ class DemoAActionWrapper(gym.ActionWrapper):
         return np.array([move, 0, 0, self._last_effective_roll, 0, 0], dtype=np.int64)
 
     def step(self, action):
-        result = super().step(action)
+        locked = bool(self._roll_direction)
+        sent = self.action(action)
+        result = self.env.step(sent)
         obs, reward, terminated, truncated, info = result
+        if self.roll_enabled:
+            player = (self.last_raw_obs or {}).get("player") or {}
+            # Arm only on a confirmed roll, using the actual direction even
+            # when [0, 1] was mapped to a wall-aware fallback.
+            self._roll_direction = (
+                int(sent[0]) if player.get("rolling") and (locked or sent[3]) else 0
+            )
         if isinstance(info, dict):
             # ADR-053 additive evidence: keep requested vs delivered roll
             # explicit so an A/B run can be audited from JSONL/telemetry.
@@ -470,6 +485,9 @@ class DemoAActionWrapper(gym.ActionWrapper):
             info["roll_disabled"] = not self.roll_enabled
             # ADR-055: distinguish structural [9,1] from ADR-053's [9,2]+off.
             info["move_only"] = bool(self.move_only)
+            if self.roll_enabled:
+                info["effective_move"] = int(sent[0])
+                info["roll_direction_locked"] = locked
             result = (obs, reward, terminated, truncated, info)
         return result
 

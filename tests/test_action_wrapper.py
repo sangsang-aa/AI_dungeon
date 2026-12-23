@@ -210,5 +210,53 @@ class SafeRollFallbackTests(unittest.TestCase):
         self.assertEqual(stub.last_action, [0, 0, 0, 0, 0, 0])
 
 
+class RollDirectionTests(unittest.TestCase):
+    def setUp(self):
+        self.raw = make_raw(10., 10.)
+        self.base = StubEnv(self.raw)
+        self.wrapper = DemoAActionWrapper(self.base)
+
+    def send(self, pair, rolling, expected, locked):
+        self.raw["player"]["rolling"] = rolling
+        info = self.wrapper.step(pair)[-1]
+        self.assertEqual(self.base.last_action, [expected, 0, 0, pair[1], 0, 0])
+        self.assertEqual(info["effective_move"], expected)
+        self.assertIs(info["roll_direction_locked"], locked)
+        self.assertEqual(info["requested_roll"], pair[1])
+        self.assertEqual(info["effective_roll"], pair[1])
+
+    def test_all_directions_survive_stop_reverse_release_and_repress(self):
+        for d in range(1, 9):
+            opposite = (d + 3) % 8 + 1
+            self.send([d, 1], True, d, False)
+            self.send([0, 1], True, d, True)
+            self.send([opposite, 0], True, d, True)
+            self.send([opposite, 1], True, d, True)
+            self.send([0, 0], False, d, True)
+            self.send([opposite, 0], False, opposite, False)
+
+    def test_fallback_is_latched_and_reset_discards_it(self):
+        self.send([6, 0], False, 6, False)
+        self.send([0, 1], True, 6, False)
+        self.raw["player"]["x"] = 19.
+        self.send([0, 1], True, 6, True)
+        self.wrapper.reset()
+        self.send([0, 0], False, 0, False)
+
+    def test_failed_roll_does_not_lock(self):
+        self.send([3, 1], False, 3, False)
+        self.send([7, 0], False, 7, False)
+
+    def test_disabled_modes_keep_original_actions_and_info(self):
+        self.raw["player"]["rolling"] = True
+        for move_only in (False, True):
+            wrapper = DemoAActionWrapper(self.base, move_only=move_only, roll_enabled=False)
+            wrapper.step([3, int(not move_only)])
+            info = wrapper.step([7, 0])[-1]
+            self.assertEqual(self.base.last_action, [7, 0, 0, 0, 0, 0])
+            self.assertNotIn("roll_direction_locked", info)
+            self.assertNotIn("effective_move", info)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -320,20 +320,31 @@ class EtgGymEnv(gym.Env):
         return raw
 
     def _arena_start(self, raw: dict[str, Any], deadline: float) -> tuple[dict[str, Any], float]:
-        # ADR-092: healing does not stop the game's post-hit coroutine. Let it
-        # finish outside the episode, then discard the advanced enemy state.
+        # ADR-092: healing does not stop the game's post-hit coroutine. ADR-135:
+        # a soft reset does not end an active dodge roll either. Let both end
+        # outside the episode, verify every wait frame's acknowledgement/clock,
+        # then issue exactly one more reset and validate its final ack/start.
         wait = 0.
-        if raw["player"].get("invuln") is True:
+        if raw["player"].get("invuln") is True or raw["player"].get("rolling") is True:
+            previous_time = float(raw["time"])
             while time.monotonic() < deadline:
                 frame = self._sanitize_raw(self._recv_obs())
-                if frame["player"].get("invuln") is False:
-                    wait = float(frame["time"]) - float(raw["time"])
-                    if wait <= 0 or frame.get("last_action_seq") != raw["reset_ack_seq"]:
-                        raise RuntimeError("Invalid observation during reset wait")
+                now = float(frame["time"])
+                if (not math.isfinite(now) or not now > previous_time
+                        or frame.get("last_action_seq") != raw["reset_ack_seq"]
+                        or frame.get("reset_ack_seq") != raw["reset_ack_seq"]):
+                    raise RuntimeError("Invalid observation during reset wait")
+                previous_time = now
+                fp = frame["player"]
+                if fp.get("invuln") is False and fp.get("rolling") is False:
+                    if time.monotonic() >= deadline:
+                        raise RuntimeError("Timed out during reset wait")
+                    wait = now - float(raw["time"])
                     raw = self._request_reset(deadline)
                     break
             else:
-                raise RuntimeError("Timed out waiting for post-hit invulnerability to end")
+                raise RuntimeError(
+                    "Timed out waiting for post-hit invulnerability or rolling to end")
 
         p, room, shots = raw["player"], raw["room"], raw["projectiles"]
         if not (p.get("invuln") is False and p.get("rolling") is False

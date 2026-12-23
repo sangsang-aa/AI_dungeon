@@ -132,6 +132,9 @@ class Runner:
         entry: dict[str, Any] = {
             "type": "step", "tag": tag, "n": self.counter, "t": round(time.time(), 3),
             "action": [int(move), int(roll)],
+            "effective_move": info["effective_move"],
+            "roll_direction_locked": info["roll_direction_locked"],
+            "requested_seq": self.env.client.seq,
             "requested_roll": info.get("requested_roll"),
             "effective_roll": info.get("effective_roll"),
             "roll_disabled": info.get("roll_disabled"), "move_only": info.get("move_only"),
@@ -180,25 +183,20 @@ def scenario_basic(R: Runner) -> dict[str, Any]:
     r0 = R.reset("basic:reset")
     rows: list[dict[str, Any]] = []
     for _ in range(5):
-        rows.append(R.step("basic:move_right", 3, 0))
+        rows.append(R.step("basic:move_left", 7, 0))
     for _ in range(2):
         rows.append(R.step("basic:stop", 0, 0))
     rows.append(R.step("basic:press", 3, 1))
-    for _ in range(4):
-        rows.append(R.step("basic:hold", 3, 1))
-    # release and wait until landed
     for _ in range(20):
-        r = R.step("basic:release", 3, 0)
-        rows.append(r)
-        if not r.get("rolling") and rolling_started(rows):
+        rows.append(R.step("basic:hold", 3, 1))
+        if rolling_started(rows) and not rows[-1]["rolling"]:
             break
-        if r.get("terminated") or r.get("truncated"):
-            break
-    # a short settle, then press again with roll=1
-    rows.append(R.step("basic:settle", 3, 0))
-    rows.append(R.step("basic:press2", 3, 1))
-    for _ in range(8):
-        rows.append(R.step("basic:hold2_release", 3, 0))
+    # Hold across landing. Then release and roll back towards the centre.
+    for _ in range(2):
+        rows.append(R.step("basic:hold_landed", 3, 1))
+    rows.append(R.step("basic:release", 0, 0))
+    rows.append(R.step("basic:press2", 7, 1))
+    rows.extend(wait_landed(R, "basic:hold2_release", 7))
     landed_reset = R.reset("basic:reset_after_roll")
     return {"reset": r0, "steps": rows, "reset_after_roll": landed_reset}
 
@@ -217,6 +215,7 @@ def scenario_direction(R: Runner) -> dict[str, Any]:
                 break
             if rolling_started(rows) and not r.get("rolling"):
                 break
+        rows.append(R.step(f"dir:{name}:after", *follow))
         results[name] = {"reset": r0, "steps": rows}
     return results
 
@@ -322,27 +321,18 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
     steps = [r for r in rows if r.get("type") == "step"]
     resets = [r for r in rows if r.get("type") == "reset"]
 
-    def count_edges(seq):
-        edges = 0
-        prev = 0
-        for v in seq:
-            v = int(v or 0)
-            if v == 1 and prev == 0:
-                edges += 1
-            prev = v
-        return edges
-
-    roll = [int(r.get("action", [0, 0])[1]) for r in steps]
-    rolling = [bool(r.get("rolling")) for r in steps]
-    starts = sum(1 for a, b in zip([False] + rolling[:-1], rolling) if b and not a)
-    # per-step rising roll requests vs observed rises
-    untriggered = 0
-    for i, r in enumerate(steps):
-        prev_roll = steps[i - 1].get("action", [0, 0])[1] if i > 0 else 0
-        if r.get("action", [0, 0])[1] == 1 and int(prev_roll) == 0:
-            window = rolling[i:i + 3]
-            if not any(window):
-                untriggered += 1
+    edges = starts = untriggered = 0
+    pressed = rolling = False
+    for row in rows:
+        if row["type"] == "reset":
+            pressed = rolling = False
+            continue
+        edge = bool(row["effective_roll"]) and not pressed
+        start = row["rolling"] and not rolling
+        edges += int(edge)
+        starts += int(start)
+        untriggered += int(edge and not start)
+        pressed, rolling = bool(row["effective_roll"]), row["rolling"]
     dmg = [{"n": r.get("n"), "tag": r.get("tag"), "damage": r.get("damage_taken"),
             "hp": r.get("hp"), "game_time": r.get("game_time")}
            for r in steps if float(r.get("damage_taken", 0) or 0) > 0]
@@ -351,7 +341,7 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "steps": len(steps), "resets": len(resets), "reset_failures": sum(1 for r in resets if not r.get("ok")),
         "requested_roll_sum": sum(int(r.get("requested_roll") or 0) for r in steps),
         "effective_roll_sum": sum(int(r.get("effective_roll") or 0) for r in steps),
-        "roll_rising_edges": count_edges(roll),
+        "roll_rising_edges": edges,
         "observed_roll_starts": starts,
         "untriggered_requests": untriggered,
         "damage_events": dmg,
@@ -364,10 +354,83 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def verify(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Audit the recorded commands and observations independently of the live runner."""
+    def require(ok, label):
+        if not ok:
+            raise ValueError(f"ADR-135 verification failed: {label}")
+
+    stats = summarize(rows)
+    require(stats["reset_failures"] == 0 and stats["resets"] == 10, "reset or recovery")
+    require(stats["roll_rising_edges"] == stats["observed_roll_starts"] == 8
+            and not stats["untriggered_requests"], "roll count")
+    require(stats["fixed_all"] and stats["escape_all_zero"] and not stats["dt_clipped_steps"]
+            and stats["dt_le_0.2"] and stats["roll_disabled_all_false"]
+            and stats["move_only_all_false"], "arena, timing or switches")
+    prior = None
+    for row in rows:
+        tag = row["tag"]
+        require(row["enemy_count"] == len(row["enemies"]) == 3 and all(
+            e["guid"] == "01972dee89fc4404a5c408d50007dad5" for e in row["enemies"]), tag)
+        if row["type"] == "reset":
+            require(row["reset_ok"] and row["reset_ack_seq"] == row["last_action_seq"]
+                    and not row["rolling"] and not row["invuln"] and row["hp"] == 3
+                    and row["projectiles"] == 0 and row["info"]["dt"] == 0, tag)
+        else:
+            move, roll = row["action"]
+            require(prior is not None and 0 < row["dt"] <= DT_CAP and not row["terminated"]
+                    and not row["truncated"] and row["seq"] == prior["seq"] + 1
+                    and row["last_action_seq"] == row["requested_seq"] == prior["last_action_seq"] + 1
+                    and row["reset_ack_seq"] == prior["reset_ack_seq"], tag)
+            require(row["requested_roll"] == row["effective_roll"] == roll
+                    and row["roll_direction_locked"] == prior["rolling"]
+                    and row["effective_move"] == (prior["effective_move"] if prior["rolling"] else move),
+                    f"command {row['n']}")
+        prior = row
+
+    def group(prefix):
+        return [r for r in rows if r["tag"].startswith(prefix)]
+
+    basic = summarize(group("basic:"))
+    hold = group("basic:hold_landed")
+    require(len(hold) == 2 and all(r["effective_roll"] and not r["rolling"] for r in hold)
+            and basic["roll_rising_edges"] == basic["observed_roll_starts"] == 2
+            and not basic["untriggered_requests"], "hold across landing")
+    distances = {}
+    for name, move in (("follow_right", 3), ("follow_stop", 0), ("follow_left", 7)):
+        block = group(f"dir:{name}:")
+        start, press, *follow, landed, after = block
+        require(press["action"] == [3, 1] and press["rolling"] and follow
+                and all(r["action"] == [move, 0] for r in [*follow, landed, after])
+                and not landed["rolling"] and not after["roll_direction_locked"]
+                and after["effective_move"] == move and not after["rolling"]
+                and math.isclose(after["vx"], {3: 7., 0: 0., 7: -7.}[move], abs_tol=.01), name)
+        require(all(r["rolling"] and r["vx"] > 0 and r["effective_move"] == 3
+                    and r["hp"] == 3 and r["wall_clearance"] > 1 and r["nearest_enemy"] > 2
+                    for r in [press, *follow]), f"{name} trajectory")
+        distances[name] = round(follow[-1]["x"] - start["x"], 4)
+        require(distances[name] > 4, f"{name} displacement")
+    mid, = group("residue:mid_roll_reset")
+    landed, = group("residue2:landed_reset")
+    active = group("residue:roll")[-1]
+    end = group("residue2:release")[-1]
+    require(active["rolling"] and mid["info"]["reset_wait_s"] > 0
+            and mid["reset_ack_seq"] == active["last_action_seq"] + 2
+            and not end["rolling"] and landed["reset_ack_seq"] == end["last_action_seq"] + 1
+            and landed["info"]["reset_wait_s"] == 0, "reset timing")
+    return dict(rolling_delta_x=distances, mid_wait_s=mid["info"]["reset_wait_s"],
+                landed_wait_s=landed["info"]["reset_wait_s"], passed=True)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=None)
+    parser.add_argument("--verify", type=Path, help="Recheck a second-round session folder offline")
     args = parser.parse_args()
+    if args.verify:
+        with (args.verify / "session.jsonl").open(encoding="utf8") as f:
+            print(json.dumps(verify([json.loads(line) for line in f])))
+        return 0
     ts = datetime.now().strftime("%Y%m%d_%H%M%S")
     out_dir = args.out or (OUT_ROOT / ts)
     out_dir.mkdir(parents=True, exist_ok=False)
@@ -384,14 +447,13 @@ def main() -> int:
             "roll_steps_observed": sum(1 for r in basic["steps"] if r.get("rolling")),
         })
 
-        dir_start = len(R.rows)
         direction = scenario_direction(R)
         summary["direction"] = {}
         for name, block in direction.items():
             s = summarize([block["reset"]] + block["steps"])
             s["reset_ok"] = bool(block["reset"].get("ok"))
             s["roll_steps_observed"] = sum(1 for r in block["steps"] if r.get("rolling"))
-            rows = block["steps"]
+            rows = block["steps"][:-1]  # exclude the post-landing control
             # displacement from reset point to the last step
             if rows:
                 x0, y0 = float(block["reset"].get("x", 0)), float(block["reset"].get("y", 0))
@@ -404,6 +466,7 @@ def main() -> int:
                                        "vx": roll_rows[0].get("vx"), "vy": roll_rows[0].get("vy")}
                     s["roll_last"] = {"x": roll_rows[-1].get("x"), "y": roll_rows[-1].get("y"),
                                       "vx": roll_rows[-1].get("vx"), "vy": roll_rows[-1].get("vy")}
+                    s["rolling_delta_x"] = round(roll_rows[-1]["x"] - x0, 4)
                     vx_values = [float(r.get("vx") or 0) for r in roll_rows]
                     vy_values = [float(r.get("vy") or 0) for r in roll_rows]
                     s["roll_vx_minmax"] = [round(min(vx_values), 3), round(max(vx_values), 3)]
@@ -445,6 +508,7 @@ def main() -> int:
                 "reset_after_failure": (block.get("recovery") or {}).get("ok") if key == "mid_roll" else None,
             }
         summary["all"] = summarize(R.rows)
+        summary["verification"] = verify(R.rows)
         summary["finished"] = datetime.now().isoformat(timespec="seconds")
     except Exception as exc:
         summary["fatal"] = repr(exc)
