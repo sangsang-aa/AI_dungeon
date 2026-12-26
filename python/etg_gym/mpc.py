@@ -14,18 +14,33 @@ TIMES = np.arange(7, dtype="f") * DT
 OFFSETS = SPEED * (DIR[:, None, None, :] * np.minimum(TIMES, 2*DT)[None, None, :, None]
                    + DIR[None, :, None, :] * np.maximum(TIMES - 2*DT, 0)[None, None, :, None])
 WIDTH = 16
+# Pilot center extrema in this fixed room, also used by roll prediction.
+PILOT_LOW = np.array([1.438, 2.125])
+PILOT_HIGH = np.array([18.563, 19.375])
+WALL_BAND = 2.2 - (1 + RADIUS)
 
 
-def paths(raw):
+def validate_walk_bounds(version):
+    if type(version) is not int or version not in (0, 1):
+        raise ValueError("walk_bounds must be 0 (legacy) or 1 (Pilot 20x20)")
+
+
+def paths(raw, *, walk_bounds=0):
+    validate_walk_bounds(walk_bounds)
     room, p = raw["room"], raw["player"]
     if not room.get("fixed") or (room["dims_x"], room["dims_y"]) != (20, 20):
         raise ValueError("Requires the empty 20x20 fixed arena")
     pos = np.array([p["x"] - room["base_x"], p["y"] - room["base_y"]], dtype="f")
-    # 1-tile border with a player radius inset. Clip each leg independently.
-    lo, hi = 1 + RADIUS, 19 - RADIUS
+    # Preserve the float32 prediction grid and clip each leg independently.
+    if walk_bounds:
+        lo, hi = PILOT_LOW.astype("f"), PILOT_HIGH.astype("f")
+    else:
+        lo, hi = 1 + RADIUS, 19 - RADIUS
     turn = np.clip(pos + OFFSETS[:, :, 2:3], lo, hi)
     curve = np.clip(pos + OFFSETS, lo, hi)
     curve[:, :, 3:] = np.clip(turn + OFFSETS[:, :, 3:] - OFFSETS[:, :, 2:3], lo, hi)
+    if walk_bounds:
+        curve[:, :, 0] = pos
     return pos, curve
 
 
@@ -52,11 +67,12 @@ def threat_gaps(raw, curve):
             clearance(curve, room.get("enemies", []), base, .38))
 
 
-def stop_guard(raw):
+def stop_guard(raw, *, walk_bounds=0):
     """Return eligible movement directions only if stopping risks imminent contact."""
+    validate_walk_bounds(walk_bounds)
     if raw["player"]["invuln"]:
         return []
-    _, curve = paths(raw)
+    _, curve = paths(raw, walk_bounds=walk_bounds)
     gap = np.minimum(*threat_gaps(raw, curve))
     if gap[0, 0, :3].min() > 0:
         return []
@@ -64,16 +80,22 @@ def stop_guard(raw):
     return (np.flatnonzero(best > 0) + 1).tolist()
 
 
-def features(raw, previous, age, predictive=True):
+def features(raw, previous, age, predictive=True, *, walk_bounds=0):
     room, p = raw["room"], raw["player"]
-    pos, curve = paths(raw)
+    pos, curve = paths(raw, walk_bounds=walk_bounds)
     base = (room["base_x"], room["base_y"])
     bullets = raw["projectiles"]["items"]
     enemies = room.get("enemies", [])
     heading = DIR @ DIR[previous]
     same = np.arange(9) == previous
-    edge = np.minimum(curve, 20 - curve).min(axis=-1)
-    wall = np.clip((2.2-edge[:, :, 1:]) / 1.0, 0, 1).max(axis=-1)
+    if walk_bounds:
+        # Same effective width and slope on all four reachable edges.
+        future = curve[:, :, 1:]
+        margin = np.minimum(future - PILOT_LOW, PILOT_HIGH - future).min(axis=(-2, -1))
+        wall = np.clip(WALL_BAND - margin, 0, WALL_BAND).astype("f")
+    else:
+        edge = np.minimum(curve, 20 - curve).min(axis=-1)
+        wall = np.clip((2.2-edge[:, :, 1:]) / 1.0, 0, 1).max(axis=-1)
     risk = np.zeros((9, 5), dtype="f")
     if predictive:
         b, e = threat_gaps(raw, curve)

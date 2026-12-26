@@ -1,8 +1,52 @@
 # 操作手册（RUNBOOK）
 
 > 所有“怎么跑”的命令都放这里，避免每次让 AI 猜路径。
+> 验收流程和证据要求见[开发与实验规范](DEVELOPMENT.md)。确认脚本默认模式后再运行，ADR-136 实机脚本只有带 `--verify` 和已有证据目录才走离线复验。
 
 ---
+
+## ADR-135 翻滚观测复验
+
+在项目根目录打开 PowerShell。每个新会话先执行下面的路径设置，保证脚本能导入 `python/etg_gym`。这只影响当前会话，遇到 `ModuleNotFoundError: No module named 'etg_gym'` 时先检查工作目录和这一步。
+
+```powershell
+$env:PYTHONPATH = "$PWD\python;$env:PYTHONPATH"
+```
+
+以下命令默认离线复算，不连接游戏。原始记录保存在本机 `artifacts`。报告脚本依次接收新组、明确选向对照、第五轮历史组。缺文件先核对目录和 `setup.json`，保留旧证据。
+
+```powershell
+.\.venv\Scripts\python.exe -B -X utf8 -m unittest discover -s tests
+.\.venv\Scripts\python.exe -B -X utf8 scripts\adr135_coverage.py artifacts\adr135_landing\20261224_p01 --directed --landing
+.\.venv\Scripts\python.exe -B -X utf8 scripts\adr135_coverage.py artifacts\adr135_directed\20261224_p01 --directed
+.\.venv\Scripts\python.exe -B -X utf8 scripts\adr135_landing_report.py artifacts\adr135_landing\20261224_p01 artifacts\adr135_directed\20261224_p01 artifacts\adr135_coverage\20261224_pairs
+```
+
+第九轮两组短程实验在同一个已设置路径的会话中运行。第一条在内存复算 PPO，并与已保存的权重、Adam 和逐局记录逐项核对，成功时最后输出 `Verified 24 episodes`。第二条读取固定状态及真人留出集。两条均不连接游戏。
+
+```powershell
+.\.venv\Scripts\python.exe -B -X utf8 -u scripts\adr135_short.py artifacts\adr135_short\20261224_pair8
+.\.venv\Scripts\python.exe -B -X utf8 scripts\adr135_short_report.py artifacts\adr135_short\20261224_pair8 artifacts\adr135_landing\20261224_p01
+```
+
+需要重新训练时在第一条命令中使用全新输出目录并加 `--live`，每组 8 局训练及 4 局冻结评估。原目录仅用于复验或从完整记录恢复中断实验。切勿将短程对照权重作为正式模型部署。
+
+需要重新采样时，确认 Pilot 已进入种子 20261108 的三敌固定房，插件支持 `events.roll`，没有另一个 TCP 客户端。保留 `--directed --landing` 并用新目录。以下命令采 16 局，零更新。
+
+```powershell
+$out = "artifacts/adr135_landing/$(Get-Date -Format yyyyMMdd_HHmmss)"
+.\.venv\Scripts\python.exe -B -X utf8 -u scripts\adr135_coverage.py $out --directed --landing --live
+```
+
+断线后看插件日志中 `train=False paused=True owned=True`。手动暂停时先核实游戏界面。时钟跳变和回执跳号保留失败子目录，重新聚焦并等待稳定，使用原目录和相同参数恢复。完整死亡局和行为超限局保留。遇到起滚或方向不符时，核对前一帧滚动状态、按钮、实发方向和起滚编号，查清前不要跳过记录。
+
+ADR-136 阶段 1（红色霰弹枪第 4 敌）只读复验，不连接游戏：
+
+```powershell
+.\.venv\Scripts\python.exe -B -X utf8 scripts\adr136_red_shotgun_live.py --verify artifacts\adr136_red_shotgun\stage1_20261224_182926
+```
+
+阶段 1 实机采样需要游戏在固定房、BepInEx 配置 `RedShotgunEnemy = true`、已部署对应 DLL 且窗口前台空闲暂停，再运行 `scripts\adr136_red_shotgun_live.py`（新目录，自动检查配置/DLL/权重与失败隔离重试）。
 
 ## 1. 路径与版本
 
@@ -1308,3 +1352,541 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_deploy.ps1
 
 **实施故障（均已修复，失败日志保留不覆盖）**：首训 `U8CdM0` 因 v4 分支重置 `base_scalar_dim` 覆盖 K=8 乘数，obs_space 23 维 vs 数据 184 维（`mat1 128x4152 vs 3991x256`）；第二次自检把 stacked grid `shape[0]=steps` 误当通道；评估端 `--device auto` 经 `train_ppo.resolve_device()` 返回字符串使 `torch.load` 失败，已改用 `bc_train.resolve_device()`。修复后 smoke 11/11（`stage0_smoke_dimfix2.json`）、`eval_bc.py` 允许 v3/v4 历史窗口、维度一致性断言；unittest 18/18 回归。失败日志 `train_failed_dim_mismatch.log` / `train_failed_grid_check.log` / `eval_smoke_2ep_auto_failed.log`。
 
+
+## ADR-147 独立结算与冻结对照
+
+从仓库根目录执行。[任务单](../20-tasks/adr147-settlement.md)规定短测顺序与停止条件。以下命令均离线，复算需要本机保留 ADR-144 至 147 原始记录和初始化模型。最后一条只重演各组首局的试更新，不写模型。
+
+```powershell
+$env:PYTHONPATH = "$PWD\python;$PWD;$env:PYTHONPATH"
+$py = ".\.venv\Scripts\python.exe"
+$out = "artifacts/adr147_settlement/check_20261225_1941"
+$stamp = Get-Date -Format yyyyMMdd_HHmmss
+& $py -B -X utf8 -m unittest tests.test_adr147_settlement
+& $py -B -X utf8 scripts/adr147_settlement.py "$out/offline_$stamp.json"
+& $py -B -X utf8 scripts/adr147_advantage.py "$out/advantage_$stamp.json"
+& $py -B -X utf8 scripts/adr147_settlement.py "$out/paired" --verify
+```
+
+获准再实测时确认 8765 独占、插件哈希一致、游戏前台且处于插件持有的暂停。用 `& $py -B -X utf8 -u scripts/adr147_settlement.py "artifacts/adr147_settlement/paired_$stamp" --live` 创建新目录，四局均从 ADR-145 train16 启动，不续接前一局。单局允许一次已查明的时钟、回执跳号或读超时重采。该命令与 `roll_train.py` 的连续更新用途不同。
+
+## ADR-148 穿弹奖励回填
+
+需要本机 ADR-144 至 147 保留的原始证据。下列命令离线复算 37 局和四局冻结实测，在内存试算 17 对更新，输出文件须为新路径。判断口径见[报告](../30-reports/adr148-credit.md)。
+
+```powershell
+$env:PYTHONPATH = "$PWD\python;$PWD;$env:PYTHONPATH"
+$py = ".\.venv\Scripts\python.exe"
+$out = "artifacts/adr148_credit/check_$(Get-Date -Format yyyyMMdd_HHmmss)"
+New-Item -ItemType Directory -Path $out
+& $py -B -X utf8 -m unittest discover -s tests -t .
+& $py -B -X utf8 scripts/adr147_settlement.py artifacts/adr147_settlement/check_20261225_1941/paired --verify
+& $py -B -X utf8 -u scripts/adr148_credit.py "$out/result.json"
+```
+
+## ADR-149 实机配对短训复核
+
+在项目根目录用下列命令只读重演 16 局并另存固定帧诊断。程序重新执行单局 PPO 更新并与原参数、Adam、每局统计、进度和报告核对，不连接游戏。验收见[任务单](../20-tasks/adr149-paired.md)。
+
+```powershell
+$env:PYTHONPATH = "$PWD\python;$PWD;$env:PYTHONPATH"
+$py = ".\.venv\Scripts\python.exe"
+$out = "artifacts/adr149_paired/pair_20261225_2025"
+& $py -B -X utf8 -m unittest tests.test_adr149_paired tests.test_adr148_credit
+& $py -B -X utf8 -u scripts/adr149_paired.py "$out/run" --verify
+& $py -B -X utf8 scripts/adr149_probe.py "$out/run" "$out/probe_$(Get-Date -Format yyyyMMdd_HHmmss).json"
+```
+
+实机入口为 `scripts/adr149_paired.py ROOT --live`，必须使用新目录，固定从头运行，不会覆盖或续跑上次对照。等待重试需让游戏回到前台和插件持有暂停，检查 `failure.json` 与日志。
+
+## ADR-150 滚中受击复盘
+
+在项目根目录执行。只读 ADR-149 实机批次、历史初始权重和逐局检查点，不连接游戏。先生成原始时序与动作报告，再从首局标定弹速比并核对其他局。输出需在源目录之外。对照[报告](../30-reports/adr150-roll-risk.md)。
+
+```powershell
+$env:PYTHONPATH = "$PWD\python;$PWD;$env:PYTHONPATH"
+$py = ".\.venv\Scripts\python.exe"
+$source = "artifacts/adr149_paired/pair_20261225_2025/run"
+$dest = "artifacts/adr150_roll_risk/check_$(Get-Date -Format yyyyMMdd_HHmmss)"
+New-Item -ItemType Directory -Path $dest -ErrorAction Stop
+& $py -B -X utf8 -m unittest -v tests.test_adr150_roll_risk tests.test_adr149_paired tests.test_adr148_credit
+if ($LASTEXITCODE) { throw "Regression failed" }
+& $py -B -X utf8 scripts/adr150_roll_risk.py $source "$dest/report.json"
+if ($LASTEXITCODE) { throw "Roll replay failed" }
+& $py -B -X utf8 scripts/adr150_velocity.py $source "$dest/report.json" "$dest/velocity_final.json"
+if ($LASTEXITCODE) { throw "Velocity audit failed" }
+```
+
+预期 19 项测试通过、1696 次起滚，`summary.remaining.proposal` 为 `[30,38,1]`，依次为受击、无伤及无伤中有效穿弹触发预警的次数。
+
+## ADR-151 观测全链路复核
+
+需保留本机 ADR-135 至 ADR-149 相关原始回执及旧权重。脚本仅读取本地数据，输出到新目录。[数据选择与预期值](../30-reports/adr151-observation-audit.md)。
+
+```powershell
+$env:PYTHONPATH = "$PWD\python;$PWD;$env:PYTHONPATH"
+$py = ".\.venv\Scripts\python.exe"
+$src = "artifacts/adr149_paired/pair_20261225_2025/run"
+$dest = "artifacts/adr151_observation/check_$(Get-Date -Format yyyyMMdd_HHmmss)"
+New-Item -ItemType Directory -Path $dest -ErrorAction Stop
+& $py -B -X utf8 -m unittest -v tests.test_adr151_observation tests.test_adr150_roll_risk tests.test_adr149_paired tests.test_adr148_credit
+if ($LASTEXITCODE) { throw "Regression failed" }
+& $py -B -X utf8 scripts/adr151_physics.py $src "$dest/physics_clean.json"
+if ($LASTEXITCODE) { throw "Physics audit failed" }
+& $py -B -X utf8 scripts/adr151_observation.py $src "$dest/observation.json"
+if ($LASTEXITCODE) { throw "Observation audit failed" }
+& $py -B -X utf8 scripts/adr151_walls.py $src "$dest/walls.json"
+if ($LASTEXITCODE) { throw "Wall audit failed" }
+```
+
+预期 26 项测试通过，16 局重放一致，`stats.all.free` 中 frames、changed、mode_changes 分别为 21432、12146、449。墙边对照 improved 1222、worse 5。结果只证明旧轨迹可复算，不能据此放行新训练。
+
+## ADR-152 逐弹诊断复验
+
+只读复验以 [ADR-152 报告](../30-reports/adr152-projectile-probe.md)中的本地记录为输入。无需启动游戏。新输出必须位于原始 run 目录外，脚本拒绝覆盖。勿用 Python 优化模式。
+
+```powershell
+$env:PYTHONPATH = "$PWD\python;$PWD;$env:PYTHONPATH"
+$py = ".\.venv\Scripts\python.exe"
+$src = "artifacts/adr152_probe/check_20261226_0845/run"
+$dest = "artifacts/adr152_probe/recheck_$(Get-Date -Format yyyyMMdd_HHmmss)"
+New-Item -ItemType Directory -Path $dest -ErrorAction Stop
+& $py -B -X utf8 -m unittest -v tests.test_adr152_probe tests.test_adr151_observation tests.test_adr150_roll_risk tests.test_adr149_paired tests.test_adr148_credit
+if ($LASTEXITCODE) { throw "Regression failed" }
+& $py -B -X utf8 scripts/adr152_probe.py $src --verify
+if ($LASTEXITCODE) { throw "Replay failed" }
+& $py -B -X utf8 scripts/adr152_audit.py $src "$dest/audit_boxes.json"
+if ($LASTEXITCODE) { throw "Probe audit failed" }
+& $py -B -X utf8 scripts/adr151_observation.py artifacts/adr149_paired/pair_20261225_2025/run "$dest/old149.json"
+if ($LASTEXITCODE) { throw "Historical replay failed" }
+```
+
+预期 35 项测试、五组重放、旧 16 局复验通过。三组 old_effective / trial_effective 分别为 7/7、12/6、3/2。原记录来自 `adr152_probe.py <新目录> --live <组名>`，依次 legacy、kin、red、mixed、off。该选项会连接并重置实机，复验不用它。实机重采前需核对固定房、前台、部署与构建哈希。仅重置时传 `shot_probe=1` 开启，省略该字段的重置会关闭。不要用诊断版 DLL 绕过旧训练版本检查。
+
+## ADR-153 逐弹速度复验
+
+以下在仓库根目录的新 PowerShell 会话执行，仅读本地记录。C# 测试单独加载源码和替身，不引用游戏 DLL。先保留 ADR-152、153 两个原始 run 目录。旧版 ADR-149 兼容检查沿用上一节的 adr151_observation.py 命令。
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$env:PYTHONPATH = "$PWD\python;$PWD;$env:PYTHONPATH"
+$py = ".\.venv\Scripts\python.exe"
+$src = "artifacts/adr152_probe/check_20261226_0845/run"
+$live = "artifacts/adr153_velocity/check_20261226_0906/run"
+$dest = "artifacts/adr153_velocity/recheck_$(Get-Date -Format yyyyMMdd_HHmmss)"
+New-Item -ItemType Directory -Path $dest -ErrorAction Stop
+Add-Type -Path (Resolve-Path 'game/EtgGym/ShotVelocity.cs','tests/ShotVelocityTests.cs').Path
+[EtgGym.ShotVelocityTests]::Run()
+& $py -B -X utf8 -m unittest -v tests.test_adr153_velocity tests.test_adr152_probe tests.test_adr151_observation tests.test_adr150_roll_risk tests.test_adr149_paired tests.test_adr148_credit
+if ($LASTEXITCODE) { throw "Regression failed" }
+& $py -B -X utf8 scripts/adr153_velocity.py $src --historical "$dest/historical_final.json"
+if ($LASTEXITCODE) { throw "Historical simulation failed" }
+& $py -B -X utf8 scripts/adr153_velocity.py $live --verify "$dest/verified.json"
+if ($LASTEXITCODE) { throw "Live replay failed" }
+& $py -B -X utf8 scripts/adr153_idle.py $src "$dest/historical_final.json" "$dest/idle_old_final.json"
+if ($LASTEXITCODE) { throw "Historical idle audit failed" }
+& $py -B -X utf8 scripts/adr153_idle.py $live "$dest/verified.json" "$dest/idle_live_final.json"
+if ($LASTEXITCODE) { throw "Live idle audit failed" }
+```
+
+预期历史三组有效次数 7/6/2，新实机 2/3/2，普通弹历史输入零变化。新实机双红的 box_six.script_wire.p50 约 0.033 格。见[结果和版本说明](../30-reports/adr153-velocity.md)。
+
+仅需重采时使用 `scripts/adr153_velocity.py <新目录> --live <组名>`。先确认部署与构建一致、固定种子 Pilot 房、无其他 TCP 客户端、插件持有暂停且前台稳定。新建房尚未由插件暂停时，可用 `make_roll_env(shot_velocity=1, roster=0, bullet_geometry=True)` 做一次干净 reset，在 finally 中 close，检查断开后 owned=True。依次 legacy、kin、red、mixed、off，完成一组便回放一组。该命令会重置实机，退出码非零时保留现场并按任务单处理。不得用它启动正式训练。
+
+## ADR-154 步行边界复验
+
+在仓库根目录运行，仅读取本机已有记录，不连接游戏。[回放脚本](../../scripts/adr154_walk.py)的 ROOTS 指定 ADR-147、149、153 的原始目录。保留这三组完整记录，用新目录接收结果。不要以优化模式运行，脚本依赖断言校验。
+
+```powershell
+$env:PYTHONPATH="$PWD\python;$PWD;$env:PYTHONPATH"
+$py=".\.venv\Scripts\python.exe"
+$dir="artifacts/adr154_walk/recheck_$(Get-Date -Format yyyyMMdd_HHmmss)"
+New-Item -ItemType Directory -Path $dir -ErrorAction Stop
+& $py -B -X utf8 -m unittest -v tests.test_adr154_walk tests.test_mpc tests.test_adr151_observation tests.test_adr153_velocity
+if ($LASTEXITCODE) { throw "Regression failed" }
+foreach ($group in @('147','149','153')) {
+    & $py -B -X utf8 -u scripts/adr154_walk.py $group "$dir/$group.json"
+    if ($LASTEXITCODE) { throw "Replay failed for $group" }
+}
+& $py -B -X utf8 scripts/adr154_margin.py "$dir/margin.json"
+if ($LASTEXITCODE) { throw "Margin check failed" }
+& $py -B -X utf8 -m unittest discover -s tests -v
+if ($LASTEXITCODE) { throw "Full regression failed" }
+```
+
+本次基准为针对性 25 项和全量 420 项通过，三组分别输出 PASS，帧数依次为 8139、37790、621。与[报告](../30-reports/adr154-walk.md)对照受影响同向步行的误差和退化样本，ADR-147 应为 269 例改善、0 例退化，ADR-149 为 1222 例改善、5 例退化。margin.json 中四侧新版代价均约 0.85。出现差异先核对 sources 和 scripts 的 SHA-256，再检查记录、动作和版本，保留首个不同的回执。
+
+## ADR-155 翻滚后半程复验
+
+在项目根目录离线运行。需要 ADR-147、149、152、153 的完整本机记录，以及 ADR-150 的 report.json、velocity_final.json，ADR-153 的 historical_final.json 和 ADR-154 的三份最终回放哈希。具体路径见[脚本](../../scripts/adr155_tail.py)和[上轮输入清单](../../scripts/adr154_walk.py)。本次不会启动游戏或训练。
+
+```powershell
+$env:PYTHONPATH="$PWD\python;$PWD;$env:PYTHONPATH"
+$py=".\.venv\Scripts\python.exe"
+$dir="artifacts/adr155_tail/recheck_$(Get-Date -Format yyyyMMdd_HHmmss)"
+New-Item -ItemType Directory -Path $dir -ErrorAction Stop
+& $py -B -X utf8 -m unittest -v tests.test_adr155_tail tests.test_adr150_roll_risk tests.test_adr153_velocity tests.test_adr154_walk *> "$dir/targeted.log"
+if ($LASTEXITCODE) { throw "Check targeted.log" }
+& $py -B -X utf8 -u scripts/adr155_tail.py "$dir/expanded.json" *> "$dir/expanded.log"
+if ($LASTEXITCODE) { throw "Check expanded.log" }
+$data = Get-Content "$dir/expanded.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+$data.summary.PSObject.Properties | ForEach-Object {
+    [PSCustomObject]@{Group=$_.Name; Rolls=$_.Value.n; Hits=$_.Value.warnings.hit.n; Late=$_.Value.warnings.hit.late}
+}
+& $py -B -X utf8 -m unittest discover -s tests -v *> "$dir/full.log"
+if ($LASTEXITCODE) { throw "Check full.log" }
+```
+
+校验 `calibration/train/frozen/check147/wire153/virtual152` 各有 135、1319、242、412、18、35 次起滚。Hits 含落地同帧受伤，不含起滚同帧和落地之后的伤害。Late 是 0.40–0.722 秒弹道预警覆盖的受伤次数，依次为 2、20、5、11、0、0。按[报告](../30-reports/adr155-tail.md)检查接触和有效穿弹反例，尤其注意同一受伤回执可能属于两次起滚的观察窗。
+
+## ADR-156 翻滚观测复验
+
+在项目根目录离线运行。需要 ADR-147、149、152、153 的原始记录、ADR-153 的 historical_final.json、ADR-154 的三组回放结果和 ADR-155 的 expanded.json，目录见[回放脚本](../../scripts/adr156_window.py)。不需要启动游戏。使用新输出目录，保留 Python 断言。
+
+```powershell
+$env:PYTHONPATH="$PWD\python;$PWD;$env:PYTHONPATH"
+$py=".\.venv\Scripts\python.exe"
+$dir="artifacts/adr156_window/recheck_$(Get-Date -Format yyyyMMdd_HHmmss)"
+New-Item -ItemType Directory -Path $dir -ErrorAction Stop
+& $py -B -X utf8 -m unittest -v tests.test_adr156_window tests.test_adr155_tail tests.test_adr154_walk tests.test_adr153_velocity tests.test_adr144_native_bullet.BulletRollFeatureTests *> "$dir/targeted.log"
+if ($LASTEXITCODE) { throw "Check targeted.log" }
+foreach ($group in @('153','152','147','149')) {
+    & $py -B -X utf8 -u scripts/adr156_window.py $group "$dir/$group.json" *> "$dir/$group.log"
+    if ($LASTEXITCODE) { throw "Check $group.log" }
+}
+& $py -B -X utf8 scripts/adr156_probe.py $dir
+if ($LASTEXITCODE) { throw "Check probe replay" }
+& $py -B -X utf8 scripts/adr156_misses.py $dir
+if ($LASTEXITCODE) { throw "Check historical column 68" }
+& $py -B -X utf8 -m unittest discover -s tests -v *> "$dir/full.log"
+if ($LASTEXITCODE) { throw "Check full.log" }
+```
+
+按上面顺序，四批独立记录分别有 18、35、412、1696 次起滚。152.json 的 episodes 同时保留旧弹速和重算弹速，同一批不重复计入局数。probe.json 的 virtual152、wire153 应分别核对到 15、7 次有效穿弹的相同子弹编号。两轮测试基准为 36 和 439 项通过。对照[结果表](../30-reports/adr156-window.md)时区分动作前的原始观测与只用于比较的速度校正值。
+
+环境选择 `make_roll_env(bullet_geometry=True, roll_window=1)`，默认 `roll_window=0`。逐弹速度和步行边界开关独立，均需要另行显式启用。此处仅说明环境参数，不改训练预设。
+
+## ADR-157 穿弹奖励时序复验
+
+在仓库根目录执行。依赖 ADR-147、149 完整历史动作，ADR-152、153 的通信与原始汇总，ADR-153 historical_final.json 和 ADR-156 的 147.json、149.json、probe.json、misses.json。仅读取本机文件，无需游戏。使用新输出目录。
+
+```powershell
+$env:PYTHONPATH="$PWD\python;$PWD;$env:PYTHONPATH"
+$py=".\.venv\Scripts\python.exe"
+$dir="artifacts/adr157_timing/recheck_$(Get-Date -Format yyyyMMdd_HHmmss)"
+New-Item -ItemType Directory -Path $dir -ErrorAction Stop
+& $py -B -X utf8 -m unittest -v tests.test_adr157_timing tests.test_adr156_window tests.test_adr155_tail tests.test_adr146_cross_potential.Adr146FormulaTests *> "$dir/targeted.log"
+if ($LASTEXITCODE) { throw "Check targeted.log" }
+& $py -B -X utf8 -u scripts/adr157_timing.py "$dir/final.json" *> "$dir/final.log"
+if ($LASTEXITCODE) { throw "Check final.log" }
+& $py -B -X utf8 -m unittest discover -s tests -v *> "$dir/full.log"
+if ($LASTEXITCODE) { throw "Check full.log" }
+```
+
+[报告](../30-reports/adr157-timing.md)按实付和离线试算分列。final.json 的 summary 各组 all.n 依次为 147 组 412、149 组 1454、frozen 组 242、original152 和 virtual152 各 35、wire153 组 18。两组 152 为同动作不同速度。147 与 149 的 all.post_count 合计 15，all.pre_count 合计 20，effective.post_count 和 effective.pre_count 均合计 8。诊断和冻结组的 score 金额须为零。检查空滚候选时另读 idle_clean_cross，核对实际扣分看 idle_count。
+
+## ADR-158 潜力分三组复验
+
+仓库根目录执行。保留 ADR-157 原始 final.json 和 ADR-147、149 的历史轨迹及元数据。脚本校验输入、ADR-157 原源码和旧预设，不需要连接游戏。源码有变时应先查清差异，保留原始证据。
+
+```powershell
+$env:PYTHONPATH="$PWD\python;$PWD;$env:PYTHONPATH"
+$py=".\.venv\Scripts\python.exe"
+$dir="artifacts/adr158_potential/recheck_$(Get-Date -Format yyyyMMdd_HHmmss)"
+New-Item -ItemType Directory -Path $dir -ErrorAction Stop
+& $py -B -X utf8 -m unittest -v tests.test_adr158_potential tests.test_adr157_timing tests.test_adr148_credit tests.test_adr147_settlement *> "$dir/targeted.log"
+if ($LASTEXITCODE) { throw "Check targeted.log" }
+& $py -B -X utf8 -u scripts/adr158_potential.py "$dir/final.json" *> "$dir/final.log"
+if ($LASTEXITCODE) { throw "Check final.log" }
+& $py -B -X utf8 -m unittest discover -s tests -v *> "$dir/full.log"
+if ($LASTEXITCODE) { throw "Check full.log" }
+```
+
+[报告](../30-reports/adr158-potential.md)对应 final.json 的 summary.training。all 下 A、B、C 的 paid 分别为 15、0、8，missed 下为 5、0、0。检查逐笔归属可读 rolls 下的 147 或 149，按 name 与 step 定位。receipt 是到账步，at 是缓冲计入步，own 是本笔对本滚优势的贡献，origins 列出其他潜力分来源。冻结局单列。
+
+## ADR-159 方向偏好与计数复验
+
+仓库根目录执行，保留 ADR-158 final.json、ADR-111 清洗 BC、ADR-144/145 末次、ADR-146 前 13 局和 ADR-147/149 的轨迹、元数据与原有权重。只读取本机记录，使用 CPU 和离线 Wire，不需要游戏。
+
+```powershell
+$env:PYTHONPATH="$PWD\python;$PWD;$env:PYTHONPATH"
+$py=".\.venv\Scripts\python.exe"
+$dir="artifacts/adr159_exploration/recheck_$(Get-Date -Format yyyyMMdd_HHmmss)"
+New-Item -ItemType Directory -Path $dir -ErrorAction Stop
+& $py -B -X utf8 -m unittest -v tests.test_adr159_exploration tests.test_adr158_potential tests.test_adr146_direction_credit tests.test_adr157_timing *> "$dir/targeted.log"
+if ($LASTEXITCODE) { throw "Check targeted.log" }
+& $py -B -X utf8 -u scripts/adr159_exploration.py "$dir/final.json" *> "$dir/final.log"
+if ($LASTEXITCODE) { throw "Check final.log" }
+& $py -B -X utf8 -m unittest discover -s tests -v *> "$dir/full.log"
+if ($LASTEXITCODE) { throw "Check full.log" }
+```
+
+[报告](../30-reports/adr159-exploration.md)中两批样本的统计在 summary.146 和 summary.147_149。检查 actual.opportunity.n 分别为 409、495。fixed.ADR149_launch.opportunity 中 original.candidate.move 和 history.original.candidate.move 在第二批约为 0.02728、0.07116。counts.coarse.rare 中 n=616、sampled=1。frames 中的 step 对应已执行动作行号，输入是前一行。所有文件哈希均以仓库根目录为基准。
+
+## ADR-160 翻滚方向拆分复验
+
+仓库根目录执行。需要 ADR-159 的 final.json 和其 sources 对应的本机文件。只做 CPU 推理和测试，不需要游戏。脚本按原哈希检查轨迹、权重和上游源码。
+
+```powershell
+$env:PYTHONPATH="$PWD\python;$PWD;$env:PYTHONPATH"
+$py=".\.venv\Scripts\python.exe"
+$dir="artifacts/adr160_split/recheck_$(Get-Date -Format yyyyMMdd_HHmmss)"
+New-Item -ItemType Directory -Path $dir -ErrorAction Stop
+& $py -B -X utf8 -m unittest -v tests.test_adr159_exploration tests.test_adr160_split tests.test_adr146_direction_credit tests.test_adr157_timing *> "$dir/targeted.log"
+if ($LASTEXITCODE) { throw "Check targeted.log" }
+& $py -B -X utf8 -u scripts/adr160_split.py "$dir/final.json" *> "$dir/final.log"
+if ($LASTEXITCODE) { throw "Check final.log" }
+& $py -B -X utf8 -m unittest discover -s tests -v *> "$dir/full.log"
+if ($LASTEXITCODE) { throw "Check full.log" }
+```
+
+[报告](../30-reports/adr160-split.md)对应 final.json。episodes 逐局记录 error、锁定数和汇总。summary.147_149.historical.turn 的 original、mix25、uniform 共用 377 个需转向机会帧，roll 相同，candidate 分别约 0.00323、0.01234、0.03969。另查 summary.147_149.fixed.ADR149_raw.all 的 det_roll 为 245、146、0。effective 只列出第二批实际有效动作原方向的概率，不代表反事实成功率。
+
+## ADR-161 翻滚方向修正复验
+
+仓库根目录执行。依赖 ADR-160 的 final.json 和其中 sources、scripts 所列本机文件。CPU 离线推理，样本仅用于验证。合成动作的梯度测试不写回权重。
+
+```powershell
+$env:PYTHONPATH="$PWD\python;$PWD;$env:PYTHONPATH"
+$py=".\.venv\Scripts\python.exe"
+$dir="artifacts/adr161_residual/recheck_$(Get-Date -Format yyyyMMdd_HHmmss)"
+New-Item -ItemType Directory -Path $dir -ErrorAction Stop
+& $py -B -X utf8 -m unittest -v tests.test_adr161_residual tests.test_adr159_exploration tests.test_adr160_split tests.test_adr146_direction_credit tests.test_adr157_timing *> "$dir/targeted.log"
+if ($LASTEXITCODE) { throw "Check targeted.log" }
+& $py -B -X utf8 -u scripts/adr161_residual.py "$dir/final.json" *> "$dir/final.log"
+if ($LASTEXITCODE) { throw "Check final.log" }
+& $py -B -X utf8 -m unittest discover -s tests -v *> "$dir/full.log"
+if ($LASTEXITCODE) { throw "Check full.log" }
+```
+
+[报告](../30-reports/adr161-residual.md)用 summary.147_149.historical.turn 比较需转向的 377 帧，original、raw、t15、t20 的 candidate 约为 0.00323、0.00686、0.01185、0.01643。补充组 local15 在 quiet 与原分布一致。episodes 内含采样复核、逐帧梯度和触发计数。fixed.ADR149_raw 用于核对无锐化的确定性选择。
+
+## ADR-162 空滚扣罚复验
+
+离线读取 ADR-157 终版与原始轨迹。保留历史配置和证据，使用新目录。
+
+```powershell
+$env:PYTHONPATH="$PWD\python;$PWD;$env:PYTHONPATH"
+$py=".\.venv\Scripts\python.exe"
+$dir="artifacts/adr162_idle/recheck_$(Get-Date -Format yyyyMMdd_HHmmss)"
+New-Item -ItemType Directory -Path $dir -ErrorAction Stop
+& $py -B -X utf8 -m unittest -v tests.test_adr162_idle tests.test_adr157_timing tests.test_adr158_potential tests.test_adr147_settlement *> "$dir/targeted.log"
+if ($LASTEXITCODE) { throw "Check targeted.log" }
+& $py -B -X utf8 -u scripts/adr162_idle.py "$dir/final.json" *> "$dir/final.log"
+if ($LASTEXITCODE) { throw "Check final.log" }
+& $py -B -X utf8 -m unittest discover -s tests -v *> "$dir/full.log"
+if ($LASTEXITCODE) { throw "Check full.log" }
+Get-FileHash "$dir/final.json" -Algorithm SHA256
+```
+
+核对[报告](../30-reports/adr162-idle.md)。summary.training.all.arms 中 A、B、C 的净扣次数分别为 1642、1632、1636。C_due.next 为 0.0045125，C.next 为零。rolls.149 中 due/train06 第 856 和 867 步可查跨滚退款。probes 按速度版本分开，不能重复计入 original152。
+
+## ADR-163 独立翻滚方向复验
+
+仅离线，保留 ADR-153 的三局实机通信和 ADR-161 终版依赖。不要对旧训练命令添加新 DLL 白名单。
+
+```powershell
+$env:PYTHONPATH="$PWD\python;$PWD;$env:PYTHONPATH"
+$py=".\.venv\Scripts\python.exe"
+$dir="artifacts/adr163_direction/recheck_$(Get-Date -Format yyyyMMdd_HHmmss)"
+New-Item -ItemType Directory -Path $dir -ErrorAction Stop
+& $py -B -X utf8 -m unittest -v tests.test_adr163_direction tests.test_adr161_residual tests.test_adr160_split tests.test_adr156_window tests.test_adr154_walk tests.test_adr153_velocity *> "$dir/targeted.log"
+if ($LASTEXITCODE) { throw "Check targeted.log" }
+& $py -B -X utf8 -u scripts/adr163_direction.py "$dir/final.json" *> "$dir/final.log"
+if ($LASTEXITCODE) { throw "Check final.log" }
+& $py -B -X utf8 -m unittest discover -s tests -v *> "$dir/full_final.log"
+if ($LASTEXITCODE) { throw "Check full_final.log" }
+Get-FileHash "$dir/final.json" -Algorithm SHA256
+```
+
+对照[报告](../30-reports/adr163-direction.md)中第二批需转向 377 帧。在 summary.147_149.turn.distance 查 candidate 约 0.07168，conditional 约 0.309，path_near 约 0.00125。用 transition 单独核对过渡段。probe 内应有 621 帧、18 次起滚、7 次有效，仅作脚本诊断。
+
+## ADR-164 整局方向更新复验
+
+仅用合成客户端，不开 TCP。脚本读取本机 ADR-153 插件文件核对摘要，使用现有 ADR-149 权重初始化。不要把合成检查点接入实机。
+
+```powershell
+$env:PYTHONPATH="$PWD\python;$PWD;$env:PYTHONPATH"
+$py=".\.venv\Scripts\python.exe"
+$dir="artifacts/adr164_loop/recheck_$(Get-Date -Format yyyyMMdd_HHmmss)"
+New-Item -ItemType Directory -Path $dir -ErrorAction Stop
+& $py -B -X utf8 -m unittest -v tests.test_adr164_loop tests.test_adr163_direction tests.test_adr161_residual tests.test_adr147_settlement tests.test_adr148_credit *> "$dir/targeted.log"
+if ($LASTEXITCODE) { throw "Check targeted.log" }
+& $py -B -X utf8 -u scripts/adr164_loop.py "$dir/run" *> "$dir/run.log"
+if ($LASTEXITCODE) { throw "Check run.log" }
+& $py -B -X utf8 scripts/adr164_gate.py "$dir/run" *> "$dir/gate.log"
+if ($LASTEXITCODE) { throw "Check gate.log" }
+& $py -B -X utf8 -m unittest discover -s tests -v *> "$dir/full.log"
+if ($LASTEXITCODE) { throw "Check full.log" }
+```
+
+见[报告](../30-reports/adr164-loop.md)。run/final.json 两组 resumed_identically 为 true，评估无更新，clock、timeout、version 均拒绝。run/gate.json 的 groups.turn 应有 377 帧，其中 blocked 288，feasible 89。合成画面不得当成游戏验收。
+
+## ADR-165 独立翻滚门控复验
+
+从仓库根目录执行。只读本机 DLL、ADR-149 权重、ADR-159 诊断与源轨迹、ADR-164 repeat 摘要。更新只来自合成客户端的新动作。旧版 ADR-164 检查点因源码摘要不同不能直接恢复，冻结组会重新从初始权重复算。
+
+```powershell
+$env:PYTHONPATH="$PWD\python;$PWD;$env:PYTHONPATH"
+$py=".\.venv\Scripts\python.exe"
+$dir="artifacts/adr165_gate/recheck_$(Get-Date -Format yyyyMMdd_HHmmss)"
+New-Item -ItemType Directory -Path $dir -ErrorAction Stop
+& $py -B -X utf8 -m unittest -v tests.test_adr165_gate tests.test_adr164_loop tests.test_adr163_direction tests.test_adr161_residual tests.test_adr147_settlement tests.test_adr148_credit *> "$dir/targeted.log"
+if ($LASTEXITCODE) { throw "Check targeted.log" }
+& $py -B -X utf8 -u scripts/adr165_gate.py "$dir/final" *> "$dir/final.log"
+if ($LASTEXITCODE) { throw "Check final.log" }
+& $py -B -X utf8 -m unittest discover -s tests -v *> "$dir/full.log"
+if ($LASTEXITCODE) { throw "Check full.log" }
+```
+
+按[报告](../30-reports/adr165-gate.md)检查 final/final.json 中 arms 的四组恢复结果与评估。diagnostics.turn.candidate_ceiling 应为 4，diagnostics.quiet.shifts 的三档选滚分别为 205、1308、5402。请勿把合成结果或人为平移量直接用于游戏。
+
+## ADR-166 双红实机冻结复验
+
+从仓库根目录执行。只读既有记录，核对本机插件和初始权重摘要，离线重放不打开连接。原四局覆盖不足的退出码应与完整复算和末尾错误同时核对。补测单独运行，不覆盖原结果。
+
+```powershell
+$env:PYTHONPATH="$PWD\python;$PWD;$env:PYTHONPATH"
+$py=".\.venv\Scripts\python.exe"
+$dir="artifacts/adr166_frozen/check_20261226_1422"
+& $py -B -X utf8 -m unittest -v tests.test_adr166_frozen tests.test_adr165_gate tests.test_adr164_loop tests.test_adr163_direction tests.test_adr161_residual tests.test_adr147_settlement tests.test_adr148_credit
+if ($LASTEXITCODE) { throw "Targeted tests failed" }
+& $py -B -X utf8 "$dir/verify_prefix.py" "$dir/run/original"
+if ($LASTEXITCODE) { throw "Rejection mismatch" }
+$check = & $py -B -X utf8 -u scripts/adr166_frozen.py "$dir/retry1" --verify 2>&1
+$code = $LASTEXITCODE
+$check
+if ($code -ne 1 -or "$($check[-1])" -notmatch "ValueError: Incomplete behavioral coverage" -or
+    @($check | Where-Object { "$_" -match "^(original|distance|det|sample) " }).Count -ne 4) { throw "Unexpected primary result" }
+& $py -B -X utf8 scripts/adr166_coverage.py "$dir/extra" --verify
+if ($LASTEXITCODE) { throw "Supplement failed" }
+& $py -B -X utf8 -m unittest discover -s tests -v
+if ($LASTEXITCODE) { throw "Full tests failed" }
+```
+
+已完成的采集命令为 `scripts/adr166_frozen.py <全新目录> --live` 和 `scripts/adr166_coverage.py <另一个全新目录> --live <种子>`，补测种子依次为 16604、16605、16606。前者的训练采样只用于核验，不执行更新。复验旧结果无需再采。参阅[报告](../30-reports/adr166-frozen.md)核对触发步骤及实际付分。
+
+## ADR-167 小批 PPO 复验
+
+从仓库根目录执行。复验不连接游戏，逐组从 ADR-149 回填末次权重和零增量开始，核对采集时的完整配置和原位置。脚本还会核验本机 DLL 摘要。只在临时副本上复算已接纳局的 PPO 更新，与保存的模型和 Adam 状态逐项核对。不要将其他轨迹放入 run 目录。
+
+```powershell
+$env:PYTHONPATH="$PWD\python;$PWD;$env:PYTHONPATH"
+$py=".\.venv\Scripts\python.exe"
+$dir="artifacts/adr167_pilot/check_20261226_1445"
+& $py -B -X utf8 -m unittest -v tests.test_adr167_pilot tests.test_adr166_frozen tests.test_adr165_gate tests.test_adr164_loop tests.test_adr163_direction tests.test_adr161_residual tests.test_adr147_settlement tests.test_adr148_credit
+if ($LASTEXITCODE) { throw "Targeted tests failed" }
+& $py -B -X utf8 -u scripts/adr167_pilot.py "$dir/run" --verify
+if ($LASTEXITCODE) { throw "Pilot verification failed" }
+$again="$dir/report_$(Get-Date -Format yyyyMMdd_HHmmss).json"
+& $py -B -X utf8 scripts/adr167_report.py "$dir/run" $again
+if ($LASTEXITCODE) { throw "Read-only analysis failed" }
+if ((Get-FileHash $again).Hash -ne (Get-FileHash "$dir/report.json").Hash) { throw "Report mismatch" }
+& $py -B -X utf8 -m unittest discover -s tests -v
+if ($LASTEXITCODE) { throw "Full tests failed" }
+```
+
+[任务单](../20-tasks/adr167-pilot.md)规定了运行顺序与预检。实采用 `scripts/adr167_pilot.py <全新目录> --live`，会控制已运行的游戏并更新独立检查点。只有同一实验中断且已查明原因时才对原目录用 `--resume`，它逐局验证前缀，跳过已通过的更新。已完成的实验不得续写。复验和查看结果均不需要实采。
+
+## ADR-168 方向偏好复验
+
+仓库根目录执行，保留 ADR-166、167 原始证据、权重及对应 DLL 供摘要检查。只读推理，无需启动游戏。[报告](../30-reports/adr168-prior.md)记录具体判据和结果。
+
+```powershell
+$env:PYTHONPATH="$PWD\python;$PWD;$env:PYTHONPATH"
+$py=".\.venv\Scripts\python.exe"
+$dir="artifacts/adr168_prior/check_20261226"
+& $py -B -X utf8 -m unittest -v tests.test_adr168_prior tests.test_adr167_pilot tests.test_adr165_gate tests.test_adr160_split
+if ($LASTEXITCODE) { throw "Tests failed" }
+$again="$dir/verify_$(Get-Date -Format yyyyMMdd_HHmmss).json"
+& $py -B -X utf8 scripts/adr168_prior.py $again
+if ($LASTEXITCODE) { throw "Analysis failed" }
+if ((Get-FileHash $again).Hash -ne (Get-FileHash "$dir/report.json").Hash) { throw "Report mismatch" }
+```
+
+## ADR-169 方向分差复验
+
+保留 ADR-166 至 168 本地证据及对应 DLL 与初始权重。离线运行，无需启动游戏。[报告](../30-reports/adr169-margin.md)说明分差定义与对照画面。
+
+```powershell
+$env:PYTHONPATH="$PWD\python;$PWD;$env:PYTHONPATH"
+$py=".\.venv\Scripts\python.exe"
+$dir="artifacts/adr169_margin/check_20261226"
+& $py -B -X utf8 -m unittest -v tests.test_adr169_margin tests.test_adr168_prior tests.test_adr167_pilot tests.test_adr165_gate tests.test_adr160_split
+if ($LASTEXITCODE) { throw "Tests failed" }
+$again="$dir/verify_$(Get-Date -Format yyyyMMdd_HHmmss).json"
+& $py -B -X utf8 scripts/adr169_margin.py $again
+if ($LASTEXITCODE) { throw "Analysis failed" }
+if ((Get-FileHash $again).Hash -ne (Get-FileHash "$dir/report.json").Hash) { throw "Report mismatch" }
+```
+
+## ADR-170 权重与位置复验
+
+保留 ADR-166 至 169 原始证据及对应初始模型和 DLL。在仓库根目录运行，无需启动游戏。[报告](../30-reports/adr170-weight.md)区分首轮及探索性追加。下列命令使用新文件名，避免覆盖旧证据。
+
+```powershell
+$env:PYTHONPATH="$PWD\python;$PWD;$env:PYTHONPATH"
+$py=".\.venv\Scripts\python.exe"
+$dir="artifacts/adr170_weight/check_20261226"
+& $py -B -X utf8 -m unittest -v tests.test_adr170_weight tests.test_adr169_margin tests.test_adr168_prior tests.test_adr167_pilot tests.test_adr165_gate tests.test_adr160_split
+if ($LASTEXITCODE) { throw "Tests failed" }
+$again="$dir/verify_$(Get-Date -Format yyyyMMdd_HHmmss)"
+& $py -B -X utf8 scripts/adr170_weight.py "$again.json"
+if ($LASTEXITCODE -or (Get-FileHash "$again.json").Hash -ne (Get-FileHash "$dir/report.json").Hash) { throw "Weight mismatch" }
+& $py -B -X utf8 scripts/adr170_window.py "$again.json" "$again-window.json"
+if ($LASTEXITCODE -or (Get-FileHash "$again-window.json").Hash -ne (Get-FileHash "$dir/window.json").Hash) { throw "Window mismatch" }
+```
+
+## ADR-171 时机与方向复验
+
+在仓库根目录运行，使用原检查点、ADR-166 至 170 证据与对应初始权重和 DLL。无需连接游戏。计划见[任务单](../20-tasks/adr171-split.md)。只读复验不使用 --live 或 --resume。
+
+```powershell
+$env:PYTHONPATH="$PWD\python;$PWD;$env:PYTHONPATH"
+$py=".\.venv\Scripts\python.exe"
+$dir="artifacts/adr171_split/check_20261226"
+& $py -B -X utf8 -m unittest -v tests.test_adr171_report tests.test_adr171_split tests.test_adr170_weight tests.test_adr169_margin tests.test_adr168_prior tests.test_adr167_pilot tests.test_adr165_gate tests.test_adr160_split
+if ($LASTEXITCODE) { throw "Tests failed" }
+& $py -B -X utf8 -u scripts/adr171_split.py "$dir/run" --verify
+if ($LASTEXITCODE) { throw "Replay failed" }
+$stamp=Get-Date -Format yyyyMMdd_HHmmss
+foreach ($name in 'report','signal','check') {
+    $source=if ($name -eq 'check') { 'initial' } else { $name }
+    $again="$dir/$name-$stamp.json"
+    & $py -B -X utf8 "scripts/adr171_$name.py" "$dir/run" $again
+    if ($LASTEXITCODE -or (Get-FileHash $again).Hash -ne (Get-FileHash "$dir/$source.json").Hash) { throw "Mismatch $name" }
+}
+& $py -B -X utf8 -m unittest discover -s tests -v
+if ($LASTEXITCODE) { throw "Full tests failed" }
+```
+
+## ADR-173 独立方向复验
+
+[验收](../20-tasks/adr173-direction.md)采用相同的双红房、观测、底模和步行分布。复验需要原 DLL、ADR-149 回填组、固定画面及本轮完整存档。以下仅离线读取，输出写入新目录。
+
+```powershell
+$env:PYTHONPATH="$PWD\python;$PWD;$env:PYTHONPATH"
+$py=".\.venv\Scripts\python.exe"
+$dir="artifacts/adr173_direction/check_20261226"
+$again="$dir/recheck_$(Get-Date -Format yyyyMMdd_HHmmss)"
+New-Item -ItemType Directory -Path $again -ErrorAction Stop | Out-Null
+& $py -B -X utf8 -m unittest tests.test_adr173_direction tests.test_adr173_report -v
+if ($LASTEXITCODE) { throw "Tests failed" }
+& $py -B -X utf8 -u -m scripts.adr173_direction "$dir/run" --verify
+if ($LASTEXITCODE) { throw "Replay failed" }
+& $py -B -X utf8 -m scripts.adr173_check "$dir/run" "$again/before.json"
+if ($LASTEXITCODE) { throw "Initial check failed" }
+& $py -B -X utf8 -m scripts.adr173_report "$dir/run" "$again/report.json"
+if ($LASTEXITCODE) { throw "Report failed" }
+& $py -B -X utf8 -m scripts.adr173_review $dir "$again/review.html"
+if ($LASTEXITCODE) { throw "Review failed" }
+& $py -B -X utf8 -m scripts.adr173_cases $dir "$again/cases.json"
+if ($LASTEXITCODE) { throw "Case check failed" }
+foreach ($name in "before.json","report.json","review.html","cases.json") {
+    if ((Get-FileHash "$again/$name").Hash -ne (Get-FileHash "$dir/$name").Hash) { throw "Mismatch $name" }
+}
+& $py -B -X utf8 scripts/adr172_models.py --output "$dir/models" --check --snapshot
+if ($LASTEXITCODE) { throw "Model inventory mismatch" }
+```
+
+实机使用独占连接和新目录，`--live` 只用于首次采集，`--resume` 只用于复验通过的未完成日程。脚本不切换前台。人工暂停先核对菜单，恢复后通过一次独立干净软重置让插件接管暂停。按本轮要求核实前台、日志连续两次就绪、原 DLL 与权重。中途失焦或超时先聚焦等待恢复。曾发生拒局时保留原目录，检查失败前缀。运行后禁止修改驱动脚本再复用旧证据。

@@ -27,6 +27,11 @@ namespace EtgGym.Net
         // 1 = policy drives unless the human is pressing a move key; the human
         // input then overrides per frame and policy resumes on release.
         public int Takeover;
+        // ADR-136: per-reset roster override. -1 keeps the startup config;
+        // 0 = three Bullet Kin; 1 = 3 Kin + 1 Red; 2 = 2 Kin + 2 Red; 3 = 2 Red only.
+        public int RedShotgun;
+        public bool ShotProbe;
+        public bool ShotVelocityV1;
         public int Seq;
         public long ClientTimeMs;
         public long RecvTicks;
@@ -146,8 +151,11 @@ namespace EtgGym.Net
             action.Reload = Clamp(JsonInt(line, "reload", 0), 0, 1);
             action.Interact = Clamp(JsonInt(line, "interact", 0), 0, 1);
             action.Reset = Clamp(JsonInt(line, "reset", 0), 0, 1);
+            action.ShotProbe = action.Reset == 1 && JsonInt(line, "shot_probe", 0) == 1;
+            action.ShotVelocityV1 = action.Reset == 1 && JsonInt(line, "shot_velocity", 0) == 1;
             action.Human = Clamp(JsonInt(line, "human", 0), 0, 1); // ADR-065
             action.Takeover = Clamp(JsonInt(line, "takeover", 0), 0, 1); // ADR-070
+            action.RedShotgun = Clamp(JsonInt(line, "red_shotgun", -1), -1, 3); // ADR-136/137/139 roster
             action.Seq = JsonInt(line, "seq", 0);
             action.ClientTimeMs = JsonLong(line, "client_time", 0);
             action.ParseMs = (DateTime.UtcNow.Ticks - parseStartTicks) / 10000.0;

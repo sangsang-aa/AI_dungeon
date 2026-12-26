@@ -1,0 +1,35 @@
+{
+  "files": 989,
+  "groups": {
+    "BC初始化": 1,
+    "冻结初始化": 1,
+    "历史PPO对照": 84,
+    "历史模仿与蒸馏": 13,
+    "合成分支": 42,
+    "实机分支": 50,
+    "排除": 5,
+    "时序移动PPO": 583,
+    "步行基线": 1,
+    "移动BC对照": 10,
+    "翻滚上游": 2,
+    "翻滚实验": 196,
+    "翻滚底模": 1
+  },
+  "formats": {
+    "PyTorch": 17,
+    "SB3": 875,
+    "分支+价值+Adam": 92,
+    "已收录的三份模型归档": 1,
+    "数据或缓存": 3,
+    "空占位": 1
+  },
+  "duplicates": 26,
+  "recorded_hashes": 777,
+  "anchors": {
+    "artifacts/adr111_paired_bc/zero_bc.zip": "2a800a6af7735a23922325d0e3a501491d55095752f2c731ac8cff68968c3ae0",
+    "artifacts/adr134_live/train512.zip": "a111c2155965e35ea229b06a7be41e0f87e4707b2dbfcf81e2fbfc70c5b19f46",
+    "artifacts/adr144_bullet_native_aux/train_20261225_122029/redonly/train24.zip": "1b68be6dff9b588c5092191e8d8ac6c99362929303973623db62968c7b2137c4",
+    "artifacts/adr145_native_consolidation/train_20261225_134335/redonly/train16.zip": "9f482f03d705763ff21e16f6bbeb9654815ccb65881ed0ba552bc707439e4827",
+    "artifacts/adr149_paired/pair_20261225_2025/run/launch/train06.zip": "efb7c48d8b5b1339ca3a18cd8e0df50e423cf06ebef8dc70c0338c280ebb94db"
+  }
+}

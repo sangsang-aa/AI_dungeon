@@ -1,7 +1,7 @@
 # START HERE — 当前唯一路径
 
-> 更新时间 2026-12-23。当前任务见 [ADR-135 翻滚开关与验收](docs/30-reports/adr135-move-roll.md)。
-> 本文件只做导航，不存状态。状态以 `docs/00-status/STATE.md` + `docs/00-status/NEXT.md` + `docs/00-status/DECISIONS.md` 为准。
+> 更新时间 2026-12-26。**最新停点：ADR-174 离线验证 fail，等待用户决定下一步；先看 [ADR 索引](docs/00-status/ADR-INDEX.md)，不要从 ADR-001 逐条读。** 另见[问题记录](docs/30-reports/known-issues.md)和[代码地图](docs/10-design/code-guide.md)。
+> 本文件只做导航，不存状态。状态以 `docs/00-status/STATE.md` + `docs/00-status/NEXT.md` + `docs/00-status/ADR-INDEX.md` + `DECISIONS.md` 为准。下方 12/24 阶段链是历史；最新状态看 `STATE/NEXT/ADR-INDEX`。
 
 ---
 
@@ -26,7 +26,7 @@ P3 ✅ 完成（ADR-045~048）
   -> ADR-072 蒸馏 ❌ 12.162s → ADR-073 离线 DAgger ❌ 14.384s
   -> ADR-074 规则 bot 交付，早期学习实验归档
   -> ADR-134 多帧 PPO 完成 512 局训练，固定房间正式验收通过
-  -> ADR-135 原三敌环境学习移动与翻滚，通过后冻结模型，额外加入一只蓝色霰弹枪敌怪做独立测试
+  -> ADR-135 原三敌环境学习移动与翻滚；2026-12-24 更正：拟加入红色霰弹枪敌怪（BulletShotgunMan）提高翻滚探索与使用率
 ```
 
 关键事实：
@@ -39,19 +39,19 @@ P3 ✅ 完成（ADR-045~048）
 - S3 重训（ADR-051）：✅ 阶段 0/1/2 全完成；阶段 3 从零 100k 训练 ✅（end_step=100352、曲线健康、escape=0/fallback=0/NaN=0，`artifacts/ppo_retrain/train_100k_evidence.json`），20 局 eval ❌ **未达标**（环境判据全过、性能判据全败：smp=19.5s/det=13.7s/ratio=0.70/s3c_pass=false/death_rate=1.0，干净的能力失败非卡门假阳性；`artifacts/ppo_retrain/s3_eval_20ep_acceptance.json`），续训到 500k 待用户决策。发现 escape/camping 从未进 Python 评估链，已补 C# additive `fixed`/`escape_count` + Python eval 硬判据；`artifacts/s3_retrain_smoke.json` 8/8、回归全绿、Debug/Release 0 错 0 警。阶段 2 实机 PASS（12:19，PID 7288）：只读 TCP 抓真实 raw obs 含 `fixed=True escape_count=0 base=(263,6) dims=(20,20)`，383 obs/0 重连/0 NaN/0 fallback；证据 `artifacts/fixed_arena_live/20261217_1219_phase2_verify/acceptance_summary.json`。方案见 `docs/20-tasks/S3-retrain.md` + RUNBOOK §21。
 - 启动快捷键（ADR-052）：✅ 已实现，`scripts/launch_console.bat`（Ctrl+Alt+C）/ `launch_train.bat`（Ctrl+Alt+T，固化从零 100k）/ `create_shortcuts.ps1`，`artifacts/launcher_smoke.json` 7/7。桌面 `.lnk` 需用户本地跑 `powershell -File .\scripts\create_shortcuts.ps1` 生成（沙箱禁 COM）。见 RUNBOOK §20。
 - [ADR-134 仅移动基线](docs/30-reports/adr134-512.md)已存档于 `986fb77`。确定性 50 局无伤，原分布采样 50 局满时。真人动作一致性下降，尚未验证其他敌群。
-- 当前分支 `codex/adr135-move-roll` 已通过脚本翻滚方向与重置实测。多帧 PPO 仍为仅移动模式，下一步接入双分量动作。
+- 当前任务、实机验证进度与阻塞点见[状态看板](docs/00-status/STATE.md)和[下一步](docs/00-status/NEXT.md)。
 
 ---
 
 ## 2. 按顺序读（唯一路径）
 
-1. `AGENTS.md` — 工作协议
+1. `AGENTS.md` — 工作协议，执行步骤见[开发与实验规范](docs/40-ops/DEVELOPMENT.md)
 2. `docs/00-status/STATE.md` — 现在在哪
 3. `docs/00-status/NEXT.md` — 下一步做什么
-4. `docs/00-status/DECISIONS.md` 与 `docs/00-status/GLOSSARY.md` — 最近决策和术语，翻滚开关追溯 ADR-053、055、135
+4. `docs/00-status/ADR-INDEX.md` + `docs/00-status/GLOSSARY.md` — 先看 ADR 导航和术语；ADR 原文在 `DECISIONS.md`
 5. 当前任务文档：
-   - [当前任务与验收](docs/30-reports/adr135-move-roll.md)
-   - [上一阶段的训练记录和限制](docs/30-reports/adr134-512.md)
+   - 当前停点：`docs/00-status/NEXT.md`（无已批准任务；ADR-174 离线 fail）
+   - 最近实验：`docs/30-reports/adr135-move-roll.md`、`adr134-512.md`
    - S3 重训（历史）：`docs/20-tasks/S3-retrain.md`（ADR-051 四阶段 + 验收）
    - 固定房：`docs/20-tasks/S3-fixed-arena.md`；实机验收步骤 `docs/40-ops/RUNBOOK.md` §19
    - P4（已完成）：`docs/20-tasks/S2.5-console.md` §7
@@ -68,6 +68,7 @@ P3 ✅ 完成（ADR-045~048）
 
 | 我想知道 | 看哪里 |
 |---|---|
+| **如何写验收、跑实验、复算和交接** | [开发与实验规范](docs/40-ops/DEVELOPMENT.md)（含任务单模板与真实故障案例） |
 | **代码在哪、每个文件干什么** | [代码指南](docs/10-design/code-guide.md)（模块/脚本/测试/当前参数/高频问题索引） |
 | 现在做到哪了 | `docs/00-status/STATE.md` |
 | 下一个任务是什么 | [下一步](docs/00-status/NEXT.md) · [恢复移动与翻滚](docs/30-reports/adr135-move-roll.md) |
@@ -120,6 +121,7 @@ P3 ✅ 完成（ADR-045~048）
 | `SESSION_LOG.md` | 只追加的会话历史 |
 | `20-tasks/` | 每个任务/阶段的方案与验收 |
 | `30-reports/` | 阶段报告与失败分析 |
+| `40-ops/DEVELOPMENT.md` | 开发流程、验收、证据和交接 |
 | `40-ops/RUNBOOK.md` | 命令与复现 |
 | `artifacts/` | 证据文件，不是文档 |
 

@@ -1,0 +1,241 @@
+{
+  "created_at": "2026-12-26T18:46:23",
+  "items": [
+    {
+      "file": "pdf/go_explore_1901.10995.pdf",
+      "pdf_url": "https://arxiv.org/pdf/1901.10995",
+      "abs_url": "https://arxiv.org/abs/1901.10995",
+      "bytes": 3381875,
+      "sha256": "eaddc04b611e3e555c525b2b499ee0d247378b62b3646a52ded8d567f0817470",
+      "content_disposition_version": "1901.10995v4.pdf",
+      "abs_title": "Go-Explore: a New Approach for Hard-Exploration Problems",
+      "abs_authors": [
+        "Adrien Ecoffet",
+        "Joost Huizinga",
+        "Joel Lehman",
+        "Kenneth O. Stanley",
+        "Jeff Clune"
+      ],
+      "abs_submitted": "30 Jan 2019 (<a href=\"https://arxiv.org/abs/1901.10995v1\">v1</a>), last revised 26 Feb 2021 (this version, v4)"
+    },
+    {
+      "file": "pdf/sil_1806.05635.pdf",
+      "pdf_url": "https://arxiv.org/pdf/1806.05635",
+      "abs_url": "https://arxiv.org/abs/1806.05635",
+      "bytes": 3945361,
+      "sha256": "fa300f57b4d0ed7159b4ba156950ea1498b92ef966bae12e3a6774283570ebb7",
+      "content_disposition_version": "1806.05635v1.pdf",
+      "abs_title": "Self-Imitation Learning",
+      "abs_authors": [
+        "Junhyuk Oh",
+        "Yijie Guo",
+        "Satinder Singh",
+        "Honglak Lee"
+      ],
+      "abs_submitted": "14 Jun 2018"
+    },
+    {
+      "file": "pdf/awr_1910.00177.pdf",
+      "pdf_url": "https://arxiv.org/pdf/1910.00177",
+      "abs_url": "https://arxiv.org/abs/1910.00177",
+      "bytes": 4315293,
+      "sha256": "fd6439deebd0206532b4ba71481ede086f511473ddbac1bb372cae2125942473",
+      "content_disposition_version": "1910.00177v3.pdf",
+      "abs_title": "Advantage-Weighted Regression: Simple and Scalable Off-Policy Reinforcement Learning",
+      "abs_authors": [
+        "Xue Bin Peng",
+        "Aviral Kumar",
+        "Grace Zhang",
+        "Sergey Levine"
+      ],
+      "abs_submitted": "1 Oct 2019 (<a href=\"https://arxiv.org/abs/1910.00177v1\">v1</a>), last revised 7 Oct 2019 (this version, v3)"
+    },
+    {
+      "file": "pdf/crr_2006.15134.pdf",
+      "pdf_url": "https://arxiv.org/pdf/2006.15134",
+      "abs_url": "https://arxiv.org/abs/2006.15134",
+      "bytes": 6165446,
+      "sha256": "e42c30aeba151738b95da5461a19c48b92c35bb2f91279c1816758b0193b4c6c",
+      "content_disposition_version": "2006.15134v3.pdf",
+      "abs_title": "Critic Regularized Regression",
+      "abs_authors": [
+        "Ziyu Wang",
+        "Alexander Novikov",
+        "Konrad Zolna",
+        "Jost Tobias Springenberg",
+        "Scott Reed",
+        "Bobak Shahriari",
+        "Noah Siegel",
+        "Josh Merel",
+        "Caglar Gulcehre",
+        "Nicolas Heess",
+        "Nando de Freitas"
+      ],
+      "abs_submitted": "26 Jun 2020 (<a href=\"https://arxiv.org/abs/2006.15134v1\">v1</a>), last revised 22 Sep 2021 (this version, v3)"
+    },
+    {
+      "file": "pdf/primacy_bias_2205.07802.pdf",
+      "pdf_url": "https://arxiv.org/pdf/2205.07802",
+      "abs_url": "https://arxiv.org/abs/2205.07802",
+      "bytes": 3108299,
+      "sha256": "48c07912b3adc648ae9979718aea24e58c78191a3b1d144bb5a3d6b2bc6c7d44",
+      "content_disposition_version": "2205.07802v1.pdf",
+      "abs_title": "The Primacy Bias in Deep Reinforcement Learning",
+      "abs_authors": [
+        "Evgenii Nikishin",
+        "Max Schwarzer",
+        "Pierluca D&#39;Oro",
+        "Pierre-Luc Bacon",
+        "Aaron Courville"
+      ],
+      "abs_submitted": "16 May 2022"
+    },
+    {
+      "file": "pdf/plasticity_injection_2305.15555.pdf",
+      "pdf_url": "https://arxiv.org/pdf/2305.15555",
+      "abs_url": "https://arxiv.org/abs/2305.15555",
+      "bytes": 2304647,
+      "sha256": "21182a8ce7e100e5b66e2eb2ee56db9827d7128b432444d88f6d3018555f9939",
+      "content_disposition_version": "2305.15555v2.pdf",
+      "abs_title": "Deep Reinforcement Learning with Plasticity Injection",
+      "abs_authors": [
+        "Evgenii Nikishin",
+        "Junhyuk Oh",
+        "Georg Ostrovski",
+        "Clare Lyle",
+        "Razvan Pascanu",
+        "Will Dabney",
+        "André Barreto"
+      ],
+      "abs_submitted": "24 May 2023 (<a href=\"https://arxiv.org/abs/2305.15555v1\">v1</a>), last revised 3 Oct 2023 (this version, v2)"
+    },
+    {
+      "file": "pdf/action_factorization_2606.26574.pdf",
+      "pdf_url": "https://arxiv.org/pdf/2606.26574",
+      "abs_url": "https://arxiv.org/abs/2606.26574",
+      "bytes": 6100462,
+      "sha256": "e4c12561efdb4df359b1131e79adb879b1c574104dcf6093d71192af79e82edd",
+      "content_disposition_version": "2606.26574v1.pdf",
+      "abs_title": "Revisiting Action Factorization for Complex Action Spaces",
+      "abs_authors": [
+        "Timothy Flavin",
+        "Sandip Sen"
+      ],
+      "abs_submitted": "25 Jun 2026"
+    },
+    {
+      "file": "pdf/coma_1705.08926.pdf",
+      "pdf_url": "https://arxiv.org/pdf/1705.08926",
+      "abs_url": "https://arxiv.org/abs/1705.08926",
+      "bytes": 718107,
+      "sha256": "6d522381da3b4380e551ade4fac5f5955aaa569682ffbb750f9e77615538a5c1",
+      "content_disposition_version": "1705.08926v3.pdf",
+      "abs_title": "Counterfactual Multi-Agent Policy Gradients",
+      "abs_authors": [
+        "Jakob Foerster",
+        "Gregory Farquhar",
+        "Triantafyllos Afouras",
+        "Nantas Nardelli",
+        "Shimon Whiteson"
+      ],
+      "abs_submitted": "24 May 2017 (<a href=\"https://arxiv.org/abs/1705.08926v1\">v1</a>), last revised 11 Dec 2024 (this version, v3)"
+    },
+    {
+      "file": "pdf/bdq_1711.08946.pdf",
+      "pdf_url": "https://arxiv.org/pdf/1711.08946",
+      "abs_url": "https://arxiv.org/abs/1711.08946",
+      "bytes": 3830949,
+      "sha256": "4f8c2f80f9cf29eb49985ca8f6fab9ebea1e419fcbcce5b1acacb5692e4558a9",
+      "content_disposition_version": "1711.08946v2.pdf",
+      "abs_title": "Action Branching Architectures for Deep Reinforcement Learning",
+      "abs_authors": [
+        "Arash Tavakoli",
+        "Fabio Pardo",
+        "Petar Kormushev"
+      ],
+      "abs_submitted": "24 Nov 2017 (<a href=\"https://arxiv.org/abs/1711.08946v1\">v1</a>), last revised 25 Jan 2019 (this version, v2)"
+    },
+    {
+      "file": "pdf/pbrs_ng1999_icml.pdf",
+      "pdf_url": "https://people.eecs.berkeley.edu/~russell/papers/icml99-shaping.pdf",
+      "abs_url": null,
+      "bytes": 214346,
+      "sha256": "a641bf38a15f97d0ab182cb99a8257eafb9abca0d011434fa0ce1904b322d4e3",
+      "content_disposition_version": null,
+      "abs_title": null,
+      "abs_authors": null,
+      "abs_submitted": null
+    },
+    {
+      "file": "pdf/residual_policy_learning_1812.06298.pdf",
+      "pdf_url": "https://arxiv.org/pdf/1812.06298",
+      "abs_url": "https://arxiv.org/abs/1812.06298",
+      "bytes": 2320405,
+      "sha256": "5a1872df25e77924b64735d780c50a02e3ce19d256425409de9d2a2eddfe7f54",
+      "content_disposition_version": "1812.06298v2.pdf",
+      "abs_title": "Residual Policy Learning",
+      "abs_authors": [
+        "Tom Silver",
+        "Kelsey Allen",
+        "Josh Tenenbaum",
+        "Leslie Kaelbling"
+      ],
+      "abs_submitted": "15 Dec 2018 (<a href=\"https://arxiv.org/abs/1812.06298v1\">v1</a>), last revised 3 Jan 2019 (this version, v2)"
+    },
+    {
+      "file": "pdf/residual_rl_johannink_1812.03201.pdf",
+      "pdf_url": "https://arxiv.org/pdf/1812.03201",
+      "abs_url": "https://arxiv.org/abs/1812.03201",
+      "bytes": 2959124,
+      "sha256": "c6279120f9e0a799a9d7a943a5624a5738250e588f99c5fc8a9fac28e2039641",
+      "content_disposition_version": "1812.03201v2.pdf",
+      "abs_title": "Residual Reinforcement Learning for Robot Control",
+      "abs_authors": [
+        "Tobias Johannink",
+        "Shikhar Bahl",
+        "Ashvin Nair",
+        "Jianlan Luo",
+        "Avinash Kumar",
+        "Matthias Loskyll",
+        "Juan Aparicio Ojea",
+        "Eugen Solowjow",
+        "Sergey Levine"
+      ],
+      "abs_submitted": "7 Dec 2018 (<a href=\"https://arxiv.org/abs/1812.03201v1\">v1</a>), last revised 18 Dec 2018 (this version, v2)"
+    },
+    {
+      "file": "pdf/ppo_1707.06347.pdf",
+      "pdf_url": "https://arxiv.org/pdf/1707.06347",
+      "abs_url": "https://arxiv.org/abs/1707.06347",
+      "bytes": 2923532,
+      "sha256": "e78feadadbdbb0b601b3c2bcc81404722cd431a489b307545f9b7bea1e8c4f5b",
+      "content_disposition_version": "1707.06347v2.pdf",
+      "abs_title": "Proximal Policy Optimization Algorithms",
+      "abs_authors": [
+        "John Schulman",
+        "Filip Wolski",
+        "Prafulla Dhariwal",
+        "Alec Radford",
+        "Oleg Klimov"
+      ],
+      "abs_submitted": "20 Jul 2017 (<a href=\"https://arxiv.org/abs/1707.06347v1\">v1</a>), last revised 28 Aug 2017 (this version, v2)"
+    },
+    {
+      "file": "pdf/gae_1506.02438.pdf",
+      "pdf_url": "https://arxiv.org/pdf/1506.02438",
+      "abs_url": "https://arxiv.org/abs/1506.02438",
+      "bytes": 1798117,
+      "sha256": "822a43f7b63b5d23696220b06ab0569bd316eb3c5226bbf4fc82c791a56d7f89",
+      "content_disposition_version": "1506.02438v6.pdf",
+      "abs_title": "High-Dimensional Continuous Control Using Generalized Advantage Estimation",
+      "abs_authors": [
+        "John Schulman",
+        "Philipp Moritz",
+        "Sergey Levine",
+        "Michael Jordan",
+        "Pieter Abbeel"
+      ],
+      "abs_submitted": "8 Jun 2015 (<a href=\"https://arxiv.org/abs/1506.02438v1\">v1</a>), last revised 20 Oct 2018 (this version, v6)"
+    }
+  ]
+}

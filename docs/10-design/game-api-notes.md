@@ -117,7 +117,8 @@ public class PlayerController : GameActor
 
 ### ADR-135 翻滚输入与位移（2026-12-23，静态核对）
 
-- [Plugin.ApplyTcpAction](../../game/EtgGym/Plugin.cs#L1799) 每次写入 `usingForcedInput=true` 和最新的 `forcedInput`。只在按钮从 0 到 1 且未翻滚时调用 `ForceStartDodgeRoll(Vector2)`，没有保存返回值。滚动中按下也会更新 `_prevRoll`，落地后持续按住不会补触发。清理输入和发出零按钮的重置请求均会释放按钮。
+- [Plugin.ApplyTcpAction](../../game/EtgGym/Plugin.cs) 每次写入 `usingForcedInput=true` 和最新的 `forcedInput`。只在按钮从 0 到 1 且未翻滚时调用 `ForceStartDodgeRoll(Vector2)`，返回真才开始记录本次翻滚。滚动中按下也会更新 `_prevRoll`，落地后持续按住不会补触发。清理输入和发出零按钮的重置请求均会释放按钮。
+- 本机 `PlayerController.cs:3778–3783` 的 `OnDodgedProjectile` 在碰撞前触发，仅凭滚动状态无法判定成功。`Projectile.cs:1794–1810` 在玩家受击框遇到动画无敌帧时跳过碰撞。[RollEvidence](../../game/EtgGym/RollEvidence.cs) 在玩家刚体的 `OnPreRigidbodyCollision` 检查 `PlayerHitBox`、`QueryInvulnerabilityFrame()`、弹主、碰撞开关和伤害，另用接触回调和 `OnRolledIntoEnemy` 记录撞敌。只读事件，不修改碰撞结果。记录仅覆盖 TCP 强制起滚。
 - 本机 `PlayerController.cs:1708–1721,7091–7163` 显示起滚会保存方向，但普通翻滚的速度取决于输入路径。真人使用起滚时锁定的方向，强制输入使用当前 `forcedInput.normalized`。后续零向量会使翻滚自身的速度项归零，反向会改变该项的方向，击退等分量仍可产生位移。实机需比较轨迹，不能凭动画判定移动正确。
 - 强制接口直接进入 `StartDodgeRoll`，仍检查方向、翻滚次数、飞行和定身。手动入口还有额外条件。`IsDodgeRolling` 排除 `AdditionalDelay`（见闪现结束路径）。TCP 的 `dodge_cd` 仅重复 `rolling` 的 0/1 值，`invuln` 取自 `!HealthHaver.IsVulnerable`，两者均不能给出实际剩余翻滚冷却时间。
 - 本机 `AIActor.cs:1734–1750` 与 `PlayerController.cs:3830–3852` 显示，翻滚撞敌时可调用 `ApplyRollDamage`，同一滚中对同一敌人去重。玩家的接触伤害另由 `ReceivesTouchDamage` 和血量组件检查。两轮[实测](../30-reports/adr135-move-roll.md)均为敌人先掉 3 血，玩家 4 步后掉 0.5 血。
@@ -208,17 +209,19 @@ public class EnemyDatabase : AssetBundleDatabase<AIActor, EnemyDatabaseEntry>
 - 生成 3 个后：`room.GetActiveEnemiesCount(All) == 3`，`RoomClear == 3`。
 - `healthHaver.ApplyDamage(99999f, Vector2.zero, "EtgGym", CoreDamageTypes.None, DamageCategory.Unstoppable, true, null, true)` 可全部清除；1 秒后 `alive=0, roomAll=0, roomClear=0`。
 
-### ADR-135 蓝色霰弹枪敌怪（2026-12-23，离线查证）
+### ADR-135 红色霰弹枪敌怪（2026-12-24 更正）
 
-本机 `EtG_Data/StreamingAssets/Assets` 下只读解析 `enemies_base_001` 中的 EnemyDatabase 和预制体，再与 `encounters_base_001` 交叉核对。以现有 BulletMan 校准字段，三条记录均核对了路径、AIActor 所属 GameObject 名、同一对象上的图鉴组件及图鉴名称键。
+> 2026-12-24 用户更正：此前误记为蓝色 `BulletShotgunMan_Blue`，目标应为**红色霰弹枪敌怪**。本机资源包中没有 `BulletShotgunMan_Red.prefab`；红色（基础）霰弹枪敌怪即下表基础预制体 `BulletShotgunMan`。蓝色 `_Blue` 作废，不再使用。
 
-| 预制体名 | EnemyGuid（生成用） | 图鉴名称键 |
-|---|---|---|
-| BulletMan | `01972dee89fc4404a5c408d50007dad5` | `#BULLETGUNDEAD_ENCNAME` |
-| BulletShotgunMan | `128db2f0781141bcb505d8f00f9e4d47` | `#SHOTGUNMAN_ENCNAME` |
-| **BulletShotgunMan_Blue** | `b54d89f9e802455cbb2b8a96a31e8259` | `#SHOTGUNMANBLUE_ENCNAME` |
+本机 `EtG_Data/StreamingAssets/Assets` 下只读解析 `enemies_base_001` 中的 EnemyDatabase 和预制体（2026-12-23 首次查证，2026-12-24 复核红色目标），以现有 BulletMan 校准字段，核对路径、AIActor 所属 GameObject 名、同一对象上的 EnemyGuid 及图鉴名称键。
 
-目标路径为 `Assets/Data/Enemies/BulletShotgunMan_Blue.prefab`。蓝色变体的图鉴 ID 为 `94a688d529f544c9b2525c6223ccb18b`，仅用于对照。阶段 B 使用 `EnemyDatabase.GetOrLoadByGuid` 按 EnemyGuid 加载，再核对预制体和生成实例的 `EnemyGuid`。尚未在游戏中加载或生成第四只。
+| 预制体名 | EnemyGuid（生成用） | 图鉴名称键 | 说明 |
+|---|---|---|---|
+| BulletMan | `01972dee89fc4404a5c408d50007dad5` | `#BULLETGUNDEAD_ENCNAME` | 现有三敌 |
+| **BulletShotgunMan** | `128db2f0781141bcb505d8f00f9e4d47` | `#SHOTGUNMAN_ENCNAME` | **红色霰弹枪敌怪（基础预制体，无 `_Red` 后缀）**；相关基础攻击脚本为 `BulletShotgunManRedBasicAttack1`，预制体数据中的显示名为 "Shotgun Man" |
+| BulletShotgunMan_Blue | `b54d89f9e802455cbb2b8a96a31e8259` | `#SHOTGUNMANBLUE_ENCNAME` | 蓝色变体，**已弃用/不使用**（此前误记为目标） |
+
+目标路径为 `Assets/Data/Enemies/BulletShotgunMan.prefab`。用途更正（用户 2026-12-24）：加入红色霰弹枪敌怪是为了以必须执行翻滚才能应对的敌人提高翻滚探索与使用率；原“仅训练成功后做独立四敌测试”的安排作废。生成时用 `EnemyDatabase.GetOrLoadByGuid("128db2f0781141bcb505d8f00f9e4d47")`（或 `GetOrLoadByName("BulletShotgunMan")`），再核对预制体和生成实例的 `EnemyGuid`。阶段 1 实机（2026-12-24）首次生成验证：`AIActor.Spawn` 后 `EnemyGuid` 一致，初始 HP **30**（Bullet Kin 为 15）；在偏移 `(0,6)` 时实际落点 local `(11.25,17.91)`；约每 3.6 游戏秒发射一次 **5 弹扇形齐射**（Bullet Kin 为单发）；软重置后每次由 `ClearSpawned` 清除并重新生成。尚未参与训练。
 
 ## 7. Dungeonator.RoomHandler
 
@@ -401,3 +404,27 @@ public void OnApplicationFocus(bool focusStatus)
 - `projectiles.items[]`：只包含 active 的敌方子弹（`Owner is AIActor`），`vx/vy = Direction * Speed`；过滤 `activeInHierarchy && isActiveAndEnabled`。
 - `events.death_count`：`DeathGuard` 每次拦截 +1，进程内单调递增，不随 SoftReset 清零。
 - Python：`obs.py` 将墙 cell 展开成 0.25m 子格；grid 玩家居中；scalars 20；rays 最近 8 颗敌弹。
+
+## ADR-150 敌弹速度的实测限制
+
+[Plugin.cs](../../game/EtgGym/Plugin.cs) 上报 `p.transform.position` 和 `p.Direction * p.Speed`，[RollEvidence.Start](../../game/EtgGym/RollEvidence.cs) 使用碰撞框中心与相同名义速度外推 0.4 秒。本机 `decompiled/types/Projectile.cs` 第 584–598、1065–1090 行显示非脚本弹的刚体速度还可能受局部时间和敌弹速度倍率影响，脚本弹需另查。ADR-149 双红房间的位移比稳定在约 0.625。未确认具体运行分支和倍率来源，不能假设所有敌弹相同。见[实测报告](../30-reports/adr150-roll-risk.md)。
+
+## ADR-151 脚本弹与名义速度
+
+2026-12-26 用本机 `ilspycmd -t` 核查 `EtG_Data/Managed/Assembly-CSharp.dll`，结合 [31 局物理复盘](../30-reports/adr151-observation-audit.md)。
+
+- `BulletShotgunManRedBasicAttack1.Top` 的五发扇形弹方向相隔 6 度，脚本指定速度 5。`Brave.BulletScript.Bullet` 单独持有 Speed 和 Velocity，按脚本时间积分并提供 PredictedPosition。脚本时钟还受局部时间及敌弹倍率影响。
+- `BulletScriptBehavior` 根据脚本预测位置和刚体当前位置差除以 BraveTime.DeltaTime 写刚体速度。`Projectile.Speed` 读取 m_currentSpeed，初始化会读取 baseData.speed，普通移动逻辑在 IsBulletScript 为真时跳过。旧插件两处均取 Direction × Speed，未记录脚本内部值。双红房观察到名义 8、实测约 5，与这种取值差异相符。尚未实机逐弹记录这几种字段的同帧值。
+- `HealthHaver.IsVulnerable` 会检查动画保护帧。插件玩家 invuln 为该属性取反，起滚资格还检查 PreventAllDamage。插件 last_action_latency_ms 用收包至构建观测时的 UTC 时间差，运动用 Time.time。
+
+## ADR-152 逐弹字段与生命周期
+
+2026-12-26 核查本机 Assembly-CSharp.dll 的 ILSpy 输出及[三组实机记录](../30-reports/adr152-projectile-probe.md)。
+
+- `StaticReferenceManager.ProjectileAdded/ProjectileRemoved` 可订阅对象注册和移除。对象池会重用引用。诊断启用时按添加事件递增编号，移除时删除映射，首次遇到未登记对象时补号。重置、断连和卸载清理订阅。只在同次采集中用编号关联。
+- `Projectile.IsBulletScript` 用于标明脚本弹。`braveBulletScript` 激活时从 `BulletScriptBehavior.bullet` 读 `Velocity`、`Speed`、`TimeScale`、`ManualControl` 和 `DisableMotion`。刚体速度单独读取 `specRigidbody.Velocity`。诊断的 `local` 是弹主的 LocalTimeScale，`mult` 是 Projectile.EnemyBulletSpeedMultiplier。实测首张回执可能是零向量，红弹脚本标量仍为 5。
+- 起滚记录玩家 HitboxPixelCollider 与子弹 PrimaryPixelCollider 的 UnitCenter 和 UnitDimensions。位置字段用 transform.position，二者中心并不完全重合。实际穿弹沿用 OnPreRigidbodyCollision 中的 PlayerHitBox、敌对弹及 QueryInvulnerabilityFrame 检查。诊断只记编号，不更改物理处理。
+
+## ADR-153 逐弹速度实机复核
+
+沿用上节 API 和碰撞时刻，[ShotVelocity.Read](../../game/EtgGym/ShotVelocity.cs) 在起滚和观测构建时读取同一组字段。实机单位局部、脚本和敌弹倍率下，普通弹沿用名义向量，红弹使用脚本向量并在 15 个弹帧用正标量和名义方向回退。游戏运行倍率为 2，位置预测使用游戏时钟差，不能再乘一次运行倍率。计时、数值精度与有效范围见[实机报告](../30-reports/adr153-velocity.md)。

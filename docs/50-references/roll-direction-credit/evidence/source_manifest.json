@@ -1,0 +1,183 @@
+{
+  "created_at": "2026-12-26T18:51:35",
+  "project_root": "D:/AI_dungen",
+  "note": "Original evidence and code files were opened read-only and never modified. Snapshot copies use exclusive open(xb). Large trajectories/checkpoints are pinned by run_files_sha256.json.",
+  "snapshots": [
+    {
+      "snapshot": "snapshots/adr171_report.json",
+      "original_path": "artifacts/adr171_split/check_20261226/report.json",
+      "bytes": 21188,
+      "sha256": "04870e2bf747bd16f0457cca697851d5734fc411f65910663a38ca22c79dd8c1",
+      "byte_identical_verified": true
+    },
+    {
+      "snapshot": "snapshots/adr171_signal.json",
+      "original_path": "artifacts/adr171_split/check_20261226/signal.json",
+      "bytes": 6589,
+      "sha256": "1875479a80f615d7b9250fd8a1af0dfc1042f100f6da4e4b96a26851390e9777",
+      "byte_identical_verified": true
+    },
+    {
+      "snapshot": "snapshots/adr171_final.json",
+      "original_path": "artifacts/adr171_split/check_20261226/run/final.json",
+      "bytes": 43134,
+      "sha256": "8e9bf1f7646f4db16eca4aede2b647303a278648badfb994b8e5dbee43267b8d",
+      "byte_identical_verified": true
+    },
+    {
+      "snapshot": "snapshots/adr173_report.json",
+      "original_path": "artifacts/adr173_direction/check_20261226/report.json",
+      "bytes": 26731,
+      "sha256": "1b98488cb3847fab34f36ae937a33b42b790abd16371adcc02f5d5478562bba9",
+      "byte_identical_verified": true
+    },
+    {
+      "snapshot": "snapshots/adr173_before.json",
+      "original_path": "artifacts/adr173_direction/check_20261226/before.json",
+      "bytes": 11791,
+      "sha256": "a9aa78cced83a831493e4140ddd6b5b4faa35a79b5601be87419956ec0625b8f",
+      "byte_identical_verified": true
+    },
+    {
+      "snapshot": "snapshots/adr173_cases.json",
+      "original_path": "artifacts/adr173_direction/check_20261226/cases.json",
+      "bytes": 2489,
+      "sha256": "ceaa718e078cf9fedaaf034f8f6f86a1f1449087655d30a2e719dbadd9cbe470",
+      "byte_identical_verified": true
+    },
+    {
+      "snapshot": "snapshots/adr173_models_summary.json",
+      "original_path": "artifacts/adr173_direction/check_20261226/models/summary.json",
+      "bytes": 1266,
+      "sha256": "3f5ab39774b5f137a4b3f26b87f7c398bf634fdbefa97f5b2c3d43c8ec06318e",
+      "byte_identical_verified": true
+    },
+    {
+      "snapshot": "snapshots/adr173_final.json",
+      "original_path": "artifacts/adr173_direction/check_20261226/run/final.json",
+      "bytes": 43704,
+      "sha256": "51ab0c5635363d0ab0b53406a9bef0de1429427022a817cefa60f22d8f6bb3fd",
+      "byte_identical_verified": true
+    },
+    {
+      "snapshot": "snapshots/adr170_window.json",
+      "original_path": "artifacts/adr170_weight/check_20261226/window.json",
+      "bytes": 107333,
+      "sha256": "2b780d618da45a7f872aa6d83cb5f3f647b871ed3dd412a8aed58d43c43fbbb7",
+      "byte_identical_verified": true
+    },
+    {
+      "snapshot": "snapshots/adr170_report.json",
+      "original_path": "artifacts/adr170_weight/check_20261226/report.json",
+      "bytes": 237363,
+      "sha256": "9d90776048d5fbf268bc2cc1ba9ed4fb9c53e1e7096c4cfdf4b5b7c8ceb341cb",
+      "byte_identical_verified": true
+    },
+    {
+      "snapshot": "snapshots/adr146_partial_report_20261225_163116.json",
+      "original_path": "artifacts/adr146_cross_potential/partial_report_20261225_163116.json",
+      "bytes": 15453,
+      "sha256": "d15270d0e5195a0af50a7fa90adcb2c3c0ce2b8112e89b873eaf032f035ad577",
+      "byte_identical_verified": true
+    },
+    {
+      "snapshot": "snapshots/adr146_stage0_report.json",
+      "original_path": "artifacts/adr146_cross_potential/stage0_20261225/stage0_report.json",
+      "bytes": 3858,
+      "sha256": "349bceeec634ea52b6e13076bbd4efeebcd4bf65187a49bef5eb91a16907ddf5",
+      "byte_identical_verified": true
+    },
+    {
+      "snapshot": "snapshots/adr149_hits.json",
+      "original_path": "artifacts/adr149_paired/pair_20261225_2025/hits.json",
+      "bytes": 11168,
+      "sha256": "fc1e972c7bc311f6f4ccd4178d41ef101f8168a55b389b2bf0711c9033577a3e",
+      "byte_identical_verified": true
+    }
+  ],
+  "code_and_test_files": {
+    "python/etg_gym/roll_loop.py": {
+      "bytes": 19806,
+      "sha256": "9140774e1e654c727fae9127264466f553214ccf83b27703c4ce1b9c0a0b6d45"
+    },
+    "python/etg_gym/roll_gate.py": {
+      "bytes": 3775,
+      "sha256": "ba7ff6ef2d13a69e782649877d48f71b3e36d272e3203e95b2833c2867a1a6f3"
+    },
+    "python/etg_gym/roll_split.py": {
+      "bytes": 3709,
+      "sha256": "e52582405a14645b64942c8ae6b94a07e44d604fd1fdef916d7ea7ce77846c2a"
+    },
+    "python/etg_gym/roll_trial.py": {
+      "bytes": 5830,
+      "sha256": "99782d583a502fc1cd83dd7b08f8a20aa1cb804acf736af405a31ea78e390f8d"
+    },
+    "python/etg_gym/roll_env.py": {
+      "bytes": 23396,
+      "sha256": "87c9a2055ed374a61d7baa84afa9ad470bb796b6f6737342261abde0846771e2"
+    },
+    "python/etg_gym/roll_ppo.py": {
+      "bytes": 62043,
+      "sha256": "a508342a8cf9cc78ecf102ea958047b20125184a5785d28704ee3732d48f96ce"
+    },
+    "python/etg_gym/roll_credit_audit.py": {
+      "bytes": 4875,
+      "sha256": "2e69860663ea6b8562699c194f003f0abfce3660bbf17c413e2f40dbbdbccb75"
+    },
+    "python/etg_gym/roll_guide.py": {
+      "bytes": 15722,
+      "sha256": "bdebaf7eb71748070990127c2a4379b77b780e801bf02f51994b2fce0266fe9c"
+    },
+    "python/etg_gym/dodge.py": {
+      "bytes": 5811,
+      "sha256": "9f90410bb868ca9beb16522d2bf77f75c0de6d19ca6d88602e4368782b85eae3"
+    },
+    "python/etg_gym/outcome.py": {
+      "bytes": 1428,
+      "sha256": "832d5a871e4a35c71727b22f8efc62c8d0322f7dfc87aa5ff50b192f14110d60"
+    },
+    "scripts/adr170_weight.py": {
+      "bytes": 9285,
+      "sha256": "25cff7fb358b96e9413b490cae4044c132fad77be98a20f977c6febcf5996c98"
+    },
+    "scripts/adr171_split.py": {
+      "bytes": 7465,
+      "sha256": "0d2f056d01484c6e119e111a7e21bb61b1bfca07af5cb24508a09d448d30060f"
+    },
+    "scripts/adr173_direction.py": {
+      "bytes": 6082,
+      "sha256": "192ee8d754ccc6eedf0c72295fdbc700b3367da3d98474583c0634174564ebcd"
+    },
+    "scripts/adr173_check.py": {
+      "bytes": 2445,
+      "sha256": "ac2a3871d57f48e3a0dbf8aca8b102e261065b91e2a9f6d8993a151b5b112a7b"
+    },
+    "scripts/adr173_report.py": {
+      "bytes": 5717,
+      "sha256": "638f72e2746882dd0a58bbfaa2c54d733c47d3f96e2a5f527a2101ddd02ca97b"
+    },
+    "scripts/summarize_adr146.py": {
+      "bytes": 15206,
+      "sha256": "0168664d06c8706d1e96d9010fd7939313121414c31bb2ea7e3e1ea3746d17aa"
+    },
+    "tests/test_adr146_cross_potential.py": {
+      "bytes": 22028,
+      "sha256": "8acb3323a829ee62a53268def12a6ee8a1f27872525a70ea63922055617b69ef"
+    }
+  },
+  "model_weights": {
+    "adr149_launch_train06 (SOURCE)": {
+      "path": "D:/AI_dungen/artifacts/adr149_paired/pair_20261225_2025/run/launch/train06.zip",
+      "bytes": 181062,
+      "sha256": "efb7c48d8b5b1339ca3a18cd8e0df50e423cf06ebef8dc70c0338c280ebb94db"
+    },
+    "adr145_train16 (ADR-146 init)": {
+      "path": "D:/AI_dungen/artifacts/adr145_native_consolidation/train_20261225_134335/redonly/train16.zip",
+      "bytes": 181062,
+      "sha256": "9f482f03d705763ff21e16f6bbeb9654815ccb65881ed0ba552bc707439e4827"
+    }
+  },
+  "additional_adr166_reports": {},
+  "run_files_index_file": "run_files_sha256.json",
+  "run_files_count": 228
+}

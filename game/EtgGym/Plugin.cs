@@ -25,6 +25,7 @@ namespace EtgGym
 
         // S2.5-P0 runtime training mode (ADR-029). Public static so TCP/telemetry can read it.
         internal static volatile bool TrainingEnabled;
+        private readonly RollEvidence _rollEvidence = new RollEvidence();
         private GameManager _idlePauseOwner;
         private long _lastFrameTicks;
         private long _lastResourceTicks;
@@ -79,7 +80,13 @@ namespace EtgGym
         // applied every frame; only observation publication follows this clock.
         private const float DecisionInterval = 1f / 15f;
         private float _nextDecisionTime;
+        // ADR-138: last applied action seq already published; suppresses stale
+        // duplicate observations when the next action has not been applied yet.
+        private int _lastPublishedActionSeq = int.MinValue;
         private float _configuredTimescale = 1f;
+        // ADR-136: startup default for the optional red shotgun roster; TCP reset
+        // can override per episode via action.red_shotgun and disconnect restores it.
+        private bool _configuredRedShotgun;
         private int _lastResetSeq = -1;
         private int _tcpResetAckSeq = -1;
         private bool _tcpResetOk;
@@ -197,6 +204,15 @@ namespace EtgGym
                 Logger.LogInfo("[S1-B] death guard disabled by config.");
             }
 
+            // ADR-136: optional 4th fixed-arena enemy (red BulletShotgunMan). Default off
+            // keeps the three-Bullet-Kin room byte-for-byte unchanged.
+            bool redShotgunEnemy = Config.Bind("Training", "RedShotgunEnemy", false,
+                "ADR-136: spawn one red shotgun enemy (BulletShotgunMan) as a 4th fixed enemy; default off.").Value;
+            ArenaController.RedShotgunEnabled = redShotgunEnemy;
+            ArenaController.RosterMode = -1;
+            _configuredRedShotgun = redShotgunEnemy;
+            Logger.LogInfo("[S1-A] red shotgun enemy=" + redShotgunEnemy);
+
             bool enableTcp = Config.Bind("Training", "EnableTcp", true,
                 "Start the local TCP server (disable for V0 diagnostics).").Value;
             if (enableTcp)
@@ -270,6 +286,7 @@ namespace EtgGym
 
         private void OnDestroy()
         {
+            _rollEvidence.Reset();
             Camera.onPreCull -= OnPreCullDiagnostic;
             if (_tcp != null) _tcp.Stop();
         }
@@ -481,7 +498,10 @@ namespace EtgGym
             if (enabled) RestoreTrainingRenderState(reason);
             else
             {
+                _rollEvidence.Reset();
                 ResetHumanTeleop("training-off");
+                ArenaController.RedShotgunEnabled = _configuredRedShotgun;
+                ArenaController.RosterMode = -1;
                 ClearTrainingTimescale();
                 if (reason == "tcp-disconnect") PauseIdleArena();
             }
@@ -1685,6 +1705,7 @@ namespace EtgGym
             if (!_tcpWasConnected)
             {
                 _nextDecisionTime = Time.time + DecisionInterval;
+                _lastPublishedActionSeq = int.MinValue;
                 Logger.LogInfo("[S3-A] decision clock started hz=15 interval="
                     + DecisionInterval.ToString("F4", CultureInfo.InvariantCulture)
                     + " timescale=" + Time.timeScale.ToString("F2", CultureInfo.InvariantCulture));
@@ -1722,6 +1743,32 @@ namespace EtgGym
 
                 if (action.Reset != 0 && action.Seq != _lastResetSeq)
                 {
+                    // ADR-136/137: optional per-reset roster (absent keeps config).
+                    // 0 = 3 Kin, 1 = 3 Kin + 1 Red, 2 = 2 Kin + 2 Red, 3 = 2 Red only.
+                    if (action.RedShotgun >= 0)
+                    {
+                        if (action.RedShotgun == 3)
+                        {
+                            ArenaController.RosterMode = 3;
+                            ArenaController.RedShotgunEnabled = true;
+                            Logger.LogInfo("[S1-D] roster mode=3 (2 Red only) seq=" + action.Seq);
+                        }
+                        else if (action.RedShotgun == 2)
+                        {
+                            ArenaController.RosterMode = 2;
+                            ArenaController.RedShotgunEnabled = true;
+                            Logger.LogInfo("[S1-D] roster mode=2 (2 Kin + 2 Red) seq=" + action.Seq);
+                        }
+                        else
+                        {
+                            bool red = action.RedShotgun == 1;
+                            ArenaController.RedShotgunEnabled = red;
+                            ArenaController.RosterMode = -1;
+                            Logger.LogInfo("[S1-D] roster red_shotgun=" + (red ? "ON" : "OFF")
+                                + " seq=" + action.Seq);
+                        }
+                    }
+                    _rollEvidence.Reset(action.ShotProbe, action.ShotVelocityV1);
                     _lastResetSeq = action.Seq;
                     bool resetOk = ArenaController.IsInDungeon() && ArenaController.SoftReset(player);
                     _tcpResetAckSeq = action.Seq;
@@ -1792,7 +1839,19 @@ namespace EtgGym
                 // Assignment, never +=: a stalled frame (or a timeScale=0 freeze)
                 // drops missed ticks instead of replaying them in a burst.
                 _nextDecisionTime = gameNow + DecisionInterval;
-                _tcp.PublishObservation(BuildObservation(player));
+                // ADR-138: one observation per applied action. If a frame stall
+                // (GC/scheduling) delayed the next action, publishing the same
+                // last_action_seq again produced a stale ACK plus a seq gap that
+                // aborted long (180s) episodes. Reset actions are the exception:
+                // the client waits for post-hit invuln/rolling to clear before
+                // sending another action, so keep publishing those wait frames.
+                int appliedSeq = _hasLastAction ? _lastAction.Seq : -1;
+                bool resetWaitFrames = _hasLastAction && _lastAction.Reset != 0;
+                if (appliedSeq != _lastPublishedActionSeq || resetWaitFrames)
+                {
+                    _lastPublishedActionSeq = appliedSeq;
+                    _tcp.PublishObservation(BuildObservation(player));
+                }
             }
         }
 
@@ -1821,7 +1880,10 @@ namespace EtgGym
             if (action.Roll != 0 && !_prevRoll && !player.IsDodgeRolling)
             {
                 Vector2 rollDir = move != Vector2.zero ? move : aim;
-                player.ForceStartDodgeRoll(rollDir);
+                bool vulnerable = player.healthHaver != null && player.healthHaver.IsVulnerable
+                    && !player.healthHaver.PreventAllDamage;
+                if (player.ForceStartDodgeRoll(rollDir))
+                    _rollEvidence.Start(player, vulnerable);
             }
 
             player.CurrentInputState = PlayerInputState.AllInput;
@@ -1831,6 +1893,7 @@ namespace EtgGym
 
         private void ClearTcpAction(PlayerController player)
         {
+            _rollEvidence.Reset();
             player.usingForcedInput = false;
             player.forcedInput = Vector2.zero;
             player.forceFire = false;
@@ -2025,7 +2088,7 @@ namespace EtgGym
             {
                 Projectile p = projectiles[i];
                 if (!IsActiveProjectile(p) || !(p.Owner is AIActor)) continue;
-                Vector2 velocity = p.Direction * p.Speed;
+                Vector2 velocity = _rollEvidence.Velocity.Read(p);
                 float radius = p.specRigidbody != null ? p.specRigidbody.UnitDimensions.x * 0.5f : 0.15f;
                 if (projectileItems > 0) sb.Append(',');
                 projectileItems++;
@@ -2036,9 +2099,16 @@ namespace EtgGym
                   .Append(",\"radius\":").Append(F(radius))
                   .Append("}");
             }
-            sb.Append("]}");
+            sb.Append(']');
+            if (_rollEvidence.Velocity.Enabled)
+                sb.Append(",\"velocity_version\":1,\"velocity_ok\":")
+                  .Append(_rollEvidence.Velocity.Valid ? "true" : "false");
+            sb.Append('}');
 
-            sb.Append(",\"events\":{\"death_count\":").Append(ArenaController.DeathCount).Append("}");
+            sb.Append(",\"events\":{\"death_count\":").Append(ArenaController.DeathCount);
+            _rollEvidence.Append(sb);
+            sb.Append("}");
+            _rollEvidence.Probe.Append(sb, player);
 
             // ADR-065: additive human teleop input (opt-in; absent when off so
             // policy/eval payloads stay byte-compatible). move is the Dir8
@@ -2084,7 +2154,7 @@ namespace EtgGym
             return sb.ToString();
         }
 
-        private static bool IsActiveProjectile(Projectile p)
+        internal static bool IsActiveProjectile(Projectile p)
         {
             return p != null
                 && p.gameObject != null

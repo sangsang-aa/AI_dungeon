@@ -66,7 +66,8 @@ def decision(model, x, det):
     return a.item(), value.item(), logp.item()
 
 
-def collect(folder, name, env, model, seed, det=False, connection=None, monitor=None):
+def collect(folder, name, env, model, seed, det=False, connection=None, monitor=None,
+            *, decide=decision, buffer_lock=False, expected_enemy_guids=None, max_steps=2001):
     client = env.unwrapped.base.client
     rows = []
     model.policy.set_training_mode(False)
@@ -74,7 +75,7 @@ def collect(folder, name, env, model, seed, det=False, connection=None, monitor=
     a = value = logp = None
     try:
         with bounded_capture():
-            for i in range(2001):
+            for i in range(max_steps):
                 if i == 0:
                     x, info = env.reset()
                     reset_event = client.events[-1]
@@ -85,12 +86,15 @@ def collect(folder, name, env, model, seed, det=False, connection=None, monitor=
                 else:
                     if i == 1:
                         reset_event["decision_start_ns"] = perf_counter_ns()
-                    a, value, logp = decision(model, x, det)
+                    if buffer_lock:
+                        a, value, logp = decide(model, x, det, env.env.lock)
+                    else:
+                        a, value, logp = decide(model, x, det)
                     if i == 1:
                         reset_event["decision_end_ns"] = perf_counter_ns()
                     x, reward, done, trunc, info = env.step(a)
                 raw = env.unwrapped.base.last_raw_obs
-                frame_ok(raw)
+                frame_ok(raw, expected_enemy_guids=expected_enemy_guids)
                 assert client.sock is connection and not trunc
                 rows.append(dict(action=a, value=value, logp=logp, raw=raw, obs=x.tolist(),
                                  reward=reward, info=info, seq=client.seq, terminated=done,
@@ -111,11 +115,11 @@ def collect(folder, name, env, model, seed, det=False, connection=None, monitor=
                 f.write(json.dumps(row, allow_nan=False) + "\n")
 
 
-def build_buffer(model, rows):
+def build_buffer(model, rows, *, buffer_type=RolloutBuffer):
     if len(rows) < 3 or not rows[-1]["terminated"] or any(
             r["truncated"] or (r["terminated"] and i != len(rows)-1) for i, r in enumerate(rows)):
         raise ValueError("A complete single episode is required")
-    buf = RolloutBuffer(len(rows)-1, model.observation_space, model.action_space, device="cpu",
+    buf = buffer_type(len(rows)-1, model.observation_space, model.action_space, device="cpu",
                         gamma=model.gamma, gae_lambda=model.gae_lambda)
     assert buf.gamma == 1. and buf.gae_lambda == .95
     for i, (before, row) in enumerate(zip(rows, rows[1:])):

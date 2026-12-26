@@ -412,6 +412,8 @@ class DemoAActionWrapper(gym.ActionWrapper):
         env: gym.Env,
         roll_enabled: bool = True,
         move_only: bool = False,
+        *,
+        directed_only: bool = False,
     ) -> None:
         super().__init__(env)
         # ADR-055: `move_only=True` truly removes the roll dimension from the
@@ -427,6 +429,9 @@ class DemoAActionWrapper(gym.ActionWrapper):
         # In move_only mode roll is structurally impossible, so it is always
         # disabled regardless of the `roll_enabled` argument.
         self.roll_enabled = False if self.move_only else bool(roll_enabled)
+        self.directed_only = directed_only
+        if directed_only and not self.roll_enabled:
+            raise ValueError("Directed rolls require the roll button")
         self._roll_direction = 0
         self._last_nonzero_move = 0
         self._last_requested_roll = 0
@@ -441,6 +446,14 @@ class DemoAActionWrapper(gym.ActionWrapper):
         return result
 
     def action(self, act: Any) -> np.ndarray:
+        if self.directed_only:
+            raw = np.asarray(act)
+            if raw.dtype.kind not in "iu" or not self.action_space.contains(raw):
+                raise ValueError("Expected an integer direction and roll button")
+            direction, button = raw
+            if (button and (not direction or self._last_effective_roll)
+                    or self._roll_direction and (direction != self._roll_direction or button)):
+                raise ValueError("Illegal directed roll command")
         a = np.asarray(act, dtype=np.int64).reshape(-1)
         nvec = self.action_space.nvec.tolist()
         if a.shape != (2,) or not self.action_space.contains(a):

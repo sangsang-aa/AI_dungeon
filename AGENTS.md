@@ -18,9 +18,10 @@
 1. `START_HERE.md` — 当前唯一路径
 2. `docs/00-status/STATE.md` — 现在在哪
 3. `docs/00-status/NEXT.md` — 下一步做什么
-4. `docs/00-status/DECISIONS.md` — 为什么这么做（至少读最近 10 条）
-5. `docs/00-status/GLOSSARY.md` — 术语
-6. 当前阶段相关：`docs/20-tasks/S2.5-console.md` §7（P4）、`docs/20-tasks/S3-fixed-arena.md`；`docs/20-tasks/S3-ppo.md` 仅作历史
+4. `docs/00-status/ADR-INDEX.md` — 175 条 ADR 的导航（先看当前停点与分组）
+5. `docs/00-status/DECISIONS.md` — 为什么这么做（按索引读具体 ADR，不必通读）
+6. `docs/00-status/GLOSSARY.md` — 术语
+7. 当前阶段相关：`docs/20-tasks/S2.5-console.md` §7（P4）、`docs/20-tasks/S3-fixed-arena.md`；`docs/20-tasks/S3-ppo.md` 仅作历史
 
 然后用 **5 句话**复述：
 
@@ -35,6 +36,8 @@
 ---
 
 ## 工作规则
+
+任务单模板、实机采集、离线复算、异常处理和交接步骤见[开发与实验规范](docs/40-ops/DEVELOPMENT.md)。
 
 1. **一次只做一个任务**；先写验收标准，再写代码。
 2. 不确定的游戏 API 先查 `docs/10-design/game-api-notes.md` 或 ILSpy 反编译，**不要猜**。

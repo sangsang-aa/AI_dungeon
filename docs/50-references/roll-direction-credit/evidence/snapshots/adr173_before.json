@@ -1,0 +1,506 @@
+{
+  "inherit": {
+    "events": {
+      "clean": {
+        "kind": "evaluation",
+        "probability": 0.0003009086727926087,
+        "mode": [
+          4,
+          0
+        ],
+        "rank": 15,
+        "gate": 0.23076333883428019,
+        "direction_rank": 7,
+        "selected": false
+      },
+      "contact": {
+        "kind": "contact",
+        "probability": 0.00037499287215766596,
+        "mode": [
+          2,
+          0
+        ],
+        "rank": 17,
+        "gate": 0.10952395409862085,
+        "direction_rank": 8,
+        "selected": false
+      },
+      "stop": {
+        "kind": "stop",
+        "probability": 0.44946567871318605,
+        "mode": [
+          0,
+          0
+        ],
+        "rank": 1,
+        "gate": 0.1983710199243216,
+        "direction_rank": null,
+        "selected": true
+      },
+      "distance/train01/107": {
+        "kind": "stop",
+        "probability": 0.5778449752150102,
+        "mode": [
+          0,
+          0
+        ],
+        "rank": 1,
+        "gate": 0.16401539864615078,
+        "direction_rank": null,
+        "selected": true
+      },
+      "distance/train01/360": {
+        "kind": "contact",
+        "probability": 0.00026813241416010327,
+        "mode": [
+          6,
+          0
+        ],
+        "rank": 17,
+        "gate": 0.13088242006838485,
+        "direction_rank": 8,
+        "selected": false
+      },
+      "distance/train02/381": {
+        "kind": "stop",
+        "probability": 0.4382072664942632,
+        "mode": [
+          0,
+          0
+        ],
+        "rank": 1,
+        "gate": 0.1786394611708558,
+        "direction_rank": null,
+        "selected": true
+      },
+      "distance/train03/124": {
+        "kind": "success",
+        "probability": 0.0005736312406228853,
+        "mode": [
+          5,
+          1
+        ],
+        "rank": 14,
+        "gate": 0.5205505735285757,
+        "direction_rank": 6,
+        "selected": false
+      },
+      "distance/train03/177": {
+        "kind": "contact",
+        "probability": 0.1418639360515101,
+        "mode": [
+          2,
+          0
+        ],
+        "rank": 3,
+        "gate": 0.5321070175908198,
+        "direction_rank": 2,
+        "selected": false
+      },
+      "distance/train04/281": {
+        "kind": "stop",
+        "probability": 0.44156310492292306,
+        "mode": [
+          0,
+          0
+        ],
+        "rank": 1,
+        "gate": 0.22376301215680325,
+        "direction_rank": null,
+        "selected": true
+      },
+      "distance/train05/169": {
+        "kind": "success",
+        "probability": 0.0002548136141291043,
+        "mode": [
+          4,
+          0
+        ],
+        "rank": 17,
+        "gate": 0.22152545132300142,
+        "direction_rank": 8,
+        "selected": false
+      },
+      "distance/train06/89": {
+        "kind": "contact",
+        "probability": 0.10653647534055401,
+        "mode": [
+          6,
+          0
+        ],
+        "rank": 3,
+        "gate": 0.2628686785409305,
+        "direction_rank": 2,
+        "selected": false
+      },
+      "distance/train06/157": {
+        "kind": "contact",
+        "probability": 0.04327195754432138,
+        "mode": [
+          0,
+          0
+        ],
+        "rank": 5,
+        "gate": 0.1638294254685716,
+        "direction_rank": 1,
+        "selected": false
+      },
+      "gate/train03/198": {
+        "kind": "success",
+        "probability": 0.00011008270162064608,
+        "mode": [
+          5,
+          1
+        ],
+        "rank": 15,
+        "gate": 0.5947855602583423,
+        "direction_rank": 7,
+        "selected": false
+      },
+      "gate/train04/68": {
+        "kind": "success",
+        "probability": 0.1391950597676774,
+        "mode": [
+          2,
+          0
+        ],
+        "rank": 3,
+        "gate": 0.2949369667999925,
+        "direction_rank": 1,
+        "selected": false
+      },
+      "gate/train05/165": {
+        "kind": "success",
+        "probability": 0.004158720038496479,
+        "mode": [
+          2,
+          0
+        ],
+        "rank": 12,
+        "gate": 0.32401288636622755,
+        "direction_rank": 6,
+        "selected": false
+      },
+      "gate/train06/368": {
+        "kind": "success",
+        "probability": 0.0005899019386308532,
+        "mode": [
+          3,
+          0
+        ],
+        "rank": 14,
+        "gate": 0.09456512712455017,
+        "direction_rank": 6,
+        "selected": false
+      },
+      "gate/sample/173": {
+        "kind": "contact",
+        "probability": 0.18100948777746093,
+        "mode": [
+          2,
+          0
+        ],
+        "rank": 2,
+        "gate": 0.3003137862589491,
+        "direction_rank": 1,
+        "selected": false
+      },
+      "gate/sample/237": {
+        "kind": "evaluation",
+        "probability": 0.21414239941796093,
+        "mode": [
+          1,
+          0
+        ],
+        "rank": 2,
+        "gate": 0.30823285655186256,
+        "direction_rank": 1,
+        "selected": false
+      },
+      "gate/sample/248": {
+        "kind": "contact",
+        "probability": 0.001896953545089833,
+        "mode": [
+          0,
+          0
+        ],
+        "rank": 15,
+        "gate": 0.03489844131663408,
+        "direction_rank": 6,
+        "selected": false
+      }
+    },
+    "counts": {
+      "contact": 0,
+      "evaluation": 0,
+      "stop": 4,
+      "success": 0
+    },
+    "threat": {
+      "rolls": 1,
+      "stops": 13,
+      "mean": 0.19934252433589586
+    },
+    "quiet": {
+      "rolls": 11,
+      "stops": 671,
+      "mean": 0.09609341634796197
+    },
+    "kl": 0.0,
+    "maximum_kl": 0.0,
+    "rolls": 15,
+    "top_direction_mean": 0.5462570465690209
+  },
+  "independent": {
+    "events": {
+      "clean": {
+        "kind": "evaluation",
+        "probability": 0.028845417354285027,
+        "mode": [
+          4,
+          0
+        ],
+        "rank": 4,
+        "gate": 0.23076333883428019,
+        "direction_rank": 1,
+        "selected": false
+      },
+      "contact": {
+        "kind": "contact",
+        "probability": 0.013690494262327609,
+        "mode": [
+          2,
+          0
+        ],
+        "rank": 8,
+        "gate": 0.10952395409862085,
+        "direction_rank": 1,
+        "selected": false
+      },
+      "stop": {
+        "kind": "stop",
+        "probability": 0.44946567871318605,
+        "mode": [
+          0,
+          0
+        ],
+        "rank": 1,
+        "gate": 0.1983710199243216,
+        "direction_rank": null,
+        "selected": true
+      },
+      "distance/train01/107": {
+        "kind": "stop",
+        "probability": 0.5778449752150102,
+        "mode": [
+          0,
+          0
+        ],
+        "rank": 1,
+        "gate": 0.16401539864615078,
+        "direction_rank": null,
+        "selected": true
+      },
+      "distance/train01/360": {
+        "kind": "contact",
+        "probability": 0.01636030250854811,
+        "mode": [
+          6,
+          0
+        ],
+        "rank": 4,
+        "gate": 0.13088242006838485,
+        "direction_rank": 1,
+        "selected": false
+      },
+      "distance/train02/381": {
+        "kind": "stop",
+        "probability": 0.4382072664942632,
+        "mode": [
+          0,
+          0
+        ],
+        "rank": 1,
+        "gate": 0.1786394611708558,
+        "direction_rank": null,
+        "selected": true
+      },
+      "distance/train03/124": {
+        "kind": "success",
+        "probability": 0.06506882169107198,
+        "mode": [
+          5,
+          0
+        ],
+        "rank": 3,
+        "gate": 0.5205505735285757,
+        "direction_rank": 1,
+        "selected": false
+      },
+      "distance/train03/177": {
+        "kind": "contact",
+        "probability": 0.06651337719885247,
+        "mode": [
+          2,
+          0
+        ],
+        "rank": 3,
+        "gate": 0.5321070175908198,
+        "direction_rank": 1,
+        "selected": false
+      },
+      "distance/train04/281": {
+        "kind": "stop",
+        "probability": 0.44156310492292306,
+        "mode": [
+          0,
+          0
+        ],
+        "rank": 1,
+        "gate": 0.22376301215680325,
+        "direction_rank": null,
+        "selected": true
+      },
+      "distance/train05/169": {
+        "kind": "success",
+        "probability": 0.02769068141537518,
+        "mode": [
+          4,
+          0
+        ],
+        "rank": 4,
+        "gate": 0.22152545132300142,
+        "direction_rank": 1,
+        "selected": false
+      },
+      "distance/train06/89": {
+        "kind": "contact",
+        "probability": 0.03285858481761631,
+        "mode": [
+          6,
+          0
+        ],
+        "rank": 3,
+        "gate": 0.2628686785409305,
+        "direction_rank": 1,
+        "selected": false
+      },
+      "distance/train06/157": {
+        "kind": "contact",
+        "probability": 0.02047867818357145,
+        "mode": [
+          0,
+          0
+        ],
+        "rank": 6,
+        "gate": 0.1638294254685716,
+        "direction_rank": 1,
+        "selected": false
+      },
+      "gate/train03/198": {
+        "kind": "success",
+        "probability": 0.07434819503229279,
+        "mode": [
+          5,
+          0
+        ],
+        "rank": 3,
+        "gate": 0.5947855602583423,
+        "direction_rank": 1,
+        "selected": false
+      },
+      "gate/train04/68": {
+        "kind": "success",
+        "probability": 0.03686712084999907,
+        "mode": [
+          2,
+          0
+        ],
+        "rank": 4,
+        "gate": 0.2949369667999925,
+        "direction_rank": 1,
+        "selected": false
+      },
+      "gate/train05/165": {
+        "kind": "success",
+        "probability": 0.04050161079577845,
+        "mode": [
+          2,
+          0
+        ],
+        "rank": 5,
+        "gate": 0.32401288636622755,
+        "direction_rank": 1,
+        "selected": false
+      },
+      "gate/train06/368": {
+        "kind": "success",
+        "probability": 0.01182064089056878,
+        "mode": [
+          3,
+          0
+        ],
+        "rank": 5,
+        "gate": 0.09456512712455017,
+        "direction_rank": 1,
+        "selected": false
+      },
+      "gate/sample/173": {
+        "kind": "contact",
+        "probability": 0.03753922328236864,
+        "mode": [
+          2,
+          0
+        ],
+        "rank": 4,
+        "gate": 0.3003137862589491,
+        "direction_rank": 1,
+        "selected": false
+      },
+      "gate/sample/237": {
+        "kind": "evaluation",
+        "probability": 0.03852910706898284,
+        "mode": [
+          1,
+          0
+        ],
+        "rank": 4,
+        "gate": 0.30823285655186256,
+        "direction_rank": 1,
+        "selected": false
+      },
+      "gate/sample/248": {
+        "kind": "contact",
+        "probability": 0.004362305164579261,
+        "mode": [
+          0,
+          0
+        ],
+        "rank": 10,
+        "gate": 0.03489844131663408,
+        "direction_rank": 1,
+        "selected": false
+      }
+    },
+    "counts": {
+      "contact": 0,
+      "evaluation": 0,
+      "stop": 4,
+      "success": 0
+    },
+    "threat": {
+      "rolls": 0,
+      "stops": 13,
+      "mean": 0.19934252433589586
+    },
+    "quiet": {
+      "rolls": 0,
+      "stops": 671,
+      "mean": 0.09609341634796197
+    },
+    "kl": 0.10587902496730127,
+    "maximum_kl": 1.0407911886481314,
+    "rolls": 0,
+    "top_direction_mean": 0.12500000000000003
+  }
+}

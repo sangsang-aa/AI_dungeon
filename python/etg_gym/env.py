@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 import time
-from collections import deque
+from collections import Counter, deque
 from typing import Any
 
 import gymnasium as gym
@@ -16,12 +16,20 @@ import numpy as np
 from gymnasium import spaces
 
 from . import obs as obs_pack
-from .ipc import EtgClient
+from .ipc import EtgClient, check_shot_velocity, validate_shot_velocity
 
 # S3-A / ADR-034 reward constants. One decision is 1/15 game-second, so a
 # 200ms cap is 3 missed decisions; anything beyond that is a fault, not a
 # survival reward. near-miss is OFF for the S3-A baseline.
 DT_CAP = 3.0 / 15.0  # 0.2 s
+# ADR-136: fixed-arena enemy rosters. None (default) keeps the legacy exact
+# three-enemy count check; explicit tuples validate the GUID multiset strictly.
+BULLET_KIN_GUID = "01972dee89fc4404a5c408d50007dad5"
+RED_SHOTGUN_GUID = "128db2f0781141bcb505d8f00f9e4d47"
+BULLET_KIN_ROSTER = (BULLET_KIN_GUID,) * 3
+RED_SHOTGUN_ROSTER = BULLET_KIN_ROSTER + (RED_SHOTGUN_GUID,)
+MIXED_ROSTER = (BULLET_KIN_GUID,) * 2 + (RED_SHOTGUN_GUID,) * 2  # ADR-137: 2 Kin + 2 Red
+TWO_RED_ROSTER = (RED_SHOTGUN_GUID,) * 2  # ADR-139: 2 Red only (no Bullet Kin)
 NEAR_MISS_WEIGHT = 0.0
 NEAR_MISS_STEP_CAP = 0.01
 REWARD_MIN, REWARD_MAX = -12.0, 2.0
@@ -151,13 +159,34 @@ class EtgGymEnv(gym.Env):
         timeout: float = 5.0,
         obs_version: str = "v2",
         strict_arena_reset: bool = False,
+        expected_enemy_guids: tuple[str, ...] | None = None,
+        reset_red_shotgun: bool | int | None = None,
+        shot_velocity: int = 0,
     ) -> None:
         super().__init__()
+        validate_shot_velocity(shot_velocity)
+        self.shot_velocity = shot_velocity
         self.host = host
         self.port = port
         self.max_episode_seconds = float(max_episode_seconds)
         self.timeout = float(timeout)
         self.strict_arena_reset = strict_arena_reset
+        if reset_red_shotgun is not None and not (
+                isinstance(reset_red_shotgun, bool)
+                or (isinstance(reset_red_shotgun, int) and reset_red_shotgun in (0, 1, 2, 3))):
+            raise ValueError("reset_red_shotgun must be 0, 1, 2, 3, bool or None")
+        # ADR-136/137: when set, reset requests carry red_shotgun=0/1/2 to pick
+        # the per-episode roster (0 = 3 Kin, 1 = 3 Kin + 1 Red, 2 = 2 Kin + 2 Red);
+        # None keeps legacy reset payloads byte-identical.
+        self.reset_red_shotgun = reset_red_shotgun
+        if expected_enemy_guids is not None:
+            if isinstance(expected_enemy_guids, str):
+                raise ValueError("expected_enemy_guids must be a tuple of GUID strings, not a string")
+            expected_enemy_guids = tuple(expected_enemy_guids)
+            if not expected_enemy_guids or any(not isinstance(g, str) or not g
+                                               for g in expected_enemy_guids):
+                raise ValueError("expected_enemy_guids must be a non-empty tuple of GUID strings")
+        self.expected_enemy_guids = expected_enemy_guids
         if obs_version not in obs_pack.OBS_VERSIONS:
             raise ValueError(f"unknown obs_version: {obs_version!r}")
         # ADR-075: obs schema selector ("v2" archived default, "v3" relative-position).
@@ -295,11 +324,16 @@ class EtgGymEnv(gym.Env):
     # Gym API
     # ------------------------------------------------------------------
     def _request_reset(self, deadline: float) -> dict[str, Any]:
-        request = self.client.send_action(
+        kwargs: dict[str, Any] = dict(
             move=0, aim=0, shoot=0, roll=0, reload_=0, interact=0, reset=1,
             human=1 if self.human_teleop else 0,
             takeover=1 if self.human_takeover else 0,
         )
+        if self.reset_red_shotgun is not None:
+            kwargs["red_shotgun"] = int(self.reset_red_shotgun)
+        if self.shot_velocity:
+            kwargs["shot_velocity"] = self.shot_velocity
+        request = self.client.send_action(**kwargs)
         raw: dict[str, Any] | None = None
         while time.monotonic() < deadline:
             raw = self._sanitize_raw(self._recv_obs())
@@ -312,6 +346,7 @@ class EtgGymEnv(gym.Env):
             raw["reset_ack_seq"] != request["seq"] or raw.get("last_action_seq") != request["seq"]
         ):
             raise RuntimeError("Unexpected action or acknowledgement during arena reset")
+        check_shot_velocity(raw, self.shot_velocity)
         if not bool(raw.get("reset_ok", False)):
             raise RuntimeError(
                 "C# soft reset failed; ensure the game is in the fixed 1-1 arena "
@@ -329,6 +364,7 @@ class EtgGymEnv(gym.Env):
             previous_time = float(raw["time"])
             while time.monotonic() < deadline:
                 frame = self._sanitize_raw(self._recv_obs())
+                check_shot_velocity(frame, self.shot_velocity)
                 now = float(frame["time"])
                 if (not math.isfinite(now) or not now > previous_time
                         or frame.get("last_action_seq") != raw["reset_ack_seq"]
@@ -349,9 +385,17 @@ class EtgGymEnv(gym.Env):
         p, room, shots = raw["player"], raw["room"], raw["projectiles"]
         if not (p.get("invuln") is False and p.get("rolling") is False
                 and p["hp"] == p["max_hp"] == 3 and room["fixed"] and room["escape_count"] == 0
-                and len(room["enemies"]) == 3 and shots["count"] == 0 and not shots["items"]):
+                and self._enemy_roster_ok(room) and shots["count"] == 0 and not shots["items"]):
             raise RuntimeError("Invalid fixed arena start after soft reset")
         return raw, wait
+
+    def _enemy_roster_ok(self, room: dict[str, Any]) -> bool:
+        """ADR-136: legacy default checks count==3; configured roster checks GUIDs."""
+        enemies = room["enemies"]
+        if self.expected_enemy_guids is None:
+            return len(enemies) == 3
+        actual = Counter(str(e.get("guid", "")) for e in enemies)
+        return actual == Counter(self.expected_enemy_guids)
 
     def reset(self, *, seed: int | None = None, options: dict | None = None):
         super().reset(seed=seed)
@@ -410,6 +454,7 @@ class EtgGymEnv(gym.Env):
             takeover=1 if self.human_takeover else 0,
         )
         raw = self._sanitize_raw(self._wait_for_action(int(request["seq"])))
+        check_shot_velocity(raw, self.shot_velocity)
         self._last_obs = raw
 
         obs = self._pack_obs(raw)

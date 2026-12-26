@@ -1,7 +1,8 @@
 # 文档导航
 
 > **先看根目录 `START_HERE.md`（当前唯一入口）**；本文件只做完整目录与旧路径映射。
-> 2026-12-23 更新。[ADR-134 仅移动 PPO](30-reports/adr134-512.md)已通过固定房间生存验收。[ADR-135](30-reports/adr135-move-roll.md)先在原环境学习翻滚，成功后增加一只蓝色霰弹枪敌怪做独立测试。
+> [开发与实验规范](40-ops/DEVELOPMENT.md)提供任务单和验证流程。当前进度与待办见[状态看板](00-status/STATE.md)和[下一步](00-status/NEXT.md)。
+> **ADR 已 175 条：先看 [ADR 索引](00-status/ADR-INDEX.md)**；`DECISIONS.md` 是完整归档，不要从头通读。最新停点 ADR-174（离线 fail）。
 > 历史记录里出现的旧路径，按本文末尾的映射表查找。
 
 ---
@@ -16,7 +17,8 @@ D:\AI_dungen\
    ├─ 00-status\             # 项目状态、决策、术语、会话日志
    │  ├─ STATE.md
    │  ├─ NEXT.md
-   │  ├─ DECISIONS.md
+   │  ├─ ADR-INDEX.md        # 175 条 ADR 的导航（先看这个）
+   │  ├─ DECISIONS.md        # 完整归档（只追加）
    │  ├─ GLOSSARY.md
    │  └─ SESSION_LOG.md
    ├─ 10-design\             # 接口、协议、游戏 API、代码地图
@@ -41,8 +43,11 @@ D:\AI_dungen\
    │  ├─ S0-report.md
    │  ├─ S3-report.md        # 历史/负结果
    │  └─ S3-failure.md       # 当前失败分析
-   └─ 40-ops\                # 操作手册
-      └─ RUNBOOK.md
+   ├─ 40-ops\                # 操作手册
+   │  ├─ DEVELOPMENT.md      # 开发与实验规范
+   │  └─ RUNBOOK.md
+   └─ 50-references\         # 外部论文 PDF、理论推导与证据专档（原文归档，不改项目状态）
+      └─ roll-direction-credit\  # 翻滚方向信用/旧先验/非势差塑形专题（14 篇论文 PDF + 3 篇理论 + 证据台账与哈希清单）
 ```
 
 ---
@@ -55,7 +60,8 @@ D:\AI_dungen\
 |---|---|---|
 | `STATE.md` | 唯一事实来源：看板、已完成、坑 | 每次会话更新 |
 | `NEXT.md` | 最多 3 个下一步任务 + 验收 | 每次会话更新 |
-| `DECISIONS.md` | 为什么这么做（ADR） | 只追加 |
+| `ADR-INDEX.md` | 175 条 ADR 的导航：当前停点、按阶段分组、完整目录 | 先看这个 |
+| `DECISIONS.md` | 为什么这么做（完整 ADR 归档） | 只追加 |
 | `GLOSSARY.md` | 项目术语 + RL 术语 | 按需追加 |
 | `SESSION_LOG.md` | 每次会话记录 | 只追加 |
 
@@ -92,13 +98,46 @@ D:\AI_dungen\
 | `S0-report.md` | S0 五个实验的结论与证据 |
 | `S3-report.md` | S3 / Demo A 报告（已降级为负结果/历史记录） |
 | `S3-failure.md` | S3-C 失败报告：卡门 + 门未关导致逃逸，修复方向与验收 |
-| `known-issues.md` | **问题记录**：ADR-050~089 期间的根因、程序 bug、文档失误、保留近似与修复前后结果对照 |
+| [known-issues.md](30-reports/known-issues.md) | 历史问题、移动与翻滚的排查经验、尚未解决的限制 |
+| [adr135-move-roll.md](30-reports/adr135-move-roll.md) | 动作、回执、奖励检测、冻结采样与轨迹诊断 |
+| [adr135-landing.md](30-reports/adr135-landing.md) | 9×68 观测、八向评分、实测与复核 |
+| [adr151-observation-audit.md](30-reports/adr151-observation-audit.md) | 9×71 观测与历史数据复盘 |
+| [adr152-projectile-probe.md](30-reports/adr152-projectile-probe.md) | 逐弹速度、起滚威胁与实际穿弹 |
+| [adr153-velocity.md](30-reports/adr153-velocity.md) | 可选逐弹速度版本、实机验证与空滚冲突 |
+| [adr154-walk.md](30-reports/adr154-walk.md) | 步行边界、墙边代价与贴墙扣分，23 局双版本离线复验 |
+| [adr155-tail.md](30-reports/adr155-tail.md) | 26 局翻滚保护、末段弹幕、途中撞敌与落地窗口核查 |
+| [adr156-window.md](30-reports/adr156-window.md) | 可选完整翻滚观测、逐弹复验及旧穿弹标签反例 |
+| [adr157-timing.md](30-reports/adr157-timing.md) | 决策、起滚与回执时刻的威胁差异，空滚扣罚和潜力分归属 |
+| [adr158-potential.md](30-reports/adr158-potential.md) | 即时发放、取消和有效后结算潜力分对起滚优势的影响 |
+| [adr159-exploration.md](30-reports/adr159-exploration.md) | 方向惯性、弹幕输入与联合动作计数探索的离线对照 |
+| [adr160-split.md](30-reports/adr160-split.md) | 可逆分解、翻滚方向独立初始化与确定性行为风险 |
+| [adr161-residual.md](30-reports/adr161-residual.md) | 零初始化翻滚修正头、探索分布与训练概率复核 |
+| [adr162-idle.md](30-reports/adr162-idle.md) | 空滚免罚、扣罚上限与跨滚退款的优势归属 |
+| [adr163-direction.md](30-reports/adr163-direction.md) | 独立翻滚方向采样、路径敌距与观测版本复验 |
+| [adr164-loop.md](30-reports/adr164-loop.md) | 整局方向 PPO、拒局与恢复、确定性翻滚上限 |
+| [adr165-gate.md](30-reports/adr165-gate.md) | 独立翻滚门控、方向排序上限与无威胁起滚风险 |
+| [adr171-split.md](30-reports/adr171-split.md) | 双红实机 PPO 时机与方向对照、冻结评估及梯度归因 |
+| [adr172-models.md](30-reports/adr172-models.md) | 模型分类、逐文件清单、步行与翻滚权重来源和分支依赖 |
+| [adr173-direction.md](30-reports/adr173-direction.md) | 独立八向与继承方向的双红实机对照、最新清单与同帧分析 |
+| [adr170-weight.md](30-reports/adr170-weight.md) | 方向权重与修正位置、前段相交权重及撞敌风险 |
+| [adr169-margin.md](30-reports/adr169-margin.md) | 逐局方向分差、成功和接触动作的跨画面检查 |
+| [adr168-prior.md](30-reports/adr168-prior.md) | 旧翻滚方向偏好消融、八向排名与步行概率门槛 |
+| [adr166-frozen.md](30-reports/adr166-frozen.md) | 双红实机冻结验证、方向探索覆盖与受伤案例 |
+| [adr167-pilot.md](30-reports/adr167-pilot.md) | 双红小批 PPO 三组实机对照、关闭探索评估与成功动作排名 |
 
 ### 40-ops：操作手册
 
 | 文件 | 作用 |
 |---|---|
-| `RUNBOOK.md` | 构建、部署、日志、训练、排障 |
+| [DEVELOPMENT.md](40-ops/DEVELOPMENT.md) | 任务单、开发验证、证据、故障处理与交接 |
+| [RUNBOOK.md](40-ops/RUNBOOK.md) | 构建、部署、日志、训练、排障 |
+
+### 50-references：论文、理论与外部证据专档
+
+| 目录 | 内容 |
+|---|---|
+| [50-references/README.md](50-references/README.md) | 文献与参考档案功能层索引、PDF/证据归档约定 |
+| [roll-direction-credit/](50-references/roll-direction-credit/README.md) | 2026-12-26 专题归档：14 篇论文 PDF 与精读卡片（含 PBRS、SIL、COMA、Go-Explore、Primacy Bias、VDN-PPO 等）、3 篇理论笔记（含 ADR-174 草案实现核查提醒）、E1–E13 本地实证台账 + 15 份原样快照 + 全量 SHA-256 清单 |
 
 ---
 
@@ -110,8 +149,9 @@ D:\AI_dungen\
 2. `AGENTS.md`（工作协议）
 3. `docs/00-status/STATE.md`
 4. `docs/00-status/NEXT.md`
-5. `docs/00-status/DECISIONS.md`（最近 10 条）
-6. `docs/00-status/GLOSSARY.md`
+5. `docs/00-status/ADR-INDEX.md`（先看当前停点与分组）
+6. `docs/00-status/DECISIONS.md`（按索引查具体 ADR，不必通读）
+7. `docs/00-status/GLOSSARY.md`
 
 **查游戏 API：** `docs/10-design/game-api-notes.md`
 

@@ -1763,7 +1763,7 @@
 
 ## 2026-12-23 ADR-135 阶段目标
 
-- 先在原三敌环境完成翻滚学习与验收，暂不改动观测和奖励。模型冻结后再加一只蓝色霰弹枪敌怪做四敌测试。已核对现有三敌生成、重置和逐帧检查位置。新增敌人的游戏标识和位置待实测前核实。
+- 先在原三敌环境完成翻滚学习与验收，暂不改动观测和奖励。原计划模型冻结后再加一只霰弹枪敌怪做四敌测试；2026-12-24 用户更正：敌怪为红色（基础预制体 `BulletShotgunMan`），用途改为加入训练提高翻滚使用率。已核对现有三敌生成、重置和逐帧检查位置。新增敌人的游戏标识和位置待实测前核实。
 - 本次只更新目标与验收文档，未修改运行代码、生成敌人或启动训练。
 
 ## 2026-12-23 代码指南（code-guide）
@@ -1772,7 +1772,7 @@
 
 ## 2026-12-23 ADR-135 离线接口查证
 
-- 核对本机游戏代码和数据库。蓝色变体为 `BulletShotgunMan_Blue`，生成 GUID 与图鉴 ID 已区分。发现强制输入下翻滚方向随当前移动变化，碰撞可伤敌，软重置未显式结束翻滚。[游戏接口证据](../10-design/game-api-notes.md)。
+- 核对本机游戏代码和数据库。原记录把目标记为蓝色变体 `BulletShotgunMan_Blue`；2026-12-24 用户更正目标应为红色基础预制体 `BulletShotgunMan`（见[红色霰弹枪敌怪](../10-design/game-api-notes.md#adr-135-红色霰弹枪敌怪2026-12-24-更正)），蓝色作废。发现强制输入下翻滚方向随当前移动变化，碰撞可伤敌，软重置未显式结束翻滚。[游戏接口证据](../10-design/game-api-notes.md)。
 - 运行 `.\.venv\Scripts\python.exe -B -X utf8 scripts\adr135_probe.py`，18 组合、原分布与仅移动混合、双分量缓冲区及内存重载均通过，两种概率比最大偏差均为 0。运行 `.\.venv\Scripts\python.exe -B -X utf8 -m unittest discover -s tests`，193/193 通过。
 - [后续短测和 PPO 接入项](../30-reports/adr135-move-roll.md)已记录。未更改运行代码、训练环境或参数，未连接游戏、生成敌人或更新策略。
 
@@ -1796,3 +1796,542 @@
 - WorkBuddy 编写严格重置和初版单测。审查后补充等待中间帧的回执、时钟与超时检查。在 Python 包装器锁定已确认的翻滚方向，保留翻滚按钮、原始动作与发送方向。短测增加跨落地按住、落地后操控和离线复核。
 - 全部 208 项单测及离线组件检查通过。实机 `20261223_220244`、`20261223_220534` 两轮及只读复核通过，16 次起滚、20 次重置，滚中重置各等待 589 ms。两轮均重现撞敌后扣 0.5 血。[验收数据与命令](../30-reports/adr135-move-roll.md)。
 - 游戏已断开并恢复插件暂停。未改游戏插件、敌群、观测和奖励，未启动训练。下一步接入多帧 PPO 双分量动作。
+
+## 2026-12-23 ADR-135 有效翻滚与附加分试算
+
+- 用户授权正常退出、部署和重启。旧插件和日志已备份，Release 构建 0 警告 0 错误，部署哈希一致。通过 Steam 重启后确认 Pilot、原种子和三敌房间。首次连接处于手动暂停，恢复后完成四轮 48 个指定动作场景。
+- [四轮记录与复核](../30-reports/adr135-move-roll.md#第三轮结果2026-12-23) 合计 1,770 步、43 次实际起滚、28 次穿过威胁弹、10 次有效。第二轮无正例，保留失败。后两轮增加后退再迎弹的对照，8 次均通过 0.2 秒检查，其中 2 次随后掉血。214 项单测及新旧方向锁定、重置回归通过。
+- 附加分候选每次 +0.02、每局最多 +0.10，默认关闭。没有更新模型或新增敌人。游戏断开，插件已恢复暂停。下一步接通双分量多帧 PPO，分别复算基础分与附加分。
+
+## 2026-12-24 ADR-135 双分量 PPO 接入与短测
+
+- 原三敌环境已启动，确认种子 20261108，恢复暂停后采一局并完成 21 次 Adam 更新。两分量均变化，联合 KL 通过。冻结重载后确定性与原分布各测一局，三局均存活 60 秒，分别损失 0.5、0、1.5 血。游戏已断开并恢复插件暂停。
+- [短测与复算](../30-reports/adr135-move-roll.md#第四轮结果2026-12-24)共 2,464 步，19 次起滚、4 次穿弹、0 次匹配威胁弹。补方向 9 次，滚中受伤 3 次。新增方向来源分组。第三轮 10 个已知正例复算确认延迟附加分传回起滚。218 项单测通过。原始轨迹和日志在 `artifacts/adr135_ppo/20261224_smoke01/`。
+- 仅验证接口，未继续训练、未新增敌人。下一步冻结初始策略估计有效翻滚出现频率，再确定正式训练对照参数。
+
+## 2026-12-24 ADR-135 初始翻滚探索对照
+
+- 从清洗移动 BC 初始化两份冻结策略，仅翻滚偏置不同。[16 对实机数据](../30-reports/adr135-move-roll.md#第五轮结果2026-12-24)共 26,326 步、386 次实际起滚。1% 组 15/16 满时、0 次有效，2% 组 16/16 满时、1 次有效。全程零更新。
+- 第 9 对发现落地与新起滚发生在同一决策间隔，按按钮上升沿、游戏编号和锁定方向修正校验。隔离该次尝试与三次跳号，原种子重采。32 局重放与摘要一致，223 项单测通过。证据在 `artifacts/adr135_coverage/20261224_pairs/`。
+- 补方向受伤 50/153，自主选向 6/232。建议先对照补方向。原动作规则和奖励保持不变，未启动正式训练。游戏断开并恢复插件暂停。
+
+## 2026-12-24 ADR-135 明确选向与异常翻滚检查
+
+- 新 PPO 路径采用条件分布，停步不翻滚，滚中维持原方向并释放按钮。校验采样、实发动作、起滚事件和回放，锁定状态随 PPO 小批次打乱。合成更新和重载通过，原实机策略保持冻结。
+- [16 局复测](../30-reports/adr135-move-roll.md#第六轮结果2026-12-24)全部满时，83 次按下全部确认起滚，742 个锁定步无改向或重复按下。82 次观察到落地，3 次墙边短位移，1 次在局末仍在滚动。第 14 局一次跳号已隔离重采。新组 13,327 步与旧两轮数据复算一致，229 项单测通过。
+- 相比旧 1% 组滚中受伤 29 → 4，长停受伤 1 → 6，零有效翻滚。游戏断开并恢复插件暂停。证据在 `artifacts/adr135_directed/20261224_p01/`，未启动正式训练。
+
+## 2026-12-24 ADR-135 翻滚时机和距离诊断
+
+- 新增只读脚本 `scripts/adr135_timing.py` 和测试。用第五轮记录估计翻滚曲线，第六轮 82 次完整翻滚验证，落点误差中位数 0.063 格。第三轮脚本 28 次匹配中几何估计检出 24 次，误报 2 次。保留游戏原生奖励判定。
+- [复核结果](../30-reports/adr135-move-roll.md#第七轮结果2026-12-24) 14 次有威胁起滚、6 次长停受伤、4 次滚中含落地失血、2 次落地后结算窗口失血。单次奖励提高到 0.10 在相同记录仍为零。当前八向共用同一翻滚概率。证据为第六轮目录下 `timing.json`、`roll_hits.png`、`timing_tests.log`。
+- 232 项单测通过。未接入游戏、未更新权重或修改奖励。下一步对照分方向的翻滚选择和落点风险。
+
+## 2026-12-24 ADR-135 落点简化复核
+
+只读比较第六轮 82 次完整翻滚，预测落点检出 6/8 次近敌，结合起点为 8/8。第五轮查到两次自主选向的途中撞敌反例。明细在第六轮目录 `endpoint_check.json` 和 `old_contact_check.json`。未改策略、奖励或游戏。
+
+## 2026-12-24 ADR-135 第八轮 9×68 翻滚观测
+
+- 在原 9×65 后追加三列每方向翻滚几何，接入八方向条件翻滚概率。原移动 BC 一次性初始化，新动作输入权重为零，每方向翻滚先验 1%。保留动作保护和基础奖励。
+- [16 局冻结实测](../30-reports/adr135-landing.md)共 13,291 步、79 次起滚、1 次有效翻滚，零非正常起滚，最大步长 156 ms。新旧两组 26,618 步复算一致，落点误差中位数 0.080 格，237 项单测通过。
+- 记录第 7 局近敌漏报和第 13 局撞敌受伤。补充代码地图、问题记录、复验命令与导航。未正式训练。游戏已断开并恢复插件暂停。
+
+## 2026-12-24 ADR-135 第九轮短程 PPO 对照
+
+- 两组从同一份 ADR-111 移动 BC 初始化，配对采样各训练 8 局，分别完成 168 次 Adam 更新。9×68 第 4 和第 7 局首轮回执跳号，复算并隔离后按原种子重采。固定两份第 8 局权重，各跑 2 局确定性及 2 局原分布。
+- [第九轮结果](../30-reports/adr135-landing.md#第九轮结果2026-12-24) 两组训练总失血分别 7 和 3，真人持续同向误停分别 399 和 372。训练 65 次起滚，0 次有效。24 局均满时且复算一致。239 项测试通过。证据在 `artifacts/adr135_short/20261224_pair8/`。
+- 游戏已断开并恢复插件暂停。未部署、未正式长训、未增加新敌人。建议先核算有效翻滚探索覆盖。
+
+## 2026-12-24 文档更正：红色霰弹枪敌怪（未改代码/未训练）
+
+- 用户更正：目标霰弹枪敌怪是**红色**，此前记录的蓝色有误；加入目的是以必须执行翻滚才能应对的敌人提高翻滚探索与使用率（当前三敌下翻滚探索不足），原“第四敌仅在训练成功后做独立测试、不参与训练”的安排作废。
+- 离线复核本机 `enemies_base_001`：没有 `BulletShotgunMan_Red.prefab`；红色即基础预制体 `BulletShotgunMan.prefab`，EnemyGuid `128db2f0781141bcb505d8f00f9e4d47`，图鉴名称键 `#SHOTGUNMAN_ENCNAME`，相关基础攻击脚本 `BulletShotgunManRedBasicAttack1`，预制体显示名 "Shotgun Man"；蓝色 `BulletShotgunMan_Blue`（`b54d89f9...`）作废、不使用。
+- 已同步 `game-api-notes.md`、`adr135-move-roll.md`、`adr135-landing.md`、`DECISIONS.md`、`STATE.md`、`NEXT.md`、`README.md`、`START_HERE.md`、`code-guide.md`、`known-issues.md`。当前环境仍为原 3 只 Bullet Kin，未改 C#/环境/观测/奖励，未生成敌人、未训练。具体接入与验收待新 ADR。
+
+## 2026-12-24 ADR-136 草案：红色霰弹枪敌怪提高翻滚探索
+
+- 核对当前写死三敌的位置：C# `ArenaController`（3 个 `EnemyOffsets` + `BulletMan`）、`env.py::_arena_start`（`len(enemies)==3`）、`adr098_preflight.py::frame_ok`（被 `adr135_coverage.py`/`adr135_ppo.py` 回放调用）、`adr135_dodge.py` 等旧审计脚本；`mpc.py`/`roll_prediction.py` 已按 `room["enemies"]` 与 `projectiles.items` 遍历，观测维度不需改。
+- 起草 ADR-136（`DECISIONS.md` 末尾，草案待批准）：3 只 Bullet Kin + 1 只红色霰弹枪 `BulletShotgunMan`（GUID `128db2f0...`）、C# 默认关闭开关、Python 按 GUID 多重集严格校验、观测/奖励/动作不变；阶段 0 离线先行，阶段 1 实机短测/阶段 2 短程 A/B/阶段 3 正式另批。四个决策点待用户拍板。
+- 同步 STATE/NEXT；未改代码、未连游戏、未生成敌人、未训练、未提交。
+
+## 2026-12-24 ADR-136 用户补充：带上翻滚附加分
+
+- 用户答复“把翻滚附加分带上”：ADR-136 草案已更新——沿用现有 `dodge.py` 有效翻滚附加分（+0.02/次，每局最多 5 次/+0.10，落地 0.2s 无伤后结算），不改公式；训练开启（`train_bonus=True`，阶段 2 三敌组与 3+1 红敌组同开），正式评估仍沿用 ADR-135 关闭附加分（`eval_bonus=False`）只看基础生存分并另报有效翻滚；观测不变、不加强制翻滚规则。其余决策点（阵容/位置/是否批准阶段 0）仍待确认，未改代码/未训练。
+
+## 2026-12-24 ADR-136 用户批准 + 阶段 0 离线完成
+
+- 用户答复：① 不替换（3 Bullet Kin + 1 红霰弹枪，共 4 只）② 红敌位置阶段 1 实机选定 ③ 批准阶段 0 离线。
+- C#：`ArenaController.cs` 新增 `RedShotgunPrefab/Guid/Offset(0,6)/Enabled`，开关打开时用 `EnemyDatabase.GetOrLoadByGuid` 生成第 4 只并核对 GUID、加入 `Spawned`；`Plugin.cs` 新增默认 false 的 `Training.RedShotgunEnemy` 配置。Release 构建 0 错 0 警（`artifacts/adr136_red_shotgun/build_stage0.log`），未部署。
+- Python：`env.py` 加 GUID 常量与 `expected_enemy_guids`（默认 None 保持 len==3 旧行为，配置时按 GUID 多重集严格核对）；`adr098_preflight.py::frame_ok` 加可选 `expected_enemy_guids`；`adr135_roll_env.py::RollArena/arena` 加 `red_shotgun` 开关传 `RED_SHOTGUN_ROSTER`。
+- 新增 `scripts/adr136_red_shotgun_smoke.py`（`artifacts/adr136_red_shotgun/stage0_smoke.json` 9/9）和 `tests/test_adr136_red_shotgun.py`（10 项）；全量单测 249/249 通过；旧证据 SHA256 不变。
+- 未连游戏、未生成敌人、未训练、未部署、未提交（工作区另有并行未提交改动）。阶段 1/2 待确认。
+
+## 2026-12-24 ADR-136 阶段 1 准备（用户批准进入，待部署）
+
+- 用户要求先看 ADR-100 之后的写法再进入阶段 1。已按同一规范实现：`adr100_episodes.collect` 加可选 `expected_enemy_guids`；`adr135_ppo.capture/replay` 加 `red_shotgun=False`（透传 `RED_SHOTGUN_ROSTER` 到 arena/collect/replay/frame_ok）；旧 obs68 `det1` 回放与 `det1.json` 逐项一致。
+- 新增 `scripts/adr136_red_shotgun_live.py`（冻结 9×68 `train08.zip`、`det1`+`sample1`、wire/rows/failure、逐步 `Wire` 重放、红敌血量/弹丸归因/齐射统计、配置与 DLL 哈希校验、插件日志 `enemy#4 RED` 计数、`--verify` 离线复验）与 `tests/test_adr136_red_shotgun_live.py`（10 项）；全量单测 259/259。
+- 已构建 Release DLL（0 错 0 警）并把 BepInEx 配置设为 `RedShotgunEnemy = true`；尝试部署时因 `EtG.exe`（PID 9972）仍加载旧 DLL，`Copy-Item` 失败（文件被映射占用）。未覆盖成功、未连游戏、未训练；待用户正常关闭游戏后部署并重启。
+- 同步 ADR-136/STATE/NEXT；未提交（工作区含并行未提交改动）。
+
+## 2026-12-24 ADR-136 阶段 1 实机短测通过
+
+- 用户关闭游戏后部署新 DLL（哈希 `edda143b…` 与构建一致），配置 `RedShotgunEnemy=true`；用户重启进固定房，插件日志确认 `enemy#4 RED guid=128db2f0781141bcb505d8f00f9e4d47 desired=(274.25,23.13) actual=(274.25,23.91) local=(11.25,17.91)`。
+- 首跑 `stage1_20261224_182546/` 在 det1 第 506 步遇旧回执跳号（gap）异常；按 ADR-132/135 规范扩展 `adr135_coverage.check_rejection(..., red_shotgun=)` 并在 live 脚本加隔离验证+最多 4 次重试，失败证据保留。最终干净跑 `stage1_20261224_182926/`：det1（seed 20274821）821 步 60s、失血 0.5、起滚 0/有效 0；sample1（seed 20274822）821 步 60s、失血 1.0、起滚 4/有效 0；两局均 17 次 5 弹齐射、红敌 30 HP 未受伤、每帧精确 4 敌、重置干净（hp3/0 弹/fixed/escape0）、max dt 81/98 ms；插件 `enemy#4 RED` 日志 +2；权重未变。
+- 更新脚本分析：单发最近敌归因仅作诊断，红敌发弹判定改为同步新弹同点聚类（5 弹齐射，Bullet Kin 全为单发）；`verify()` 补 `torch.set_num_threads(1)` 后离线 `--verify` 通过；全量单测 259/259、阶段 0 smoke 9/9。文档同步 ADR-136/STATE/NEXT/README/code-guide/game-api-notes/RUNBOOK。阶段 2 短程 A/B 待用户确认；未训练、未提交（工作区含并行未提交改动）。
+
+## 2026-12-24 ADR-136 阶段 2 准备（密度核对 + 逐局阵容覆写协议）
+
+- 用户确认进入阶段 2，并反馈弹幕密度偏高。离线同口径核对：三敌基线平均在场弹幕 1.9–2.0、峰值 4–5、新增 1.6–1.7/s；3+1 红敌 4.35–4.38（2.25×）、p95=8、峰值 8–9、新增 3.0–3.15/s（红敌 17×5=85 发占 47%），但冻结策略仍满 60s（失血 0.5/1.0）。用户选择维持 3 Kin + 1 红敌，不改射速/弹数。
+- 为同局完成两组 A/B，新增逐局 reset 字段 `red_shotgun`（0/1，缺省 -1 保持启动配置）：`TcpServer.cs`/`Plugin.cs` 应用并在断线/训练关闭恢复配置；Python `ipc.py`/`env.py`/`adr135_roll_env.py`（`send_roster`）/`adr135_ppo.py`/`adr135_coverage.py` 透传；`Wire` 兼容旧 Stage 1 wire（复验 OK）。
+- 新增 `scripts/adr136_red_shotgun_short.py`（base vs red，8 训练 + 4 冻结评估，配对种子 13000 偏移，训练开附加分/移动混合，评估关附加分原分布，失败隔离重试）与 `tests/test_adr136_red_shotgun_short.py`（6 项）；全量单测 265/265、stage0 smoke 9/9、双臂初始化一致、C# Release 0 错 0 警。**待游戏关闭部署新 DLL 后跑 stage 2**；未训练、未提交。
+
+## 2026-12-24 开发与实验规范
+
+- 将 ADR-099 以来的采集、回放、故障隔离和 PPO 验收流程整理为[开发与实验规范](../40-ops/DEVELOPMENT.md)，含可复制任务单、按改动类型选测试的表格、证据清单和交接检查。已从 START_HERE、AGENTS、文档导航、代码地图和 RUNBOOK 关联，补充 wire / rows 术语。同步状态页与 ADR-136 已有阶段 1 准备记录，未变更实验决策。
+- 首次按手册运行第九轮离线复算时，加载 adr135_coverage.py 报找不到 etg_gym。已在 RUNBOOK 补上 PowerShell 当前会话的 PYTHONPATH 设置。复跑 adr135_short.py 原目录且不加 --live，输出 Verified 24 episodes。对照逐局摘要核验 19,676 步、训练起滚 65 次、起滚前有威胁 7 次、有效 0 次，核实 train04 请求 522 的跳号和重采记录。
+- 链接、脚本模式、案例和空白检查见本机 `artifacts/docs_development/20261224/checks.log`，离线复算见同目录 `replay_with_path.log`。仅修改文档，未连接游戏、部署、续训、改写原检查点或提交。ADR-136 四敌实机验证仍待执行。
+
+## 2026-12-24 ADR-136 阶段 2 短程 A/B（三敌 vs 3+1 红敌）
+
+- 部署逐局阵容覆写 DLL（sha256 `b337107d...`）后运行 `scripts/adr136_red_shotgun_short.py artifacts/adr136_red_shotgun/short_20261224 --live`；进程问题：缺 `PYTHONPATH=python` 导致导入失败（`logs/short_failed_import.log`）、预建输出目录 `FileExistsError`、`base train07` 遇既有 `gap` 异常后游戏失焦使 `wait_ready` 超时（`logs/short_20261224_run_failed_focus_train07.log`）。将 `root.mkdir(exist_ok=False)` 改为与 `adr135_short.py` 一致的可恢复写法，切前台后原目录恢复，`Verified 24 episodes`；另做纯离线重放复验同样通过（`logs/short_20261224_verify.log`）。
+- 结果：两臂各 8 训练 + 4 评估共 24 局均满 60 秒。训练失血 base 3.0 / red 6.5，长停受伤 1 / 4，起滚 36 / 34，有效翻滚 0 / 0；评估 det 失血 0.5 / 1.0、sample 1.5 / 2.5，起滚 0/0 与 12/12，有效 0；隔离重试 base train07、red det1 各 1 次。
+- 结论：红敌提高压力（失血/长停）但未提高起滚，有效翻滚仍 0，60 秒窗口两臂全部满时；符合用户“目标生存时间偏短、策略轻松活到规定时间”的观察。未自动长训；下一步与用户讨论延长回合上限/加压方案（改动需另写 ADR）。
+- 同步 STATE/NEXT/DECISIONS；未提交（工作区含并行未提交改动）。
+
+## 2026-12-24 ADR-137 三分钟目标 + 2 Kin + 2 Red 阶段 0
+
+- 用户 2026-12-24 定：① 回合上限抬到 180s；② 阵容改为 2 只普通子弹怪 + 2 只红色霰弹枪敌怪；③ 主指标仍为存活时长，避免其他易 hack 指标。
+- 实现：`outcome.py` 加 `LONG_HORIZON=180` 并参数化 `outcome_step(horizon=)`（默认 60 不变）；`horizon.py` `HorizonArena(horizon=)` 时钟 `remaining/horizon`；`env.py` 加 `MIXED_ROSTER` 允许 `reset_red_shotgun` 0/1/2；`ipc.py` 接受 2；`adr135_roll_env.py` 加 `roster`/`horizon`；`adr135_ppo.py`/`adr135_coverage.py` 加 `roster`/`horizon` 并改用 `roster_guids`；C# `ArenaController.RosterMode`（模式 2 生成 2 Kin `(-3,3),(3,3)` + 2 Red 候选 `(-3,6),(3,6)`）、`Plugin.cs` 逐局 reset 应用并记录 `[S1-D] roster mode=2`、`TcpServer.cs` clamp `[-1,2]`。
+- 离线验证：`scripts/adr137_long_pressure_smoke.py` 9/9（`artifacts/adr137_long_pressure/stage0_smoke.json`）；新增 `tests/test_adr137_long_pressure.py` 10 项；全量单测 275/275；ADR-136 smoke 9/9；旧 60s 证据回归（见 `artifacts/adr137_long_pressure/old_stage2_replay.log`）；C# Release 0 错 0 警（`build_stage0.log`）。
+- 未部署 DLL、未连游戏、未训练。阶段 1 实机短测（部署后冻结权重 3 Kin vs 2+2 各 1 局 180s）与阶段 2 短程 A/B 待确认；未提交（工作区含并行未提交改动）。
+
+## 2026-12-24 ADR-137 阶段 1 首跑：gap 阻塞与 ADR-138 修复
+
+- 部署 ADR-137 DLL（sha256 `1aefc355...`）后运行 `scripts/adr137_long_live.py`：4 次采集均在约 110–113s 报 `Inconsistent transition`（old seq=1281 last=1268 → match seq=1282 跳号），`check_rejection` 判定 `gap`，重试 4 次用尽；证据 `artifacts/adr137_long_pressure/stage1_20261224_192118/`（4 个 failure.json 保留）。
+- 诊断：连败间隔约 112.6 游戏秒（约 56s 真实时间），`last_action_latency_ms` 约 76ms（正常 36ms）随后出现 5ms 间隔的两次发布；根因为 `Plugin.TickTcp` 在动作消费后、发布前被主线程卡顿打断，发布了上一动作的旧观测，下一帧再发新动作观测使 seq 跳号。
+- 修复（ADR-138）：`Plugin.cs` 增加 `_lastPublishedActionSeq`，仅当 `appliedSeq` 与上次发布不同才发布（连接时重置）。C# Release 0 错 0 警；单测 13 项 OK；smoke 9/9（`stage0_smoke_with_adr138.json`）。
+- 待关闭游戏部署新 DLL 后重跑阶段 1；未提交。
+- 修复后第二轮（`stage1_20261224_193437`）：167s/2001 步无 gap，撞采集器 `range(2001)` 上限（`Missing episode boundary`）；将 `collect` 增加 `max_steps` 参数（默认 2001），`capture` 按 `step_cap(horizon)`（180s→2702）；全量单测 279/279。继续重跑阶段 1。
+- 第三轮（`stage1_20261224_193804`）：180s 采集完整、无 gap，`summarize` 写死 60s 导致 stats.seconds=60；把 `summarize(horizon=60.)` 与 `diagnostics(horizon=)` 参数化。
+- 第四轮（`stage1_20261224_193952`）：重置首帧 `invuln=True` 后客户端等待帧，但发布门控压制重复帧 → reset 超时；修正门控放行 `_lastAction.Reset != 0` 的等待帧。C# Release 0 错 0 警，单测 279/279、smoke 9/9；待再次部署。
+
+## 2026-12-24 ADR-137 阶段 1 通过 + 阶段 2 启动
+
+- 修复链完成后部署 DLL `d449f9dc...`；阶段 1 `artifacts/adr137_long_pressure/stage1_20261224_195217/`：base 180.0s timeout 失血 0.0（2462 步），red2 180.0s timeout 失血 2.0（2465 步，弹幕均值 6.32、峰值 12、新增 3.79 发/s、红敌齐射聚类 98 次、红敌 HP 30、坐标 world (271.25,23.906)/(277.25,23.906)），两局每帧 GUID 精确匹配、重置干净、时钟 1→0、max_dt 104/100ms、rejected 0；离线 `--verify` OK（修正 verify 的 attempt/rejected 字段比较）。
+- 启动阶段 2 `PYTHONPATH=python scripts/adr137_long_short.py artifacts/adr137_long_pressure/short_20261224 --live`（base vs red2，各 6 训练 + det1/sample1 评估，180s/局），后台运行中。单测 279/279、smoke 9/9 通过；未提交。
+
+## 2026-12-24 ADR-137 阶段 2 短程 A/B 完成
+
+- `PYTHONPATH=python scripts/adr137_long_short.py artifacts/adr137_long_pressure/short_20261224 --live` 完成（26m20s，16 局 180s：各 6 训练 + det1/sample1）；另做纯离线重放（2m58s）两次均 `Verified 16 episodes`，0 次隔离重试。
+- 结果：base 8/8 满 180s，训练失血 4.5、长停 1、起滚 79、有效 0；red2 6/8 满（train03 93.58s 死、sample1 108.468s 死），训练失血 13.0、长停 8、起滚 77、有效 0（crossed 3/matched 1 但未有效）；KL max 6.61e-4 vs 6.17e-4。红敌提高压力、未提高翻滚。
+- 同步 ADR-137/STATE/NEXT；未自动长训；未提交（工作区含并行未提交改动）。
+
+## 2026-12-24 ADR-137 阶段 2 离线诊断：有效翻滚为 0 的原因
+
+- 对 `artifacts/adr137_long_pressure/short_20261224` 全部 16 局逐帧归因（不加权、不改代码）：
+  - base：93 次起滚，威胁>0 仅 11 次（11.8%），82 次起滚时 threats=0；crossed=0，matched=0。
+  - red2：85 次起滚，威胁>0 17 次（20.0%），68 次 threats=0；crossed 3、matched 1。
+  - 唯一 matched 的翻滚（red2/train01，id=5，t=778.534）：起滚时 vulnerable=True、threats=4，t=778.757 crossed=True/matched=True，但 t=779.052 仍在滚中掉 0.5 血（3.0→2.5），按 `dodge.py` 规则 `loss>0` 立即清空 pending → 不算有效（并非判定代码 bug，是穿过 4 弹中的 1 发、被另一发命中）。
+  - 另有 1 次落地后 0.2s 内掉血（非 matched 翻滚），同样被现行规则排除。
+- 结论：有效翻滚 0 的主因是**行为**——策略只在多数无威胁时起滚（80–88% 的起滚 threats=0），近弹时极少选择穿弹；唯一一次 matched 又同时吃到第二发。规则/审计无明显误判；6 局短程 KL 仅 6.6e-4，训练信号不足以改变这个策略。
+
+## 2026-12-24 ADR-139 只留 2 只红敌（无 Kin）+ 24 局训练 阶段 0
+
+- 用户提问「是不是只剩红敌效果更好（Kin 单发会形成组合、让模型不敢尝试）」并定：2 Red only、24 训练 + det1/sample1、不需要 base。离线归因支撑部分判断：red2 85 次起滚仅 17 次 threats>0（20%），唯一 matched 在滚中吃到第 2 发（hp 3→2.5）失效；red2 弹幕 3.79 发/s，估算 2 Red ≈2.65 发/s。
+- 实现：C# `ArenaController.RosterMode=3`（TwoRedOffsets `(-3,6),(3,6)`，无 Kin）、Plugin reset 处理 3 并记录 `[S1-D] roster mode=3 (2 Red only)`、TcpServer clamp `[-1,3]`；Python `TWO_RED_ROSTER`、env/ipc/roll_env/ppo 接受 0..3；新增 `scripts/adr139_two_red_live.py`、`scripts/adr139_two_red_short.py`、`scripts/adr139_two_red_smoke.py`、`tests/test_adr139_two_red.py`；更新旧测试/ smokes 上限 3→4。
+- 验证：新 smoke 8/8（`artifacts/adr139_two_red/stage0_smoke.json`）、新单测 8 项、全量单测 287/287、ADR-136/137 smoke 9/9、旧阶段 1 `verify OK`、C# Release 0 错 0 警（`build_stage0.log`）。未部署、未训练；待关闭游戏部署。
+
+## 2026-12-24 ADR-139 阶段 1 通过、阶段 2 启动
+
+- 部署 DLL `d5453820...`；阶段 1 `artifacts/adr139_two_red/stage1_20261224_204534/`：`verify OK`、`passed=true`、0 拒收：redonly 2465 步 180.0s timeout 失血 0，每帧 2 红敌（HP 30），齐射 100 次全 size 5（无 Kin 单发），在场弹幕均值 4.66/峰 10/新增 2.81 发/s（red2 为 3.79 发/s），max_dt 133ms，时钟 1→0、重置干净。启动前两次因焦点被切走 `wait_ready` 超时（未采集）。
+- 启动阶段 2 `scripts/adr139_two_red_short.py artifacts/adr139_two_red/train_20261224 --live`（单臂 24 训练 + det1/sample1，无 base），已确认进入采集（train=True、scale=2.0）。未提交。
+
+## 2026-12-24 ADR-139 阶段 2 完成（2 Red only 24 训练，无 base）
+
+- `scripts/adr139_two_red_short.py artifacts/adr139_two_red/train_20261224 --live` 完成（43m55s），另做离线重放复验 `Verified 26 episodes`（5m08s，`logs/stage2_verify.log`）；0 重试。
+- 结果：训练 24/24 满 180s、0 死亡、失血 32.5（1.35/局，低于 red2 2.17/局）、长停 20、起滚 358、crossed 2/matched 0/effective 0；KL max 5.36e-4、roll_mean 0.010→0.0106；冻结 det1 满 180s（失血 2.5、long_hits 5、flags 3），sample1 102.41s 死亡（失血 3）。
+- 起滚威胁占比：总 41/358=11.5%；每 6 组 20.0% → 10.5% → 7.5% → 10.1%，未上升。结论：2 Red 压力轻、步行可活满、有效翻滚附加分零触发，训练未学到穿弹。同步 ADR-139/STATE/NEXT；未提交、未长训。
+
+## 2026-12-24 ADR-140 阶段 0 离线完成（有威胁尝试分退火 + roll_lambda 探索混合）
+
+- 前置离线诊断（ADR-139 redonly 24 训练局）纠正直觉：“翻滚加速”不成立（有/无威胁可翻滚帧请求率 0.65%/0.63%，方向均匀≈1% 先验噪声；滚动 speed 均值 7.22 vs 行走 6.97 不更快）；但“硬吃不滚”属实（65 次掉血前 0.7s 均可滚、仅 1 次请求翻滚，det1 全程 0 请求），根因是尝试分从未支付（matched 0）+ 生存奖励在 2 Red 下已饱和。
+- 用户选 B 并“可以”批准 ADR-140（尝试分 `vulnerable & threats>0` 起滚当帧支付、独立上限 5 次/局，A/B/C 退火 0.02→0.01→0，`roll_lambda` 0.2→0.1→0 只作用于 `LandingPolicy` 8 个 log-odds；C 段撤脚手架；与 ADR-139 同种子 15000 配对 24+2 局，主指标仍存活时长，预声明退化与负结果判据）。
+- 改动：`dodge.py`/`horizon.py`（默认 `attempt_bonus=0` 逐字节兼容、不增 `info` 键）、`adr135_roll_env.py`、`adr135_ppo.py`（`roll_lambda` 全链路透传、KL 概率同步）、`adr135_coverage.py`；新增 `adr140_roll_explore_{short,live,smoke}.py` 与 `tests/test_adr140_roll_explore.py`。C# 零改动，部署 DLL 仍 `d54538208afad7f31c9178e26d26bddbae587039c09de1b3a77d8b0f69d7d5b2`。
+- 证据：smoke 7/7（`artifacts/adr140_roll_explore/stage0_smoke.json`，默认参数重放 ADR-139 `train01/train02/det1` 全部 stats 字段精确相等）；单测 300/300；旧 ADR-136/137/139 smoke 9/9、9/9、8/8（输出到 `regress_*_smoke.json` 新文件，未覆盖旧证据）；ADR-139 阶段 1 `--verify` `verify OK`；ADR-139 阶段 2 全量离线 `--verify` 通过（`Verified 26 episodes`，日志 `artifacts/adr140_roll_explore/regress_adr139_stage2_verify.log`，5m33s）。
+- 未连游戏、未训练、未提交；`EtG.exe` 在运行但当前非前台待命（3s 只读 `wait_ready` 为 None），阶段 1 待用户切游戏到前台固定房后执行。
+
+
+## 2026-12-24 ADR-140 阶段 1 实机探针通过（冻结权重 1 局 180s）
+
+- 前置操作：用户 F4 复位后游戏前台但 `paused=False owned=False`（F4 默认阵容 3 Kin + 1 Red），脚本 120s `wait_ready` 超时未采集；随后用一次空 TCP 连接/断开（1.2s，不发动作）触发插件 `PauseIdleArena` 进入 `focus=True paused=True owned=True train=False` 待命，重跑阶段 1 一次通过。清理了 2 个只含 `run.lock` 的超时失败空目录。
+- 结果（`artifacts/adr140_roll_explore/stage1_20261224_222426/report.json` `passed=True`）：`timeout 180.0s`, `dmg 2.0`, `starts 89`, `crossed 4`, `matched 2`, `effective 1`（首次破冰）, `attempt_paid 5`（`attempt_eligible 11`, `attempt_credit 0.10`）, `candidate 0.12`, `rejected 0`；逐帧 `[2]` 红敌 GUID 恒成立、`shotgun_volley_clusters=101`、权重张量前后 `torch.equal`。离线 `--verify` `verify OK`。
+- 行为归因：`roll_lambda=0.2` 下 89 次起滚，威胁帧请求率 2.95%（10/339）vs ADR-139 0.65%；`vulnerable & threats>0` 起滚 11/89=12.4%，方向 5/8 向覆盖且仍近随机；尝试分按设计封顶 5 次。
+- 文档已同步（DECISIONS/STATE/NEXT/SESSION_LOG）；未提交；阶段 2 等用户批准。
+
+
+## 2026-12-24 ADR-140 阶段2中途叫停、成功单局重放、ADR-141 草案
+
+- 用户观察“模型抗拒翻滚、翻滚用来拉距离”，离线核对确认属实：前 15 局原生 `roll_mean` 仅 0.01005→0.01059；1245 次起滚 93.3% 无威胁（比 ADR-139 还低），滚后最近弹距中位数 +0.95 格但无敌期后段会暴露；尝试分因随机凑够 5 次顶满上限而退化为常数，叠加随机方向送死的大额死亡惩罚，梯度反而压制 roll 头。
+- 用户指示“停，先拿有出现成功的单局重跑，然后走 1”。已停止后台任务（已落盘完整 train01–17 保留，`train18` 半截目录原样保留；期间修了 resume 的 `totals` 部分键与 `PPO.load` `_logger` 两处 bug，14 单测过）。
+- 重跑 `probe_redonly`/`train04`/`train08`（`scripts/adr140_replay_success.py`，按原动作实机重放）：分别在 40.65s、98.447s、19.031s 死亡（均早于原有效起滚 49.51/147.48/106.75s），0 有效翻滚——原动作序列在实机混沌弹幕下不可复现。
+- 源码核对 `RollEvidence.cs`：`crossed/matched` 要求子弹在无敌帧内与玩家碰撞盒重叠（闪开不算），而无敌帧只有前 ~0.3s（总滚 ~0.62s）。
+- 离线标定几何模型（16 局 1340 滚）：原地威胁复现精确率 94.4%（`H=0.26`）；机会窗口中 59% 有预测安全穿弹方向（均 1.57 个）。据此写 ADR-141 草案（待批准，含 2 局实机探针 go/no-go 门禁与奖励 R1/R2 选项）。未训练、未提交。
+
+
+## 2026-12-24 ADR-141（R1，几何定向翻滚探索）阶段 0 + 阶段 1 通过
+
+- 用户批复“R1，默认”批准 ADR-141：关闭尝试分（`dodge.py` 与 C# 完全不改，DLL sha 仍 `d5453820…`），只保留原 `effective` +0.02（训练开、评估关）；`guide_mode="match"`、`fallback_avoid_prob=0`、`roll_lambda=0`。
+- 实现：`python/etg_gym/roll_guide.py`（`threat_bullets`/`score_rolls`/`choose_guided`）、`scripts/adr141_guided_roll.py`（`guided_decide` 记录策略真实前向 logp 并在相同 `sampling` hook 下记账，`replay`/`verify_distribution`/`optimize` 契约一致）、`adr141_guided_live.py`（阶段 1 与 `--verify`）、`adr141_guided_short.py`（阶段 2 脚本，未实机跑）、`adr141_roll_smoke.py` 与 `tests/test_adr141_roll_guide.py`；`coverage.check_rejection` 仅加可选 `decide=None`（默认路径不变）。
+- 阶段 0 通过：威胁 slab 在录制上 exact 94.4%（MAE 0.081）精确复现，留局 13–17 检验 exact 96.9%；`guided_replay(p_guide=0)` 在真实 `train17` 上与存档及旧 `joint.replay` 完全一致；`p_guide=0.8` 在 `train04` 真实状态序列上同种子逐字节可复现、`joint_error=2.74e-6`、`optimize` KL=0.000254；全量单测 319/319、旧 smoke 9/9·9/9·8/8、ADR-139 阶段 1 `--verify OK`（`stage0_20261224_231850/`）。
+- 阶段 1 通过且门禁达标（`stage1_20261224_232141/`）：冻结 ADR-111 初始权重、`p_guide=0.8` 跑 2 局 2 Red 180s：
+  - `probe_g01` 112.851s 死、起滚 27、crossed 16、matched 12、effective 7；
+  - `probe_g02` 33.087s 死、起滚 9、crossed 6、matched 5、effective 1；
+  - 合计 **matched 17 / crossed 22 / effective 8**，全部超过门禁 10/20/3；只注入 23 次定向翻滚动作即产出绝大多数穿弹。0 拒局、replay/Wire/权重不变/R1 算术全过、离线 `--verify` 输出 `verify OK ... gate_reached: True`。
+- 按 ADR-141 预声明规则停下汇报，未进入阶段 2 训练；阶段 2 等用户批准。未提交 git。
+
+## 2026-12-24 ADR-141 阶段 2 完成：生存指标达标（det1 满时、sample1 159.83s），但穿弹未内化
+
+- 用户“批准”阶段 2。训练目录 `artifacts/adr141_guided_roll/train_20261224_232739/`。
+- 首跑至 `train18/0` 回放末尾遇 `verify_distribution(rows=rows)` 的 `1.24e-5` 浮点容差超限（单条 GEMV vs 批量 GEMM 浮点路径差，非动作/logp 不一致，逐帧 0 容差断言全过）。未改 `adr135_ppo.py`，在 `guided_replay` 改用原生 `rows=None`（保留 `lp` vs `expected` 1e-5 与熵断言），补批量 value 1e-5 与 `batch_logp_abs_err<1e-3` 断言，保持 `joint_error` 记录口径不变；阶段 1 `--verify` 复验 `verify OK`。
+- 焦点经验：Windows 下 `EtG.exe` 有两个可见句柄（BepInEx 控制台 `ConsoleWindowClass` 与主游戏 `UnityWndClass`），焦点落到控制台会导致 `focus=False`；需按 `UnityWndClass` 标题 `Enter the Gungeon` 找主窗口 `SetForegroundWindow` 才能 `wait_ready=True`。
+- 无损续跑完成全部 26 局（`train18` 复用已落盘 180s 满时局补优化一次），训练与独立离线重放均 `Verified 26 episodes`；9 次 attempt 0 回执帧号异常（归类 `clock`）全部留档并独立校验通过。
+- 结果：A 段（pg=0.8）0/8 满时、均 97.26s、effective 43；B 段（pg=0.4）1/8 满时、均 133.56s、effective 46；C 段（pg=0 撤脚手架）**6/8 满时**、均 167.83s、起滚 91 次但 **matched/effective 全 0**。冻结评估 `det1` 180.0s 满时（掉血 2.5、starts 0、long_hits 3，通过主指标门禁），`sample1` **159.83s**（对比 ADR-139 102.41s 提升 56%）。`roll_mean` 0.00997→0.00978 未升。
+- 结论：几何定向探索解决了“打不出穿弹样本”，并显著增强了走位生存；但 +0.02 有效分相对生存奖励太弱，模型未内化主动穿弹（C 段 0 matched、det1 不滚、纯走位硬吃流）。已停下汇报，下一步方向待用户定。未提交 git。
+
+## 2026-12-25 ADR-142（+0.5 有效穿弹奖励、无上限对称赌注）阶段 0 完成
+
+- 用户拍板奖励方向：“提到0.5分，不设上限，这样的期望是0，概率55开”。解释为：成功 `+0.5` 附加分，失败由原生掉血惩罚（每发 0.5 血扣 0.5 分）自动承担 `-0.5`，`attempt_bonus=0` 不鼓励乱滚；在“成功 vs 挨一发失败”各半（p=0.5）时净期望为 0。已告知用户实际失败未必每发都中弹（未 matched 也未挨打时失败代价为 0），实际临界成功率会略低于 50%。
+- 为保持单变量配对对照：初始化、`p_guide` 0.8→0.4→0 退火、种子偏移 15000（26 局与 ADR-141 逐局同种子）、R1 其余奖励公式与判据全不变。
+- 代码不改全局默认常量，全链路加可选 `effective_bonus`/`effective_max_paid`（默认 0.02/5，`None` 不封顶）。新增 `scripts/adr142_symmetric_short.py`、`tests/test_adr142_reward.py`（8 项）、`scripts/adr142_reward_smoke.py`。
+- 阶段 0 全过：新奖励副本回放 `train01/06/12/15` candidate 精确为 `0.5*eff`（4.0/5.0/4.5/5.0）且 survival 不变；默认参数下 ADR-141 阶段 1/2 与 ADR-139 回放全不变（`Verified 26 episodes`）；全量单测 327/327；DLL sha `d5453820…` 未变。报告 `artifacts/adr142_symmetric_roll/stage0_20261225_101004/report.json`。
+- 未提交 git，未启动实机训练，已汇报待用户批准阶段 1 训练。
+
+## 2026-12-25 ADR-142（+0.5 有效穿弹奖励、无上限）实机配对训练完成：引导期有效穿弹增加，撤脚手架后仍未内化
+
+- 用户“批准”后启动：先把 `UnityWndClass` 主游戏窗口切前台并确认 `wait_ready=True`，运行 `scripts/adr142_symmetric_short.py artifacts/adr142_symmetric_roll/train_20261225_102828 --live`。训练耗时约 34.6 分钟，26 局全部 attempt 0 通过（0 拒局重试），内嵌回放打印 `Verified 26 episodes`。
+- 离线独立复验（同目录不加 `--live`）4.5 分钟完成，输出 `Verified 26 episodes`（退出码 0）。未改任何校验阈值，DLL sha256 未变，未提交 git。
+- 结果对比 ADR-141（同种子同初始化，仅有效穿弹单价/上限不同）：
+  - A 段（pg=0.8）：满时 0/8（同），均 94.56s（vs 97.26s），死亡 8（同），`effective` 52（vs 43）。
+  - B 段（pg=0.4）：满时 2/8（vs 1/8），均 134.33s（vs 133.56s），死亡 6（vs 7），`effective` 70（vs 46）。A+B `effective` 合计 122（vs 89，+37%）。
+  - C 段（pg=0 撤脚手架）：满时 **4/8**（vs 6/8），均 **162.57s**（vs 167.83s），死亡 **4**（vs 2），掉血 20.0（vs 16.5）；自主起滚 **138** 次（vs 91），但 `crossed/matched/effective` 仅 **2/1/0**（`crossed/matched` 勉强破零，`effective` 仍 0）；`roll_mean` 0.01002–0.01005（仅较 ADR-141 的 0.00978 略抬，基本平在 ~1%）。
+  - 冻结评估（关附加分、不注入）：`det1` **180.0s 满时**（掉血 1.5 优于 ADR-141 的 2.5，`starts=0`，`long_hits=3` 同前，新增 `wall_peak` 标记）；`sample1` **164.12s** 死（优于 ADR-141 159.83s 与 ADR-139 102.41s，`starts=12`、`crossed=1/effective=0`）。
+- 防刷分与门禁：`EPISODE_KL` 最大约 0.00049（阈值 0.003），无无上限刷分失控（单局最高 effective 14、candidate 7.0），`det1` 满时门禁通过；但 `wall_peak` 在 train13/17/21/23 与 `det1` 出现（ADR-141 det1 无此标记）。注：训练中 `damage=3.0` 且 `reason=death` 表示 6 次半心命中耗尽 3 血死亡（此前进度口头表述“0 死亡”已纠正，实际训练共 19 局 `death` 结束）。
+- 结论：0.5 无上限奖励提高了模型“接住”外部几何注入翻滚的收益与次数，但没有把穿弹内化为自主策略（C 段 effective 仍 0、det1 仍 0 起滚），且 C 段生存指标较 ADR-141 回落。已停下汇报待用户决定下一步，未自动长训。
+
+### 补充离线诊断（2026-12-25，只读分析，未连游戏）：为什么 ADR-142 注入+0.5 奖励没能内化为自主穿弹
+
+- **C 段自主起滚绝大多数不在威胁窗口**：`roll_groups.directed` 显示 ADR-142 C 段 138 次自主起滚中 `threatened` 仅 **10 次（7.2%）**（ADR-141 C 段 91 次中 8 次，8.8%；ADR-139 C 段 135 次中 14 次，10.4%）；而 A/B 段在注入下 threatened 占比达 61–67%。
+- **机会帧上的原生策略概率几乎为 0 且训练未提升**：在 ADR-142 C 段 `train17/18/24` 轨迹上用离线 Wire 重建 `lock` 并调用 `choose_guided`（`p_guide` 本可出手的几何好窗口），共 8030 帧中机会帧仅 **321 帧（约 4%）**；原生策略在这些机会帧实际起滚率仅 **0.31%**（1/321，非机会帧约 0.6%）。
+- **引导动作的原生联合概率在训练后不升反微降**：在 ADR-142 C 段机会帧上，模型自己选出引导方向 `m` 且按下翻滚的联合概率 `P(move=m)*q_m` 从 `train08.zip` 的 **0.000114** 微降到 `train24.zip` 的 **0.000094**；指定方向条件翻滚概率 `q_m` 在机会帧与非机会帧分别为 **0.01004 与 0.01005**（完全无区分度）。ADR-141 checkpoint 上同样无区分（0.00958 vs 0.00980）。
+- **机制归因**：
+  1. 注入动作与原生动作同权拿附加分并同权做 PPO 更新，模型在 80%/40% 概率被代劳的情况下无需自己按翻滚也能拿到 `candidate`（如 ADR-142 B 段平均 score 12.745 中 survival 仅 8.370），信用被注入截胡稀释；
+  2. 每局约 2500 帧中注入步仅占约 1%，在 PPO 优势归一化与共享偏置梯度下，被 99% 的 `(move, 0)` 非滚样本淹没，`q` 被维持在 ~0.01 均匀先验附近（`lr=2.5e-5, n_epochs=3, clip=0.1, ent_coef=0`）；
+  3. `LandingPolicy.action_net` 为纯线性 `Linear(33,17)`，其 33 维输入为 `DirectionScores` 的 9 个方向分（由走路 BC 初始化的逐行共享 MLP 输出）加上 `roll_features` 的 24 个几何量（净位移、落点敌距、途中最近敌距——**全部相对敌人计算，不含逐方向子弹无敌帧匹配几何**），而 `roll_guide.score_rolls` 的逐方向 `matched/good_match/post_hit` 子弹预测特征并未进入模型输入，线性头难以表示“往哪个方向滚能穿弹”。
+- 推论：直接全程撤掉外部注入（`p_guide=0`）并维持现有输入与信用分配，预测会回到 ADR-139 式“走位+硬吃、原生 effective≈0”均衡；仅撤注入不足以解决主动探索。
+
+### ADR-143 阶段 0 验收通过与 ADR-144 阶段 0 离线测试完成（2026-12-25，未开实机、未提交 git）
+
+- 用户批准：“都做，不过改完先测试”。先完成 ADR-143 结构收敛实现与阶段 0 验收：单层 `FixedRoomRollEnv`、`RollPolicy`（显式 `mix`/`roll_lambda` 无 hook）、`roll_ppo.py`（官方 `stable_baselines3.PPO`）、`roll_metrics.py`、`scripts/roll_train.py`（`--preset` / `--live` / `--verify-history`），AST 断言新代码零 `scripts/adr*` import。
+- ADR-143 验收：旧 5 层与新单层环境在 5 局上 0 容差一致；`RollPolicy` 与旧 hook 数值差 0.0、1000 步抽样序列一致；`optimize` 与旧 `joint.optimize` 在 `train01/10/17` 参数差 0.0、`update` 无差异；`probe_g01/g02` 0 差异；ADR-141 与 ADR-142 各 26 局 `--verify-history` 全过（含拒局原因、PPO 重算、参数与落盘 zip 逐一 `torch.equal`、目录 sha256 快照不变），退出码均 0。
+- 测试期修复的 3 个新代码 bug：①回放/采集结束未复位 `policy.mix=False` 污染 `summarize` 的 `predict`；②`verify_saved_dir` 漏跑 `optimize`；③`totals_summary` 变量名笔误 `NameError`（会影响实机第 1 局写 `progress.json`，已修并与两份 `progress.json` 核对一致）。
+- ADR-144 阶段 0：`tests/test_adr144_native_bullet.py` 5 项新增单测通过（B 特征形状/范围/不变性/贴墙截断；ADR-144 初始模型与 ADR-142 初始模型前 68 列分布差 `<1e-7`；A 原生专属奖励 `train06` Wire 三环境回放）。全量单测 **335/335 OK**。部署与编译 DLL sha256 均为 `d5453820…`。
+- 原 C（`aux_coef` 联合 CE）离线干跑未达标：`aux_coef` 因独立 Adam 尺度不变而失效（1.0/0.3/0.1 输出完全相同）；A 段物理可执行机会帧实测每局仅 9–28 个（同步修正了 ADR 文本中的 ~4% 估计）；联合 CE 的 KL 有 99.9% 落在走位 move logits 上（`q` 仅从 0.01000 到 0.01003）。
+- 提出 **ADR-144-C1 修订案（待批准）**：只监督条件翻滚按钮 logit `-log sigmoid(z_roll[m_label])`、只更新 `action_net` 条件翻滚行（`weight[9:]/bias[9:]`，冻结特征提取器与 move 行），并配**自适应 KL 预算回退**（A 段 `lr=1e-3, max_epochs=20`，预算 `base=0.0015/mix=0.0018`；B 段预算减半；C 段关闭）。离线 A 段连续 8 局代理模拟：8/8 通过外层 `EPISODE_KL=0.003`（最大 `base_kl=0.00165, mix_kl=0.00197`），走位 KL 精确为 0，留出 `train09` 机会帧 `q` 从 0.01 升至 0.1767。
+- 未改 `roll_ppo.optimize` 的 C 训练实现（等 C1 获批再改），未启动实机训练，停下汇报等待用户拍板。
+
+### ADR-144-C1 获批准并落地代码与单测（2026-12-25，未开实机、未提交 git）
+
+- 用户在了解 C1 由来后回复“行”，批准实施 ADR-144-C1（代码与离线测试），实机阶段 1 仍需另行批准。
+- `roll_ppo.py`：`RollRunConfig.aux_stages` 改为四元组 KL 预算表并新增 `aux_lr=1e-3, aux_max_epochs=20`，预设 `"adr144"` 采用 A `(0.0015, 0.0018)`、B `(0.00075, 0.0009)`、C `(0.0, 0.0)`；新增 `apply_roll_aux`（只更新 `action_net` 的 `weight[9:]/bias[9:]` 做条件翻滚 CE，逐轮测相对 PPO 后分布的 `aux_base/aux_mix` KL，超限回退最后安全快照），`optimize` 改为接收 `aux_budget` 并保留原 `EPISODE_KL=0.003` 等全部硬门禁；`run_plan`/`verify_saved_dir` 同步适配。修正 `roll_train.py` docstring 漏写 `--verify-history`。
+- 测试：`tests/test_adr144_native_bullet.py` 新增 `RollAuxC1Tests` 4 项（走位 KL 精确 0 且其余参数全等、极小预算 100% 回退原权重、完整 `optimize` 两次同种子全权重一致）。全量单测 **339/339 OK**；抽查 `adr142` 预设无辅助 `optimize` 输出无 `aux_*` 键且通过门禁。
+- 文档已同步 `DECISIONS.md`/`STATE.md`/`NEXT.md`。停在实机阶段 1 待批准状态。
+
+### ADR-144 阶段 1 首次启动捕获执行器采集种子遗漏并修复（2026-12-25）
+
+- 用户回复“批准”启动 ADR-144 阶段 1 实机。首次目录 `artifacts/adr144_bullet_native_aux/train_20261225_121503` 在 `train01` 完整采集（1110 帧 / 75.21s）后的离线回放自检第 1 帧中止：`AssertionError: (1, [1, 0], [0, 0])`，模型参数 0 更新。外层 bash 因末尾 `echo` 掩盖了退出码（显示 0，日志实为 `EXIT=1`）。
+- 根因：`replay_episode` 与旧采集函数均有 `torch.manual_seed(seed)`（在 `env.reset()` 前），而 ADR-143 新写的 `capture_episode` 漏写了该行，导致实机采集使用模型构建后残留的 torch RNG 状态；离线阶段 0 只回放旧脚本录制轨迹因此未暴露。
+- 修复与验证：`capture_episode` 补上 `torch.manual_seed(seed)`；在 `tests/test_adr143_structure.py` 新增 `CaptureReplaySeedTests`（1110 帧真实轨迹离线闭环，修复前精确复现 `(1,[1,0],[0,0])`、修复后全通过），全量单测 **340/340 OK**。首次中止目录原样保留，并在测试完成后作为回归夹具数据源引用。
+- 随后以全新目录 `train_20261225_122029` 重启 `--live`（后台任务 `q8ViVz`，退出码真实传播），第 1 局已完整通过采集+回放+C1 更新（`aux_epochs_done=20, aux_base_kl=0.000348, aux_mix_kl=0.000313, kl=0.000311`），继续实机剩余局数。
+
+### ADR-144 阶段 1 实机完成与只读独立复验（2026-12-25）
+
+- 获批实机后首轮 `train_20261225_121503` 因 `capture_episode` 漏写 `torch.manual_seed(seed)` 在 `train01` 回放自检第 1 帧中止（0 参数更新，`EXIT=1`）；补种子并加 `CaptureReplaySeedTests`（全量单测 340/340 OK）后，以新目录 `train_20261225_122029` 跑完 26 局（32m23s），实机内置 `Verified 26 episodes` 且 `EXIT=0`；独立 `--verify-history`（任务 `ByJCdI`）亦 `Verified 26 episodes read-only`、`EXIT=0`，目录 sha256 未变。`train_20261225_121503` 保留作单测夹具。
+- 全程 0 拒局/0 重试，外层最大 `kl=0.000796`（`base_kl` 最大 0.000857，阈值 0.003 未动）。C1 预算控制器按预期工作：A 段 aux KL 峰值 0.001477/0.001481（预算 0.0015/0.0018），B 段 0.000737/0.000759（预算 0.00075/0.0009），C 段关闭。
+- 核心结论：C 段无注入无监督下 `native_effective` 首次破零（3 次，`crossed/matched/effective = 29/10/3`，`injected_effective=0`），`roll_mean` 从 ~0.01 升至 ~0.22 并在 C 段保持，机会帧 `q_cand_cond` 0.010→0.434、`J_guided` 0.00019→0.0054；C 段满时率回升至 6/8（均 171.71s，优于 ADR-142 C 的 4/8、162.57s）。但原生专属奖励在 A/B 段实付 0.0（注入期 `native_effective` 全 0），C 段仅获 1.5 分且时机偏晚；机会帧 `move_cand_p` 仅 0.01265 限制联合穿弹概率；86% C 段起滚无威胁、7/8 局触发 `stuck`（`pinned` 均 0.109）；`det1` 满 180s（`starts=2`、`crossed=0`），`sample1` 129.95s 死亡（短于 ADR-141 159.83s / ADR-142 164.12s）。
+- 证据与指标对比：`artifacts/adr144_bullet_native_aux/train_20261225_122029/`、`comparison_20261225_122029.json`、`logs/live_20261225_122029.log`、`logs/verify_adr144_20261225_122029.log`。已更新 `DECISIONS.md`/`STATE.md`/`NEXT.md`/`code-guide.md`；未提交 git，已停下待用户决策下一步。
+
+### ADR-145 获批并落地代码与离线阶段 0（2026-12-25，未开实机、未提交 git）
+
+- 用户在 ADR-144 汇报后先选方向“甲”，再通过选项回复“批准 ADR-145（16 局+建议塑形）”。批准范围严格限定为代码 + 单测 + 离线阶段 0，实机阶段 1 另行批准。
+- 代码：`roll_env.py`（`wall_pin_rate`/`idle_roll_penalty`/`idle_roll_max_count`，默认 0 逐字节兼容，评估局 `bonus=False` 恒 0，开启时写 `info["wall_pin_penalty"]/["idle_roll_penalty"]`）；`roll_ppo.py`（5 个 `RollRunConfig` 字段及 `setup_dict`/`plan_setup_dict`/`_env_kwargs` 透传、预设 `"adr145"` 16 局全 `p_guide=0/aux=0` 从 ADR-144 `train24.zip` 续训、`build_initial_model` 校验 sha256 只载权重保留全新 Adam、`replay_episode`/`run_single_episode` 的 `score` 恒等式计入 `pen_total`；`optimize` 与 `EPISODE_KL=0.003` 未动）。新增 `tests/test_adr145_native_consolidation.py` 7 项。
+- **阶段 0 排障教训**：首轮全量单测 347 OK（但新单测只直调 `replay_episode` + mock `run_single_episode`），随后 ADR-141/142/144 三路 `--verify-history` 全因 `NameError: pen_total`（`EXIT=1`）失败——`stats["score"]` 恒等式断言实际在 `run_single_episode` 末尾而非 `replay_episode`。修复 `run_single_episode` 并从 `rows` 汇总惩罚，新单测补直调真实 `run_single_episode(live=False)`。首轮失败日志原样保留在 `artifacts/adr145_native_consolidation/logs/`，修复后 `_v2` 复跑：全量单测 **347/347 OK（EXIT=0）**，ADR-141/142/144 各 26 局 `Verified ... read-only` 全 `EXIT=0`。
+- 其他阶段 0 验收：16+2 假轨迹干跑（临时目录自动清理）验证 `train16.zip` 与 `det1`/`sample1` 寻址、sha256 和 `verify_saved_dir` 参数一致；AST 零 `scripts/adr*` import；部署 `EtgGym.dll` sha256 `d5453820…` 与起点 `train24.zip` sha256 `1b68be6d…` 核对一致。
+- 汇总报告 `artifacts/adr145_native_consolidation/stage0_report.json`（`pass=true`）；已同步 `DECISIONS.md`/`STATE.md`/`NEXT.md`/`code-guide.md`。**已停下，等待用户明确批准 ADR-145 阶段 1 实机训练。**
+
+### ADR-145 阶段 1 实机获批并启动（2026-12-25 13:43）
+
+- 用户回复“批准”，批准 ADR-145 阶段 1 实机（16 局训练 + `det1`/`sample1`）。
+- 启动前检查：部署 `EtgGym.dll` sha256 `d5453820…7d5b2` 一致；插件处于固定房 `paused=True train=False owned=True`。起初 `focus=False`（前台为 WorkBuddy，PowerShell `keep_etg_focus.ps1` 被 Windows 前台锁挡住），用 Python `ctypes` Alt 解锁 + `AttachThreadInput` + `SetForegroundWindow` 一次置前成功，同时后台运行 `scripts/keep_etg_focus.ps1`（任务 `rg742h`）保持焦点；`wait_ready` 通过后启动 `--live`。
+- 运行目录 `artifacts/adr145_native_consolidation/train_20261225_134335/`，日志 `artifacts/adr145_native_consolidation/logs/live_20261225_134335.log`，后台任务 `x2uKmv`（真实退出码传播 `code=$?; echo EXIT=$code; exit $code`）。完成后将跑 `--verify-history` 只读复验并按预注册判据判读。
+
+### ADR-145 阶段 1 实机完成与判读：部分巩固（2026-12-25 14:10 完成）
+
+- 实机 18 局 26m27s 跑完，`Verified 18 episodes`、`EXIT=0`，0 拒局/0 重试；独立 `--verify-history`（任务 `eKpIIa`，3m18s）`Verified 18 episodes read-only`、`EXIT=0`。结束后焦点守护 `rg742h` 已停，游戏恢复 `train=False paused=True owned=True` 空闲暂停。
+- **预注册判读：部分巩固**（第 ① 条未过、②③④ 过，两条负向硬线均未触发）：16 局 `native_effective=5`（阈值 >=10 未过；分布在 4 局过 >=4；前半 3 次 vs 后半 2 次未过后半>=前半）；`train16 roll_mean=0.2373`、`threat_q`（自身轨迹 `mix=False`）0.3288（末 8 局 0.3207，起点 0.3171）；`pinned` 均 0.073、`stuck` 2/16；`det1` 满 180s。
+- 数据结论：纯 `+0.5` 原生奖励（16 局仅付 2.5 分）无法在无注入无监督下放大方向性穿弹；起滚中插件 `threats>0` 占比从 14.0% 降到 10.5%，满时率降到 9/16（均 152.79s，劣于 ADR-144 C 171.71s），`det1 starts=0`、`sample1` 96.22s 死。用户在第 6 局观察的“还是默认直接吃子弹”与全段数据一致。防贴墙/空滚塑形确实压住了贴墙受阻（`pinned` 0.109→0.073、`stuck` 7/8→2/16，max KL 0.000415）。
+- 证据：目录 `train_20261225_134335/`、对比汇总 `artifacts/adr145_native_consolidation/comparison_20261225_134335.json`、日志 `live_20261225_134335.log` 与 `verify_adr145_20261225_134335.log`。已更新 `DECISIONS.md`/`STATE.md`/`NEXT.md`。**已停下汇报，未自动续训、未提交 git。**
+
+## 2026-12-25 14:55 纯离线校准验证（落点统一结算/穿弹势）与 ADR-146 草案起草（未改生产代码、未开实机）
+- 用户认可先做纯离线校准验证。新建 `scripts/calibrate_delta_risk.py` 与 `scripts/calibrate_joint_set_aux.py`（只读 jsonl/zip，零 `scripts/adr*` import、零实机连接；AST 校验通过），产物写入全新目录 `artifacts/delta_risk_calib/`（旧失败日志 `run.log`/`run_v2.log`/`run_v3.log`/`run_v4.log` 与 `joint_set_aux.log` 均原样保留未覆盖）。
+- 最终两个脚本均 `EXIT=0`：`offline_calib_20261225_final.json`（`run_final.log`）与 `joint_set_aux_20261225_144705.json`（`joint_set_aux_v2.log`）。
+- 关键结论：①CPU 耗时不是瓶颈（省 ~0.027ms/帧 vs 66.7ms 帧预算）；②`RollPolicy` 先采 `move` 再按条件滚率采按钮，C1 只训 `action_net` 9..16 行，`q(roll|m_gm)` 升到 44–50% 但 `P(move=m_gm)` 停在 1.66%（中位排名 8/9），联合原生概率仅 0.71%；③`risk_stay` 时机危险度 AUC 0.929–0.936 优于 `threat_bullets` 二值，但纯 `Δrisk` 选方向是避弹（对齐方向真实起滚 `effective` 0/231、0/441 全 0、`no_hurt` ~100%）；④无敌帧扫掠穿弹势 `C` 对 `matched` AUC 0.992/0.996，`C>=0.5` 子集覆盖全部 `matched`（10/10、15/15）和 `effective`（3/3、5/5）；⑤事后辅助 CE（含联合 `move+roll` 与集合 `log Σ P(move)P(roll|m)`）在 KL 0.0015 预算内推不动 `move`（`J_in_G` 仅 1.26%→~1.44%）。
+- 据此将“统一人物–弹幕结算”放在正确位置（落点/后段风险 `safe` 作防奖励劫持折扣因子，穿弹势 `C` 作方向信号，插件 `vulnerable & threats>0` 作时机门控），直接给 PPO 自采起滚动作发 `0.5·C·safe`（每局封顶 10 次，预估当前策略每局付均 0.53 分、13/16 局非零，对照 `+0.5 effective` 原实付仅 0.156 分/局 4/16 局非零）。完整 ADR-146 草案与预注册判读标准已写入 `DECISIONS.md` 末尾，同步 `STATE.md`/`NEXT.md`。**已停下等待用户批准 ADR-146 草案，未提交 git。**
+
+### ADR-146 获批并完成代码与离线阶段 0（2026-12-25 16:05–16:30，未连实机、未提交 git）
+
+- 用户回复“做吧”批准 ADR-146（范围：代码 + 单测 + 离线阶段 0 后停下，实机另批）。
+- 落地：`roll_guide.py` 新增 `cross_potential_factor(raw, m)` 与 `CP_*` 常量（实测 ~0.063 ms/次）；`roll_env.py` 新增 `cross_potential_bonus`（默认 0）与 `cross_potential_max_paid`（默认 10），默认 0 不写新 `info` 键且逐字节回放一致；`roll_ppo.py` 新增预设 `"adr146"`（ADR-145 `train16.zip` 新 Adam、16 局纯原生、保留 `+0.5` 原生 effective 与 wall/idle 惩罚、加 `0.5·C·safe` 每局封顶 10 次、评估恒 0）、`_env_kwargs` 透传、`replay_episode`/`run_single_episode` 记账扩展（`cp_total` 与 `cross_potential_paid`）、开启时 `plan_setup_dict`/`setup_dict` 写 `cross_potential_constants`（旧预设 dict 不加键）。
+- **勘误**：原草案第三节 ADR-145 预算 `0.528`/13 局非零源于一次性 Bash 片段敌人 `epos` 漏减 `origin`；生产函数按 `mpc` 正确坐标实现，实测 ADR-145 预算 `mean=0.336`、12/16 局非零（原 `+0.5` 实付 0.156、4/16 局），ADR-144 C `0.610` 不变；参数与预注册判据一字未改。
+- 验收全过：新增单测 11/11 OK（早期 3 次测试自身小错的失败日志 `unittest_adr146*.log` 均保留未覆盖），全量 `unittest discover` **358/358 OK**；ADR-141/142/144/145 只读 `--verify-history`（26+26+26+18 局）全部 `EXIT=0`；`16+2` 干跑、`train16.zip` 寻址与 `verify_saved_dir` 通过。汇总 `artifacts/adr146_cross_potential/stage0_20261225/stage0_report.json`（`passed=true`）。
+- 纪律：零 `scripts` import（AST 校验）、`EPISODE_KL=0.003` 未动、`dodge.py`/`outcome.py`/`directed.py`/C# DLL mtime 未变、部署 DLL sha256 `d5453820…` 一致、`121503` 夹具未动、未提交 git。**已停在阶段 1 实机待用户再次批准状态。**
+
+### ADR-146 阶段 1 实机获批并启动（2026-12-25 16:31）
+
+- 用户回复“批准”，单独批准 ADR-146 阶段 1 实机（16 训练 + `det1`/`sample1` 共 18 局）。
+- 启动前核验：部署 DLL sha256 `d5453820…7d5b2` 一致，起点 `train16.zip` sha256 `9f482f03…` 一致，插件处于 `focus=True train=False paused=True owned=True` 固定房空闲暂停，`wait_ready` 通过；焦点守护任务 `dggbjt` 后台运行。
+- 运行目录 `artifacts/adr146_cross_potential/train_20261225_163116/`，日志 `artifacts/adr146_cross_potential/logs/live_20261225_163116.log`，后台任务 `0PrkOy`（真实退出码传播）。汇总脚本 `scripts/summarize_adr146.py` 已写好并在 ADR-145 完成目录自检通过（精确复现 `native_effective=5`、威胁起滚占比 `10.51%`、`pinned=0.073`、`stuck=2`、均存活 `152.79s`）。
+
+### ADR-146 阶段 1 实机中止（2026-12-25 16:53，未跑完、未改代码、未提交 git）
+
+- 运行 `artifacts/adr146_cross_potential/train_20261225_163116/` 完成 `train01–13`（均存活 166.20s、满时 11/13、`native_effective=4`、穿弹势累计实付 4.815 分、`threats>0` 起滚占比 8.27%、max KL 0.000344），进入 `train14`。
+- `train14` attempt 0 第 691 步触发插件 `Invalid arena frame ... dt=0.2, dt_clipped=True`（实测房间时间差 0.21s），属可恢复 `clock` 拒局（原本 `check_rejection` 通过后会在 attempt 1 重试）。但 `check_rejection` 第 732 行回放时强制 `env.origin_native=False`，使 `cross_potential_bonus` 依赖的 `_roll_native` 在回放起滚帧为 False：第 650 步回放奖励 `0.007` vs 实采 `0.273928`，在 `roll_ppo.py:734` `assert reward == r["reward"]` 断言失败，进程 `EXIT=1` 中止。`train16.zip`、`det1`、`sample1` 均未生成/运行。
+- 只读核对 `train14` 全 691 行：`raw/obs/done/trunc` 零差异，仅第 650 步 `reward` 与 `info.cross_potential_bonus` 一项不一致；动作三元组 `(a,v,lp)` 全程一致。属于阶段 0 未覆盖 `failure.json` 回放路径的代码交互缺陷 + 一次偶发时钟卡顿，非策略 KL/行为停机。
+- 处置：停焦点守护 `dggbjt`，确认游戏回到 `train=False paused=True owned=True`，证据目录原样保留，写只读汇总 `artifacts/adr146_cross_potential/partial_report_20261225_163116.json`，同步 `DECISIONS.md`/`STATE.md`/`NEXT.md`。按预注册字面负向门禁条款记为中止，不自动修复或重跑，交用户决定。
+
+## 2026-12-25 ADR-146 方向与翻滚离线复核
+
+- 只读前 13 局 32,123 步，按决策前状态对比有无威胁的请求率，再用两个权重在 409 个机会帧核对全部候选联合概率。见[报告](../30-reports/adr146-direction.md)和本机 `artifacts/adr146_policy_check/20261225_170248/results.json`。保留条件动作作为对照，未改训练代码、模型、门禁或游戏状态。
+
+## 2026-12-25 ADR-146 方向与奖励归因
+
+- 新增只读诊断脚本、离线计算模块与边界测试。前 13 局 32,123 步通信回放与逐局权重、Adam 一致。409 个机会帧中方向锐化降低 397 帧的候选翻滚概率。4 次有效分均传回起滚，按局移除该分后对照显示其中 3 次保留分时联合概率更高。
+- 发现新起滚覆盖上一滚待结算状态。14 次匹配有 4 次实付、8 次跨编号无伤未结算、2 次失血。原判定不变。见[第二次诊断](../30-reports/adr146-direction.md)，本机 `artifacts/adr146_policy_check/20261225_171426/`。相关 22 项测试通过。未改运行逻辑、未连游戏、未写回模型、未提交。
+
+## 2026-12-25 ADR-147 独立结算与方向锐化对照
+
+- 分支 `codex/adr135-move-roll`，基准 `c195a15`。按批准的范围修改 Python 翻滚结算、拒局回放、统计与 PPO 采样开关，新增两个离线诊断 / 短测脚本和回归测试。保留 [9,2] 与奖励系数，未改 DLL、未加 BC、未续跑 ADR-146、未提交。
+- 历史 37 局有效 12→34，原 13 局逐步与更新复验一致。真实拒局第 650 步奖励恢复、第 691 步按 clock 隔离。22 次补记中，后一滚比原起滚得到更大的 GAE 增量，详见[报告](../30-reports/adr147-settlement.md)。
+- 全量 371 项通过。实机 4 局及独立复验均通过，锐化 0 次有效、2/2 满时，原分布 4 次有效、0/2 满时。每组首局试更新复算一致，无新模型。证据 `artifacts/adr147_settlement/check_20261225_1941/`。游戏回到插件持有暂停，8765 仅监听。下一步建议先核对奖励时序。
+
+## 2026-12-25 ADR-148 回填有效穿弹奖励
+
+- 在 `codex/adr135-move-roll`（基准 c195a15）新增两组预设、训练奖励序列与逐笔清单、离线试算脚本和 8 项测试。仅改 PPO 训练时序。未连接游戏、写入模型或提交。
+- 全量 379 项通过。37 局 34 笔和 ADR-147 四局 4 笔均核对，22 次历史跨编号事件的后一滚直接增量全部归零。17 对单局更新中 12/16 个有效动作的概率高于对照，整体空滚未减少。旧四局复验及来源哈希通过。
+- [报告](../30-reports/adr148-credit.md)与本机 `artifacts/adr148_credit/check_20261225_1957/`。下一步建议在同一起点配对短训，检查实际生存和空滚。
+
+## 2026-12-25 ADR-149 配对短训与冻结评估
+
+- 分支 `codex/adr135-move-roll`，基准 `c195a15`。按[事前验收](../20-tasks/adr149-paired.md)新增配对短训、固定历史帧诊断脚本和 3 项测试。沿用原 PPO 核心、环境、插件和奖励系数，未加入 BC，未提交。
+- 两组各 6 局训练、2 局冻结评估全部完成。回填组第 6 局首次采集因 270 ms 时钟跳变隔离，零更新，聚焦恢复后同种子重试通过。16 局和 1 次拒局只读复现，11 项针对性测试通过。游戏恢复插件持有暂停。
+- 回填组仅第 5 局有 3 笔回填。同轨迹两种更新的获奖动作概率差距最多约 0.015 个百分点。两组确定性评估各一局均零有效，未通过扩训判据。下一步建议离线排查 38 次滚中受击的路径和落点风险。见[报告](../30-reports/adr149-paired.md)及 `artifacts/adr149_paired/pair_20261225_2025/`。
+
+## 2026-12-26 ADR-150 只读起滚风险复盘
+
+- 分支 `codex/adr135-move-roll`，基准 `c195a15`。按[验收](../20-tasks/adr150-roll-risk.md)新增离线起滚诊断、弹速对照脚本和 8 项测试。未改生产逻辑，未连接游戏、部署、训练或提交。
+- [复验](../40-ops/RUNBOOK.md#adr-150-滚中受击复盘)核对 16 局 1696 次起滚与联合概率。19 项针对性测试通过。证据在 `artifacts/adr150_roll_risk/check_20261226_0821/`。未跑全量测试。额外检查有效穿弹前后的逐滚原有字段一致。
+- [结果](../30-reports/adr150-roll-risk.md)显示双红房间名义速度外推过快。扣除首局后，校正速度并检查后半程和近敌，受击预警从 23/34 增至 30/34，但冻结采样中 2/3 成功穿弹也有近敌预警。下一步核查跨阵容速度与原地威胁标签。
+
+## 2026-12-26 ADR-151 观测核查
+
+- 分支 `codex/adr135-move-roll`，基准 `c195a15`。新增三份离线脚本、7 项测试、[任务单](../20-tasks/adr151-observation-audit.md)和[观测字段及数据使用报告](../30-reports/adr151-observation-audit.md)。未启动或连接游戏、改 DLL、更新权重、重新标注或提交。
+- 31 局位置与弹速核查，16 局 37790 帧重组和 37774 次决策复验一致。双红批次离线替换弹速后，12146/21432 可决策帧变化，449 帧首选动作改变。实测边界在 1227 个差异步行片段中改善 1222 个。
+- 本地证据 `artifacts/adr151_observation/check_20261226_0835/`，见[复核命令](../40-ops/RUNBOOK.md#adr-151-观测全链路复核)。26 项针对性测试通过。暂停训练，后续先做逐弹速度与碰撞身份核查。
+
+## 2026-12-26 ADR-152 逐弹诊断
+
+- 分支 `codex/adr135-move-roll`，基准 `c195a15`。按[任务单](../20-tasks/adr152-projectile-probe.md)补充可选插件诊断、采集重放、离线对照和 9 项新测试。已正常退出、备份、部署并重启游戏，最终插件持有暂停。未更新策略、线上速度或奖励，未提交。
+- [报告](../30-reports/adr152-projectile-probe.md)及[复验命令](../40-ops/RUNBOOK.md#adr-152-逐弹诊断复验)。本地证据 `artifacts/adr152_probe/check_20261226_0845/`。Release 构建通过，五组实机复验、35 项针对性测试和历史 16 局复验通过。与 ADR-151 旧数据分析 JSON 内容一致。
+- 248 条弹道、35 次起滚。候选速度使双红后续六步碰撞框误差中位数从 1.323 格降至 0.034 格，原有效 12 次离线重算 6 次。尚未核准空滚扣分语义、步行墙边、翻滚后半程和潜力分时刻。保留训练暂停。
+
+## 2026-12-26 ADR-153 逐弹速度
+
+- 分支 `codex/adr135-move-roll`，基准 `c195a15`，未提交。新增 [ShotVelocity.cs](../../game/EtgGym/ShotVelocity.cs)、回放与空滚分析、Python 和 C# 测试。修改插件 TCP、起滚、观测与 Python 环境的版本传递。保留旧版默认行为、奖励和训练检查。
+- 先复验 ADR-152 三组 1200 步与 40 项针对性测试，再正常关闭游戏、备份、部署 `e2cefbcc…`、从 Steam 重启并布置原固定房。独立预检及五组短测、16 局历史回放、C# 边界和全量 411 项测试通过。结束时插件持有暂停，未训练、未改变正式权重。
+- [报告](../30-reports/adr153-velocity.md)与[复验命令](../40-ops/RUNBOOK.md#adr-153-逐弹速度复验)。证据 `artifacts/adr153_velocity/check_20261226_0906/`。新版 2953 弹帧与 18 次起滚复算一致。旧记录中 8 次无伤穿弹符合空滚候选条件，仍需区分晚到与原位无威胁。下一任务为步行边界。
+
+## 2026-12-26 ADR-154 步行边界与墙边观测
+
+- 分支 `codex/adr135-move-roll`，基准 `c195a15`，未提交。按[事前验收](../20-tasks/adr154-walk.md)新增可选步行边界，统一 Pilot 的步行与翻滚几何常量，按局传递停步诊断版本。缺省为旧版。全程离线，未操作游戏、插件、奖励、训练预设或权重。
+- [复验](../40-ops/RUNBOOK.md#adr-154-步行边界复验)完成 23 局 46550 帧，固定动作下奖励与终局逐步一致。25 项针对性、420 项全量测试通过。证据 `artifacts/adr154_walk/check_20261226_0925/`，四份最终结果所引 49 份不同文件哈希一致。
+- [报告](../30-reports/adr154-walk.md)记录四局冻结样本 269 个受影响步行片段全部改善，原 16 局 1227 例中 5 例轻微退化。102 个实际贴墙扣分步落在新版墙带外。暂不训练，下一项先验收翻滚后半程与落地风险。
+
+## 2026-12-26 ADR-155 翻滚后半程与落地风险
+
+- 分支 `codex/adr135-move-roll`，基准 `c195a15`，未提交。按[验收](../20-tasks/adr155-tail.md)新增离线脚本和九项测试，核对 26 局 2161 次翻滚的决策帧与事后结果。未连接游戏、未改线上观测、插件、模型或奖励。
+- [复验命令](../40-ops/RUNBOOK.md#adr-155-翻滚后半程复验)和[报告](../30-reports/adr155-tail.md)。`artifacts/adr155_tail/check_20261226_1127/expanded.json` 为最终结果，43 个输入和 14 个源码哈希核对一致。31 项针对性、429 项全量测试通过。
+- 步行边界以外还发现翻滚末段漏报、保护采样误差、落地后动作与下一滚重叠。保留全程与落点敌距。下一步单独验证可选的新版翻滚观测，暂不训练。
+
+## 2026-12-26 ADR-156 完整翻滚路径观测
+
+- 分支 `codex/adr135-move-roll`，基准 `c195a15`，未提交。修改 roll_env 和 roll_guide，新增可选翻滚观测、诊断和离线核查脚本及十项测试。未连接游戏、未切换正式预设、未调整奖励或训练权重。
+- [报告](../30-reports/adr156-window.md)和[复验命令](../40-ops/RUNBOOK.md#adr-156-翻滚观测复验)。证据 `artifacts/adr156_window/check_20261226_1138/`。26 局 47753 帧、2161 次起滚，另复核 ADR-152 新弹速试算。36 项针对性和 439 项全量回归通过。
+- 53 次脚本翻滚中 22 次有效事件均可追溯到相同预测弹。旧 PPO 双红有 4 次原有效事件在弹速试算后失去第 68 列提示。下一项核查原位威胁、提前穿弹、空滚和潜力分时序，暂不训练。
+
+## 2026-12-26 ADR-157 穿弹标签与潜力分起算
+
+- 分支 `codex/adr135-move-roll`，基准 `c195a15`，未提交。新增[离线时序核查](../../scripts/adr157_timing.py)和八项测试，未连接游戏、未改变线上环境、奖励或模型。按原动作和速度核对 26 局 47753 帧、2161 次起滚，另核对 ADR-152 逐弹速度重算。
+- [复验](../40-ops/RUNBOOK.md#adr-157-穿弹奖励时序复验)与[报告](../30-reports/adr157-timing.md)。证据 `artifacts/adr157_timing/check_20261226_1150/final.json`，42 个输入和 15 个源码哈希核对通过，29 项针对性和 447 项全量测试通过。
+- 潜力计算确有威胁集合错位，但仅换起算帧使旧训练中未穿弹获奖从 5 次增至 10 次。另有 6 次完整无伤穿弹被罚空滚。下一步只做潜力分的固定轨迹对照，保留空滚等其他项。
+
+## 2026-12-26 ADR-158 潜力分三组离线对照
+
+- 分支 `codex/adr135-move-roll`，基准 `c195a15`，未提交。按[事前验收](../20-tasks/adr158-potential.md)核对 16 局训练和 4 局冻结，共 45929 帧，另核对诊断脚本零支付。未连接游戏，未运行正式训练或改动预设。
+- [复验](../40-ops/RUNBOOK.md#adr-158-潜力分三组复验)和[结果](../30-reports/adr158-potential.md)。证据 `artifacts/adr158_potential/check_20261226_1208/final.json`，32 项针对性、455 项全量测试通过。三组分别支付 15、0、8 笔潜力。正式训练保留暂停。
+- 不给潜力分时 11 次有效起滚的未归一化优势均为正。延迟确认能排除未通过判定的 7 笔潜力，但仍会加倍奖励 7 次有效翻滚。建议以后用取消潜力分作为实验基线，下一步仅比较空滚扣罚。
+
+## 2026-12-26 ADR-159 方向偏好与计数探索
+
+- 分支 `codex/adr135-move-roll`，基准 `c195a15`，未提交。按[验收](../20-tasks/adr159-exploration.md)核对 29 局 69088 步。固定 6 组权重复算方向、条件按钮和联合概率。新增上一方向历史的探索性输入试验。未连游戏，未改模型、观测或奖励。
+- [复验命令](../40-ops/RUNBOOK.md#adr-159-方向偏好与计数复验)及[报告](../30-reports/adr159-exploration.md)。证据 `artifacts/adr159_exploration/check_20261226_1245/final.json`，30 项针对性与 464 项全量测试通过。
+- 初始方向偏好与历史方向惯性都值得关注。第二批需要转向时的候选概率从原始 1.50% 到轮换历史平均 7.80%。全帧好奇心会给大量空滚发分，暂只保留离线诊断。空滚罚单独复核，正式训练继续暂停。
+
+## 2026-12-26 ADR-160 翻滚方向分解与重新合并
+
+- 分支 `codex/adr135-move-roll`，基准 `c195a15`，未提交。按[事前验收](../20-tasks/adr160-split.md)新增独立离线分布与翻滚方向头原型。29 局 69088 步确定性动作完全一致，联合概率最大绝对差小于 3.25e−7。未连游戏，未更新权重或正式配置。
+- [复验](../40-ops/RUNBOOK.md#adr-160-翻滚方向拆分复验)与[报告](../30-reports/adr160-split.md)。证据 `artifacts/adr160_split/check_20261226_1259/final.json`，两轮结果哈希一致，31 项针对性与 473 项全量回归通过。
+- 仅重置八向后，第二批 377 个需转向帧上的候选联合概率提高，但固定回填组末次原分布在第二批的确定性翻滚从 245 次降为零。保留原策略，空滚罚单独复核，下一轮方向试验从原分布起步。
+
+## 2026-12-26 ADR-161 翻滚方向独立修正
+
+- 分支 `codex/adr135-move-roll`，基准 `c195a15`，未提交。按[验收](../20-tasks/adr161-residual.md)验证零初始化、实际候选的局部梯度、采样分布和确定性表现。29 局 69088 步初始确定性动作零差异。没有连游戏或用旧轨迹更新模型。
+- [复验](../40-ops/RUNBOOK.md#adr-161-翻滚方向修正复验)与[报告](../30-reports/adr161-residual.md)。证据 `artifacts/adr161_residual/check_20261226_1311/final.json`。全量回归启动时 481 项通过，含追加局部探索测试的最终针对性 40 项通过。
+- 第二批需转向帧在局部探索试算下候选概率由 0.323% 增至 1.185%。无原地威胁时分布保持，机会帧近敌和后段相交增加。正式训练仍暂停，下一项回到空滚扣罚核查。
+
+## 2026-12-26 ADR-162 空滚扣罚复核
+
+- 分支 `codex/adr135-move-roll`，基准 `c195a15`，未提交。按[验收](../20-tasks/adr162-idle.md)核对 20 局历史动作与 53 次逐弹脚本动作。保留正式奖励、预设和观测，未接游戏，未训练。
+- [报告](../30-reports/adr162-idle.md)与[复验](../40-ops/RUNBOOK.md#adr-162-空滚扣罚复验)。证据 `artifacts/adr162_idle/check_20261226_1322/final.json`。两次复算哈希一致，31 项针对性、489 项全量回归通过。
+- 1642 笔空滚罚中 10 次穿弹，6 次完整无伤无接触。原步撤销 0.03 分没有改变任何起滚的未归一化优势正负。到期退款会提高后续受伤动作的优势。下一项独立检查贴墙扣分范围。
+
+- 后续优先级调整。用户关注候选联合概率仍低，暂缓贴墙专项。重读 [ADR-161](../30-reports/adr161-residual.md) 确认第二批需转向帧总翻滚概率 23.197%，升温到 1.5 时候选联合概率仅 1.185%。下一步聚焦方向采样和实际有效穿弹，未启动训练。
+
+## 2026-12-26 ADR-163 独立翻滚方向采样
+
+- 分支 `codex/adr135-move-roll`，基准 `c195a15`，未提交。按[验收](../20-tasks/adr163-direction.md)实现离线采样、观测重建与 PPO 方向裁剪目标。621 帧新版实机通信的训练、评估输入一致。只对合成样本更新临时参数，无实机训练。
+- [结果](../30-reports/adr163-direction.md)与[复验](../40-ops/RUNBOOK.md#adr-163-独立翻滚方向复验)。证据 `artifacts/adr163_direction/check_20261226_1334/final.json` 与 repeat.json 哈希一致。53 项针对性和 500 项全量回归通过。
+- 第二批需转向时，distance 提高候选翻滚联合概率至 7.168%，选滚后占比 30.899%。路径近敌下降，过渡段相交上升。下一项为独立方向完整采集、回放、更新与恢复流程的离线闭环，正式训练保持暂停。
+
+## 2026-12-26 ADR-164 整局方向更新
+
+- 分支 `codex/adr135-move-roll`，基准 `c195a15`，未提交。按[验收](../20-tasks/adr164-loop.md)完成合成客户端整局采集、重放、PPO、恢复和冻结评估。无游戏连接、无历史轨迹更新，原权重和插件未改。
+- [报告](../30-reports/adr164-loop.md)与[复验](../40-ops/RUNBOOK.md#adr-164-整局方向更新复验)。证据 `artifacts/adr164_loop/check_20261226_1350/` 的 final、repeat 两组运行轨迹及检查点状态复核一致。完整门控诊断见 repeat/gate.json。44 项针对性与 508 项全量回归通过。
+- 合成训练改变方向概率，但确定性评估无滚。旧 377 个需转向帧中 288 帧受固定门控限制，89 帧理论可滚。下一步独立试验门控与方向，正式训练继续暂停。
+
+## 2026-12-26 ADR-165 独立翻滚门控
+
+- 分支 `codex/adr135-move-roll`，基准 `c195a15`，本轮与前期改动未提交。按[验收](../20-tasks/adr165-gate.md)新增门控、离线比较、单测及交接文档，扩展 ADR-164 循环与合成脚本，默认冻结行为复现。未连游戏、未部署或更改正式权重。旧检查点保留，源码摘要隔离。
+- [报告](../30-reports/adr165-gate.md)及[复验](../40-ops/RUNBOOK.md#adr-165-独立翻滚门控复验)。证据 `artifacts/adr165_gate/check_20261226_1405/`。final 和 repeat 两轮四组合成对照，末局各为 train02，恢复和逐对检查点状态一致，51 项针对性及 515 项全量回归通过。
+- 门控可单独改变确定性动作，四组合成短训后确定性评估仍零滚。固定方向下旧 377 帧仅 4 帧能靠门控选到旧候选。下一项先写双红实机冻结短测验收，不用合成参数进入实机。
+
+## 2026-12-26 ADR-166 双红实机冻结验证
+
+- 分支 `codex/adr135-move-roll`，基准 `c195a15`，本轮和前期改动均未提交。新增实机冻结与补测脚本、测试和文档。未改游戏、插件和正式预设，未更新权重。结束时插件持有暂停，8765 仅监听，临时焦点守护已退出。
+- [报告](../30-reports/adr166-frozen.md)及[复验命令](../40-ops/RUNBOOK.md#adr-166-双红实机冻结复验)。证据 `artifacts/adr166_frozen/check_20261226_1422/`。首步 222 ms 时钟拒局通过前缀复验，同种子重试。retry1 的四局逐局通过，方向探索覆盖不足，原判定保留。extra 补测三局至种子 16606，9 帧改变方向分布，2 次同弹，1 次有效。55 项针对性和 519 项全量回归通过。
+- 下一项写小批实机 PPO 对照验收。关注停步时无法选滚、空滚过多和成功穿弹后碰敌风险。七局都是冻结诊断，禁止用于更新。
+
+## 2026-12-26 ADR-167 双红小批实机 PPO 对照
+
+- 分支 `codex/adr135-move-roll`，基准 `c195a15`。本轮任务单、实机脚本、只读分析、测试与文档及前期改动均未提交。环境、插件、奖励和正式预设未改。三组独立检查点截至 train06，评估不更新，游戏已断开并由插件暂停，8765 仅监听。
+- [报告](../30-reports/adr167-pilot.md)及[复验命令](../40-ops/RUNBOOK.md#adr-167-小批-ppo-复验)。证据 `artifacts/adr167_pilot/check_20261226_1445/`，含 review.html。gate/train01 首次 201 ms 时钟拒局复算后同种子重试。18 局训练与 6 局评估独立复验一致，60 项针对性和 524 项全量回归通过。原采样、方向探索及门控训练有效分别为 0、2、4。确定性评估全为 0，随机仅门控 1 次有效，同局 2 次接触。
+- 三组未过行为初筛。下一项先写离线方向偏好与起滚概率消融验收。未扩训，未更换敌人。
+
+## 2026-12-26 ADR-168 旧翻滚方向偏好离线消融
+
+- 分支 `codex/adr135-move-roll`，基准 `c195a15`。本轮新增任务、离线脚本、测试及文档，连同此前改动未提交。仅加载 ADR-167 各组 train06 等已验证记录，未连接游戏或训练。
+- [报告](../30-reports/adr168-prior.md)及[复验](../40-ops/RUNBOOK.md#adr-168-方向偏好复验)。证据 `artifacts/adr168_prior/check_20261226/`。25 项测试通过，两次摘要一致。去掉旧偏好后训练成功方向 5 个升到第一，1 个降至第八。随机评估成功方向也跌到第八。三组在独立 1727 帧均零选滚。没有方案通过行为初筛。
+- 下一项检查逐局方向分差及跨画面表现，保持原环境和奖励。
+
+## 2026-12-26 ADR-169 逐局方向分差复核
+
+- 分支 `codex/adr135-move-roll`，基准 `c195a15`。新增任务、脚本、测试和报告，连同前期工作未提交。离线复核三组初始至 train06 的检查点，未连接游戏或训练。
+- [报告](../30-reports/adr169-margin.md)与[复验命令](../40-ops/RUNBOOK.md#adr-169-方向分差复验)。证据 `artifacts/adr169_margin/check_20261226/`。27 项测试通过，两次结果摘要一致。去掉旧偏好后 C 的两次独立有效动作排名第一和第八。下一项检查方向观测列对相反结果的贡献。
+
+## 2026-12-26 ADR-170 方向权重和修正位置对照
+
+- 分支 `codex/adr135-move-roll`，基准 `c195a15`。本轮新增两份只读脚本、测试、任务和报告，连同此前工作未提交。离线读到 C 组 train06，未连接游戏、训练、改写策略或部署。
+- [报告](../30-reports/adr170-weight.md)及[复验命令](../40-ops/RUNBOOK.md#adr-170-权重与位置复验)。证据 `artifacts/adr170_weight/check_20261226/`，含可切换的 review.html。首轮 30 组与追加 16 组各自重复生成一致，32 项测试通过。无行为候选。下一项分离起滚时机与安全方向，保持双红、环境与奖励。
+
+## 2026-12-26 ADR-171 双红时机和方向实机 PPO
+
+- 分支 `codex/adr135-move-roll`，基准 `c195a15`。新增独立训练、离线检查、汇总与梯度脚本、两组测试和文档。与前期改动均未提交。两组截至 train08，评估和独立复验无写回。正式模型、DLL、奖励和敌人未改。
+- [报告](../30-reports/adr171-split.md)及[复验命令](../40-ops/RUNBOOK.md#adr-171-时机与方向复验)。证据 `artifacts/adr171_split/check_20261226/`。16 局训练有效 6 次，8 局评估为零。24 局复验通过，零拒局，37 项针对性与 540 项全量测试通过。首次低优先级命令未启动测试，修正后以 suite.log 为准。
+- 训练已断开。17:03 复查暂停，owned=False，8765 仅监听。后续实采需重新确认插件持有暂停。下一项只读区分可步行避险与危险停步。
+
+## 2026-12-26 ADR-172 模型分类与步行权重溯源
+
+- 分支 `codex/adr135-move-roll`，基准 `c195a15`。新增[任务](../20-tasks/adr172-models.md)、[盘点脚本](../../scripts/adr172_models.py)、[报告与命令](../30-reports/adr172-models.md)，更新导航和状态文档。保留既有未提交工作，未连接游戏、部署、移动模型或训练。
+- `artifacts/adr172_models/` 保存 CSV 与摘要。脚本重跑 `--check` 输出 Verified，独立枚举与 SHA256 比对 973 项一致。首次检查曾假定重试目录始终为 0，已改为从实际存档定位唯一前一局，核对 ADR-167 gate 的 train01/1 及其余实机分支均通过。
+- ADR-134 train512 留作步行基线。ADR-167 train06 和 ADR-171 train08 均追溯到 ADR-149 launch/train06，当前无通过双红穿弹验收的策略。下一项保留原停步诊断，独立初始化翻滚方向作为待验证对照。
+
+## 2026-12-26 ADR-173 继承方向和独立八向对照
+
+- 分支 `codex/adr135-move-roll`，基准 `c195a15`。新增 ADR-173 训练、复验、汇总、案例与逐局页面脚本和两组测试，扩展模型清单支持独立快照，更新文档。保留既有未提交工作，正式底模、奖励、环境和 DLL 不变。
+- [报告](../30-reports/adr173-direction.md)与[复验](../40-ops/RUNBOOK.md#adr-173-独立方向复验)。证据 `artifacts/adr173_direction/check_20261226/`。全量回归 545 项、终版训练测试 5 项和追加报告测试 3 项通过。双红训练各 8 局，冻结 train08 各评估 4 局。另进程 Verified 24 episodes，零拒局，16 个新检查点与原 973 项快照复核通过。
+- 实采前退出手动暂停，软重置干净后交给插件。实采结束已断开，17:48 复查 paused=True、owned=True，8765 仅监听。独立组训练有效 10 次，继承组 1 次。评估有效均为零，均未升级。下一项离线核对步行退路及停步风险。
+
+### ADR-174 离线验证任务单草案（2026-12-26 18:40–19:00，仅写文档、未写代码、未连实机）
+
+- 用户在前一轮文献路线说明后回复“可以”，批准先写第 1 步纯离线验证任务单供审阅。核对代码与只读摸底后写入 `DECISIONS.md` ADR-174 草案（状态：草案，待用户批准）。
+- 摸底新事实：①`DirectionLoop` 基于 `adr148_mix` 预设，32 局训练奖励里一直实发 `cross_potential_bonus`（四臂合计 2.500/1.000/2.222/1.312 分），GAE 优势含非势差按次发券成分；②`audit_windows` 核验 ADR-173 independent 的 10 次有效全部 `clean=True`（覆盖 5 局），10.5 失血与 9 接触来自其余未有效起滚与停步，而非干净正样本本身脏；③`Learner.value` 是纯 `V(s)`，离线不使用自训神经网络反事实 `Q(s,roll,m)` 当真值，COMA 思想以方向子集优势分离（U1）落地。
+- 草案写死：Q1 四奖励序列（R0–R3）GAE 优势与提示帧 5 类动作（含 `NEXT.md` 原门控诊断）只读统计；Q2 冻结 `value`、只更新 7 个 head 参数，U0/U1/U2（条件方向 `log P(m|roll)` SIL，`λ_SIL=0.1`）在 5 折 LOEO（主判据）+ 单局同起点消融上做严格单变量对照（显式拆分损失等价自检 `<1e-10`，U1/U2 的 `gate` 参数断言完全相等）；Q3 固定 1743 帧与 D0/D1 规则对照。4 条主通过门槛与负向否决线已预注册。同步 `NEXT.md`、`STATE.md`。未提交 git。
+
+### ADR-174 支撑资料专档归档（2026-12-26 18:43 后，纯文档与只读核验）
+
+- 用户要求“把这些用到的证据，论文，理论单独存放”。新建功能层目录 `docs/50-references/roll-direction-credit/`（索引见 `docs/README.md` 与 `docs/50-references/README.md`）：
+  - `papers/`：下载 14 份公开官方 PDF（Go-Explore、SIL、AWR、CRR、Primacy Bias、Plasticity Injection、Flavin & Sen arXiv:2606.26574v1、COMA、BDQ、Ng 1999 PBRS 伯克利官方 PDF、RPL、Residual RL、PPO、GAE），附 `pdf_manifest.json`（版本/字节数/SHA-256）与逐篇精读卡片（含精确公式与适用边界）。
+  - `theory/`：3 篇笔记分别覆盖 PBRS 定理精确条件与 `R0/R1/R2/R3` 闭式身份、因子分解策略与基线无偏性/COMA 边界/U0–U2 推导、探索断层与自模仿/可塑性注入/D0–D1 决策不等式。
+  - `evidence/`：E1–E13 证据台账、15 份原样 JSON 快照、`run_files_sha256.json`（ADR-171/173 两个 `run/` 目录共 228 个文件只读 SHA-256）、`source_manifest.json`（源码与冻结权重 `train06.zip` 哈希核对通过）及重算核验 JSON。
+- 归档只读复核新核对出的事实（未改 ADR-174 原文，已写入理论 01/02 供审阅参考）：①VDN-PPO 各头优势之和等于全局 GAE（划分共享 TD 残差而非 COMA 反事实）；②草案 R3 现公式严格等于 `survival_reward − idle_pen − wall_pen`（仍含空滚/贴墙罚，`1e-16` 级数值验证），纯生存应直接读 `info["survival_reward"]`；③行为策略分支 logp 不能直接从 `bases[1]`（冻结基座）取，且 `mask_gradients` 的 `grad=None` 影响 Adam 动量衰减、实验 B 第 2 局起不能套 `initial<=1e-5` on-policy 断言。
+- 边界：未写验证代码、未跑 ADR-174 实验、未连游戏、未改 `python/etg_gym/` 或历史证据目录、未提交 git；ADR-174 仍为“草案，待用户批准”。
+
+### ADR-174 草案并入勘误 E1–E4（2026-12-26 19:30 左右，纯文档修订）
+
+- 用户回复“可以”，批准将上一轮资料归档时核对出的 4 处口径/实现说明以勘误形式并入 ADR-174 草案（**仅批准改草案文档，非批准执行实验**）。
+- 已写入 `docs/00-status/DECISIONS.md` ADR-174 正文（就地修正冲突表述并加 `[勘误 E1]`–`[勘误 E4]` 标记），并在 ADR-174 末尾新增“五、勘误与实现口径修订汇总（E1–E4）”表格与边界重申：
+  - **E1**：`R3` 公式不变但正名为“去全部事件奖、保留空滚/贴墙约束罚”（精确恒等式 `R3 = s − I − W`），写清 `R1 = s−I−W+B^{launch}`、`R2 = s+B^{launch}`；新增附加只读纯生存序列 `Rs = info["survival_reward"]` 进 Q1 附表与翻转表（不进主判据、不作 Q2 `adv_raw`）。
+  - **E2**：`old_lp_branch` 与 `old_lp_roll_cond` 改为取自线上采集该局真实 `head_rollout` 产生的固定行为分布 `dist_rollout`（从 `train{k-1}/0/checkpoint.pt` 恢复，核验 `episodes==k-1` 与 `log_prob(a)` 对 `old_lp` 误差 `<=1e-5`），禁止从冻结基座 `bases[1]` 取。
+  - **E3**：U0/U1/U2 统一使用两个独立 Adam（`opt_w`/`opt_g`）、分别单独 `clip_grad_norm_(0.5)`（禁止合并范数裁剪耦合 `gate`）、每次反传后执行原版 `mask_gradients` 整批 `grad=None` 规则（绝不改成零张量）；`L_g` 只反传 `gate`、`L_w+λL_SIL` 只反传 `weight`；`<1e-10` 自检前置条件明确为 `head == head_rollout` 起点（此时各比率=1），并覆盖含 `grad=None` 批次；KL 门禁口径写死为 `GateLearner.policy_kl`（`kl_parts` 的 `gate+direction`），不用基类 `Learner.policy_kl`。
+  - **E4**：离线脚本自写循环、不调用 `Learner.optimize`（不更新 `value`、不触发其内部硬编码断言）；`initial <= 1e-5` 硬断言只在实验 A 起点与实验 B 各分支每折第 1 次更新做；实验 B 第 2 局起改为落盘披露 `initial_offline_logp_diff` / `initial_offline_ratio_err` / `fraction_clipped`，KL/minibatch `approx`/有限性门禁照常硬性执行。
+- 同步更新 `NEXT.md`、`STATE.md` 与资料档 `theory/01`、`theory/02`、`evidence/README.md` 中的勘误状态注记；核对 `source_manifest.json` 中登记的源码 sha256 未变。
+- 边界：ADR-174 **仍为“草案，待用户批准”**；预注册 4 条主通过门槛、负向线、`λ_SIL=0.1`、样本池与折划分均未改。本次未写验证代码、未跑单测或实验、未连游戏、未改 `python/etg_gym/`、未提交 git。下一步仍需用户明确批准 ADR-174 执行后才写代码跑离线验证。
+
+### ADR-174 纯离线验证正式执行与未通过结论（2026-12-26 19:35–19:50，用户批准“执行 ADR-174”后）
+
+- 用户回复 `批准`（批准写 `scripts/adr174_offline_credit.py` 和 6 项单测并在全新目录跑纯离线验证）。已按并入勘误 E1–E4 后的预注册文本编写自包含脚本与 `tests/test_adr174_offline_credit.py`（6 项 `unittest`），预注册主门槛、负向线、`λ_SIL=0.1`、样本池与折划分零改动。注意 Windows 下本项目 `PYTHONPATH` 须用分号分隔（`PYTHONPATH='D:/AI_dungen/python;D:/AI_dungen'`）。
+- 单测首轮排查修复：`buf.advantages` 为 numpy 数组需 `torch.from_numpy(...).float()`；单测 4 比较 Adam 状态须传 `opt_g.state_dict()` 而非优化器对象本身；`<1e-10` 分段梯度等价单测统一用同一批 `dist` 生成行为 logp（避开 float32 单行实采与批量前向约 `3e-6` 舍入差），另单独断言真实 `old_lp` 与 `dist_rollout.log_prob` 差 `<=1e-5`。修复后 6/6 单测全过。
+- 首次正式命令在 `artifacts/adr174_offline_credit/offline_20261226_194006/` 运行时，单测 6/6 过（`UNITTEST_EXIT=0`），但 shell 预重定向创建的 `run.log` 触发脚本“目录为空”预检报错退出（`EXIT=1`）。保留该失败目录不动；仅将脚本预检改为允许目录内仅有 `run.log`（其余产物仍 `open("x")` 独占创建），随后换全新目录重跑。
+- **正式运行目录**：`artifacts/adr174_offline_credit/offline_20261226_194207/`。先单测后正式脚本串行执行：6 项单测全过（16.92s，`UNITTEST_EXIT=0`），正式离线实验 26.58s 跑完，`run.log` 尾部 `EXIT=0`，产物 `manifest.json / q1_diagnostics.json / experiment_a_single.json / q2_loeo.json / q3_fixed_frames.json / report.md / run.log` 齐全。`manifest.json` 确认 `production_code_sha256_unchanged=true`（41 个 `etg_gym` 文件）、`inputs_unchanged_after_run=true`（162 个输入文件）、`SOURCE` sha256 匹配。
+- **预注册结论：`fail`——“离线未通过：保留诊断报告，不进入实机”**：
+  - 第 1 条主指标未过：U2 相对 U0 `mean(q)` 0.118177→0.118879（`mean Δq=+0.000702`，要求 ≥0.02；相对 +0.59%，要求 ≥25%），median 0.11723→0.11772 过，改善数 6/10 过，`mean(rank)` 6.10→6.60（要求变小，未过）。
+  - 第 2、3、4 条过：5 折 U1/U2 `gate` 严格 `torch.equal`（差 0.0，λ 附表也相等）；固定帧 5 折均值 `quiet_rolls`/`threat_rolls` 均 0→0（零起滚平凡通过）、`top_direction_mean` 0.1353→0.1331；35 次 U2 更新 `max raw_kl=8.32e-5`、`max train_kl=5.17e-5`、minibatch approx max `1.08e-4`，参数/动量全有限，`max|weight|=0.0012`。
+  - 负向线未触发；U1 部分结论不成立（`mean Δq=-0.000325`、rank 6.10→6.30）；λ=0.03/0.3 附表 `mean Δq` 分别 +0.000347/+0.000799，同样不过。次验证床 U2 `Δq=+0.002925`（7/7 改善，方向与主床不相反，仍远小于 0.02；异构源统一以固定零 head π_0 为比率分母，仅作旁证）。
+  - 机制诊断：实验 B 从零 head `θ_0` 起在 KL=0.003 门禁与离线回放约束下每次更新实际步长极小（单局 `raw_kl` ~1e-5），7 局累计 `max|weight|` 仅 ~0.0012；第 2 局起 `initial_offline_logp_diff` 从 0 累积到最高 ~0.15，联合 `fraction_clipped_mean` 最大均值仅 0.0013。实验 A 从真实线上 head 起点单局更新，clean 份额变化亦仅在 ±0.006 内且部分局为负。Q3 中所有模型在 `D0` 下固定帧均 0 选滚（门控分支概率 <0.5），`D1` 仅选 3 次（threat 1 / quiet 1）且不改变 19 个 cases 的选中类别计数（除零 head 多中 1 个 success）。
+  - Q1 只读发现：主验证床 10 个 clean 在 `R0/R1` 下 10/10 正（剥穿弹势券 0 翻转），但 `R1→R3` 有 5 个翻负、`R1→Rs`（纯生存）有 3 个翻负；`split` 2 个 clean 在 `R3/Rs` 全翻负。提示帧上主验证床短停（22 例）`A^{R1}` 均 -0.127、1s 受伤率 68.2%，继续走（36 例）`A^{R1}` 均 +0.132、1s 受伤率 16.7%（跨局一致性有限，仅作旁证）。
+- **边界与文档同步**：已更新 `DECISIONS.md` ADR-174 标题/状态并新增第六节实测详情，同步 `STATE.md`、`NEXT.md` 与本日志，写当日记忆 `.workbuddy/memory/2026-12-26.md`。未连实机、未改 `python/etg_gym/` 生产代码/奖励/预设、未动历史目录。已停在汇报点等待用户决定下一步，不自动起草实机 ADR。（注：当时未提交 git；随后用户明确要求整体提交。）
+
+### demoA 整体提交收口与遗留问题归档（2026-12-26 20:01 后，用户明确要求提交）
+
+- 用户指令：`先整体提交把，作为demoA的结果，然后把遗留问题留作后续`。本次显式解除此前“不提交 git”的约束（仅限本次用户批准的本地提交，不推送远端）。
+- 遗留问题集中归档至 `docs/30-reports/known-issues.md` 新增“第 8 节 demoA 收口遗留问题（留作后续，未批准执行）”（6 大类：U1/U2 离线未通过、clean 优势依赖回填且正式奖励仍含 `cross_potential_bonus`、提示帧短停高受伤与固定帧 D0 零选滚平凡通过、离线回放步长与 KL 门禁张力及样本功效、关探索基线仍 0 有效、证据目录 gitignore 仅本机保留与 ADR-174 脚本 `UserWarning` 为保 sha 一致不改），并在 `NEXT.md` 顶部链接引用。
+- 整体 `git add -A` 提交当前分支 `codex/adr135-move-roll` 的全部未提交工作（ADR-135～174 期间的 C#/Python 源码、训练与离线脚本、测试、报告、RUNBOOK、参考论文 PDF 资料层及 `.workbuddy/memory`）；`artifacts/`、`*.log`、`lib/`、构建产物按 `.gitignore` 保持本机留存不入库。提交后不推送远端。
+
+## 2026-12-26 ADR 整理：新增 ADR-INDEX
+
+- **新增** `docs/00-status/ADR-INDEX.md`：175 条 ADR 的导航页，包含当前只看什么、按问题读、阶段分组、完整目录。
+- **入口接线**：
+  - `DECISIONS.md` 顶部加提示：先看 ADR-INDEX；本文件是完整归档；
+  - `START_HERE.md` 顶部/阅读顺序加入 ADR-INDEX，并标注最新停点 ADR-174（离线 fail）；
+  - `docs/README.md` 目录树/表格/阅读顺序加入 ADR-INDEX。
+- **当前关键索引**：ADR-174（最新离线 fail）、ADR-135（翻滚接口）、ADR-149（最近训练基线）、ADR-134（512 局基线）、ADR-071（规则 bot 20/20 60s）、ADR-074（学习路线归档）、ADR-044/050（固定房）、ADR-042/043（S3 失败）、ADR-063（human demo）。
+- **未改 ADR 原文/历史结论**；未改代码，未训练/评估。

@@ -1,0 +1,86 @@
+{
+  "created_at": "2026-12-26T18:51:35",
+  "arms": {
+    "adr171_joint": {
+      "episodes": 8,
+      "decision_rows": 3323,
+      "matched": 7,
+      "clean": 4,
+      "clean_by_episode": {
+        "train01": 2,
+        "train02": 1,
+        "train08": 1
+      },
+      "expected_clean": 4,
+      "clean_match_expected": true,
+      "totals": {
+        "reward_sum_rows1": 21.8536,
+        "cross_potential_bonus": 2.5,
+        "applied_bonus": 2.0,
+        "idle_roll_penalty": 0.84,
+        "wall_pin_penalty": 1.3064
+      }
+    },
+    "adr171_split": {
+      "episodes": 8,
+      "decision_rows": 3323,
+      "matched": 4,
+      "clean": 2,
+      "clean_by_episode": {
+        "train03": 1,
+        "train06": 1
+      },
+      "expected_clean": 2,
+      "clean_match_expected": true,
+      "totals": {
+        "reward_sum_rows1": 18.9213,
+        "cross_potential_bonus": 1.0,
+        "applied_bonus": 1.0,
+        "idle_roll_penalty": 0.835,
+        "wall_pin_penalty": 1.7437
+      }
+    },
+    "adr173_inherit": {
+      "episodes": 8,
+      "decision_rows": 3328,
+      "matched": 1,
+      "clean": 1,
+      "clean_by_episode": {
+        "train03": 1
+      },
+      "expected_clean": 1,
+      "clean_match_expected": true,
+      "totals": {
+        "reward_sum_rows1": 21.255449,
+        "cross_potential_bonus": 1.312049,
+        "applied_bonus": 0.5,
+        "idle_roll_penalty": 0.945,
+        "wall_pin_penalty": 2.1116
+      }
+    },
+    "adr173_independent": {
+      "episodes": 8,
+      "decision_rows": 3333,
+      "matched": 12,
+      "clean": 10,
+      "clean_by_episode": {
+        "train03": 1,
+        "train05": 3,
+        "train06": 2,
+        "train07": 3,
+        "train08": 1
+      },
+      "expected_clean": 10,
+      "clean_match_expected": true,
+      "totals": {
+        "reward_sum_rows1": 17.371333,
+        "cross_potential_bonus": 2.222433,
+        "applied_bonus": 5.0,
+        "idle_roll_penalty": 0.685,
+        "wall_pin_penalty": 2.6661
+      }
+    }
+  },
+  "all_match_decisions_doc": true,
+  "all_accepted_file_hashes_verified_and_clean_matched": true
+}

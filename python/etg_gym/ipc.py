@@ -8,6 +8,22 @@ import time
 from typing import Any
 
 
+def validate_shot_velocity(version: int) -> None:
+    if type(version) is not int or version not in (0, 1):
+        raise ValueError("shot_velocity must be 0 (legacy) or 1 (script-aware)")
+
+
+def check_shot_velocity(raw: dict, version: int) -> None:
+    """Reject mismatched or invalid motion before feature and reward computation."""
+    shots = raw.get("projectiles") or {}
+    if version == 0 and "velocity_version" not in shots and "velocity_ok" not in shots:
+        return
+    actual = shots.get("velocity_version")
+    if version != 1 or type(actual) is not int or actual != version or shots.get("velocity_ok") is not True:
+        raise RuntimeError(f"Invalid projectile velocity: requested={version}, "
+                           f"received={actual}, ok={shots.get('velocity_ok')}")
+
+
 class EtgClient:
     def __init__(self, host: str = "127.0.0.1", port: int = 8765, timeout: float = 5.0):
         self.host = host
@@ -67,7 +83,15 @@ class EtgClient:
         reset: int = 0,
         human: int = 0,
         takeover: int = 0,
+        red_shotgun: int | None = None,
+        shot_probe: bool = False,
+        shot_velocity: int = 0,
     ) -> dict[str, Any]:
+        validate_shot_velocity(shot_velocity)
+        if shot_velocity and reset != 1:
+            raise ValueError("shot_velocity requires a reset")
+        if shot_probe and reset != 1:
+            raise ValueError("shot_probe requires a reset")
         if self.sock is None:
             raise ConnectionError("not connected")
         self.seq += 1
@@ -90,5 +114,16 @@ class EtgClient:
         # payloads otherwise).
         if takeover:
             action["takeover"] = int(takeover)
+        # ADR-136/137: per-reset roster override (0 = 3 Bullet Kin, 1 = 3 Kin + 1 Red,
+        # 2 = 2 Kin + 2 Red, 3 = 2 Red only); omitted keeps the server's startup config and old
+        # payloads unchanged.
+        if red_shotgun is not None:
+            if red_shotgun not in (0, 1, 2, 3):
+                raise ValueError("red_shotgun must be 0, 1, 2, 3 or None")
+            action["red_shotgun"] = int(red_shotgun)
+        if shot_probe:
+            action["shot_probe"] = 1
+        if shot_velocity:
+            action["shot_velocity"] = shot_velocity
         self.sock.sendall((json.dumps(action, separators=(",", ":")) + "\n").encode("utf-8"))
         return action

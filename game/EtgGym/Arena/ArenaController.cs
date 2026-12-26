@@ -15,6 +15,9 @@ namespace EtgGym.Arena
     {
         public const string BulletKinPrefab = "BulletMan";
         public const string BulletKinGuid = "01972dee89fc4404a5c408d50007dad5";
+        // ADR-136: red Shotgun Kin is the base BulletShotgunMan prefab (no _Red prefab).
+        public const string RedShotgunPrefab = "BulletShotgunMan";
+        public const string RedShotgunGuid = "128db2f0781141bcb505d8f00f9e4d47";
         public const int FixedRunSeed = 20261108;
 
         // Fixed offsets from the player's teleport spot. Room-local is logged as well.
@@ -23,6 +26,25 @@ namespace EtgGym.Arena
             new Vector2(-3f, 3f),
             new Vector2(0f, 4f),
             new Vector2(3f, 3f)
+        };
+
+        // ADR-136: optional 4th enemy, default disabled (three Bullet Kin unchanged).
+        // Position is provisional until Stage 1 live check; keep it clear of walls/spawn.
+        private static readonly Vector2 RedShotgunOffset = new Vector2(0f, 6f);
+        public static bool RedShotgunEnabled;
+
+        // ADR-137: explicit per-reset roster (-1 = legacy flag above, 0 = 3 Kin,
+        // 1 = 3 Kin + 1 Red, 2 = 2 Kin + 2 Red).
+        public static int RosterMode = -1;
+        private static readonly Vector2[] TwoKinOffsets = new Vector2[]
+        {
+            new Vector2(-3f, 3f),
+            new Vector2(3f, 3f)
+        };
+        private static readonly Vector2[] TwoRedOffsets = new Vector2[]
+        {
+            new Vector2(-3f, 6f),
+            new Vector2(3f, 6f)
         };
 
         private static readonly List<AIActor> Spawned = new List<AIActor>();
@@ -558,6 +580,70 @@ namespace EtgGym.Arena
             }
 
             Vector2 origin = player.CenterPosition;
+
+            // ADR-137: roster 2 = two Bullet Kin + two red shotgun enemies.
+            // ADR-139: roster 3 = two red shotgun enemies only (no Bullet Kin).
+            if (RosterMode == 2 || RosterMode == 3)
+            {
+                bool withKin = RosterMode == 2;
+                if (withKin)
+                {
+                for (int i = 0; i < TwoKinOffsets.Length; i++)
+                {
+                    Vector2 kinDesired = origin + TwoKinOffsets[i];
+                    AIActor kinActor = AIActor.Spawn(prefab, kinDesired, room, true,
+                        AIActor.AwakenAnimationType.Awaken, true);
+                    if (kinActor == null)
+                    {
+                        Log("[S1-A] enemy#" + (i + 1) + " Kin FAILED desired=("
+                            + kinDesired.x.ToString("F2") + "," + kinDesired.y.ToString("F2") + ")");
+                        continue;
+                    }
+                    Spawned.Add(kinActor);
+                    Vector2 kinLocal = kinActor.CenterPosition - room.area.UnitBottomLeft;
+                    Log(string.Format(
+                        "[S1-A] enemy#{0} guid={1} desired=({2:F2},{3:F2}) actual=({4:F2},{5:F2}) local=({6:F2},{7:F2})",
+                        i + 1, kinActor.EnemyGuid,
+                        kinDesired.x, kinDesired.y,
+                        kinActor.CenterPosition.x, kinActor.CenterPosition.y,
+                        kinLocal.x, kinLocal.y));
+                }
+                }
+                AIActor twoRedPrefab = EnemyDatabase.GetOrLoadByGuid(RedShotgunGuid);
+                if (twoRedPrefab == null)
+                {
+                    Log("[S1-A] roster RED prefab not found guid=" + RedShotgunGuid);
+                    return false;
+                }
+                for (int i = 0; i < TwoRedOffsets.Length; i++)
+                {
+                    Vector2 redDesired = origin + TwoRedOffsets[i];
+                    AIActor redActor = AIActor.Spawn(twoRedPrefab, redDesired, room, true,
+                        AIActor.AwakenAnimationType.Awaken, true);
+                    if (redActor == null)
+                    {
+                        Log("[S1-A] enemy#" + (withKin ? i + 3 : i + 1) + " RED FAILED desired=("
+                            + redDesired.x.ToString("F2") + "," + redDesired.y.ToString("F2") + ")");
+                        return false;
+                    }
+                    if (redActor.EnemyGuid != RedShotgunGuid)
+                    {
+                        Log("[S1-A] enemy#" + (withKin ? i + 3 : i + 1) + " RED guid mismatch expected=" + RedShotgunGuid
+                            + " actual=" + redActor.EnemyGuid);
+                        return false;
+                    }
+                    Spawned.Add(redActor);
+                    Vector2 redLocal = redActor.CenterPosition - room.area.UnitBottomLeft;
+                    Log(string.Format(
+                        "[S1-A] enemy#{0} RED guid={1} desired=({2:F2},{3:F2}) actual=({4:F2},{5:F2}) local=({6:F2},{7:F2})",
+                        withKin ? i + 3 : i + 1, redActor.EnemyGuid, redDesired.x, redDesired.y,
+                        redActor.CenterPosition.x, redActor.CenterPosition.y,
+                        redLocal.x, redLocal.y));
+                }
+                LogCounts(player, "after-spawn");
+                return true;
+            }
+
             for (int i = 0; i < EnemyOffsets.Length; i++)
             {
                 Vector2 desired = origin + EnemyOffsets[i];
@@ -576,6 +662,38 @@ namespace EtgGym.Arena
                     desired.x, desired.y,
                     actor.CenterPosition.x, actor.CenterPosition.y,
                     actorLocal.x, actorLocal.y));
+            }
+
+            if (RedShotgunEnabled)
+            {
+                AIActor redPrefab = EnemyDatabase.GetOrLoadByGuid(RedShotgunGuid);
+                if (redPrefab == null)
+                {
+                    Log("[S1-A] enemy#4 RED prefab not found guid=" + RedShotgunGuid);
+                    return false;
+                }
+                Vector2 redDesired = origin + RedShotgunOffset;
+                AIActor redActor = AIActor.Spawn(redPrefab, redDesired, room, true,
+                    AIActor.AwakenAnimationType.Awaken, true);
+                if (redActor == null)
+                {
+                    Log("[S1-A] enemy#4 RED FAILED desired=(" + redDesired.x.ToString("F2") + ","
+                        + redDesired.y.ToString("F2") + ")");
+                    return false;
+                }
+                if (redActor.EnemyGuid != RedShotgunGuid)
+                {
+                    Log("[S1-A] enemy#4 RED guid mismatch expected=" + RedShotgunGuid
+                        + " actual=" + redActor.EnemyGuid);
+                    return false;
+                }
+                Spawned.Add(redActor);
+                Vector2 redLocal = redActor.CenterPosition - room.area.UnitBottomLeft;
+                Log(string.Format(
+                    "[S1-A] enemy#4 RED guid={0} desired=({1:F2},{2:F2}) actual=({3:F2},{4:F2}) local=({5:F2},{6:F2})",
+                    redActor.EnemyGuid, redDesired.x, redDesired.y,
+                    redActor.CenterPosition.x, redActor.CenterPosition.y,
+                    redLocal.x, redLocal.y));
             }
 
             LogCounts(player, "after-spawn");

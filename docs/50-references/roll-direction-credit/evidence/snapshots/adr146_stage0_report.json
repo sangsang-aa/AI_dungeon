@@ -1,0 +1,89 @@
+{
+  "adr": "ADR-146",
+  "scope": "stage0 only: code + unit tests + offline replay/regression verification; NO live game, NO training, NO git commit",
+  "created_at": "2026-12-25T16:29:09",
+  "passed": true,
+  "changes": {
+    "python/etg_gym/roll_guide.py": "added cross_potential_factor(raw, m) and CP_* constants",
+    "python/etg_gym/roll_env.py": "added cross_potential_bonus (default 0.0) and cross_potential_max_paid (default 10); training native gate, eval zero, per-episode cap, info key only when enabled",
+    "python/etg_gym/roll_ppo.py": "RollRunConfig cross_potential_* fields, preset adr146, _env_kwargs, cp_total accounting in replay_episode and run_single_episode, cross_potential_paid stat when enabled, conditional _cp_setup_fields in plan_setup_dict/setup_dict",
+    "tests/test_adr146_cross_potential.py": "11 tests"
+  },
+  "budget_correction": {
+    "note": "Original draft 0.528 mean / 13-of-16 nonzero came from a one-off bash snippet that omitted \"- origin\" on enemy positions in risk_roll_92. Production cross_potential_factor uses correct mpc room-relative coords for both bullets and enemies. ADR-144 C 0.610 reproduced exactly.",
+    "adr145_mean": 0.3356,
+    "adr145_nonzero_episodes": 12,
+    "adr145_episodes": 16,
+    "adr145_range": [
+      0.0,
+      0.576
+    ],
+    "adr145_old_effective_paid_mean": 0.156,
+    "adr144_c_mean": 0.61,
+    "adr144_c_range": [
+      0.0,
+      1.5
+    ]
+  },
+  "timing": {
+    "cross_potential_factor_ms_per_call": 0.063,
+    "frame_budget_ms": 66.7
+  },
+  "unittest": {
+    "full_ran": 358,
+    "full_ok": true,
+    "exit_code": 0,
+    "log": "artifacts\\adr146_cross_potential\\stage0_20261225\\unittest_full.log",
+    "module_adr146_ran": 11,
+    "module_adr146_exit_code": 0,
+    "first_failed_logs_kept": [
+      "artifacts\\adr146_cross_potential\\stage0_20261225\\unittest_adr146.log",
+      "artifacts\\adr146_cross_potential\\stage0_20261225\\unittest_adr146_v2.log",
+      "artifacts\\adr146_cross_potential\\stage0_20261225\\unittest_adr146_v3.log"
+    ]
+  },
+  "verify_history": {
+    "adr141": {
+      "root": "artifacts/adr141_guided_roll/train_20261224_232739",
+      "preset": "adr141",
+      "episodes": 26,
+      "exit_code": 0,
+      "log": "artifacts\\adr146_cross_potential\\stage0_20261225\\verify_adr141.log"
+    },
+    "adr142": {
+      "root": "artifacts/adr142_symmetric_roll/train_20261225_102828",
+      "preset": "adr142",
+      "episodes": 26,
+      "exit_code": 0,
+      "log": "artifacts\\adr146_cross_potential\\stage0_20261225\\verify_adr142.log"
+    },
+    "adr144": {
+      "root": "artifacts/adr144_bullet_native_aux/train_20261225_122029",
+      "preset": "adr144",
+      "episodes": 26,
+      "exit_code": 0,
+      "log": "artifacts\\adr146_cross_potential\\stage0_20261225\\verify_adr144.log"
+    },
+    "adr145": {
+      "root": "artifacts/adr145_native_consolidation/train_20261225_134335",
+      "preset": "adr145",
+      "episodes": 18,
+      "exit_code": 0,
+      "log": "artifacts\\adr146_cross_potential\\stage0_20261225\\verify_adr145.log"
+    }
+  },
+  "checks": {
+    "episode_kl": 0.003,
+    "episode_kl_unchanged": true,
+    "ast_zero_scripts_imports": true,
+    "deployed_dll_sha256": "d54538208afad7f31c9178e26d26bddbae587039c09de1b3a77d8b0f69d7d5b2",
+    "expected_dll_sha256": "d54538208afad7f31c9178e26d26bddbae587039c09de1b3a77d8b0f69d7d5b2",
+    "fixture_121503_untouched": "artifacts\\adr144_bullet_native_aux\\train_20261225_121503",
+    "init_from": "artifacts/adr145_native_consolidation/train_20261225_134335/redonly/train16.zip",
+    "init_sha256_verified": true,
+    "preset_setup_dict_contains_cp_constants": true,
+    "legacy_plan_setup_dict_unchanged_keys": true,
+    "git_commit_made": false,
+    "live_game_contacted": false
+  }
+}

@@ -1,5 +1,6 @@
 """Single-pass live checks and offline re-verification. Stop at the first failure."""
 import argparse
+from collections import Counter
 import json
 from pathlib import Path
 
@@ -28,8 +29,17 @@ def choose(model, mode, x, t):
     return int(model.predict(x, deterministic=mode == "det")[0])
 
 
-def frame_ok(raw):
-    if len(raw["room"]["enemies"]) != 3 or raw["projectiles"]["enemy"] != len(raw["projectiles"]["items"]):
+def frame_ok(raw, expected_enemy_guids=None):
+    """ADR-136: default keeps legacy count==3; configured rosters check GUID multiset."""
+    enemies = raw["room"]["enemies"]
+    if expected_enemy_guids is None:
+        if len(enemies) != 3:
+            raise RuntimeError("Unexpected enemy or projectile count")
+    else:
+        expected = tuple(expected_enemy_guids)
+        if not expected or Counter(str(e.get("guid", "")) for e in enemies) != Counter(expected):
+            raise RuntimeError("Unexpected enemy roster")
+    if raw["projectiles"]["enemy"] != len(raw["projectiles"]["items"]):
         raise RuntimeError("Unexpected enemy or projectile count")
 
 
@@ -55,10 +65,10 @@ def failures(mode, record):
     return [k for k, ok in checks.items() if not ok]
 
 
-def summarize(rows, mode, model):
+def summarize(rows, mode, model, horizon=60.):
     data, _ = behavior(rows)
     info = rows[-1]["info"]
-    seconds = 60 - info["remaining_s"]
+    seconds = horizon - info["remaining_s"]
     data.update(steps=len(rows)-1, reason=info["episode_reason"], seconds=round(seconds, 6),
                 score=round(sum(r["reward"] for r in rows), 6),
                 damage=sum(r["info"]["damage_taken"] for r in rows[1:]),
