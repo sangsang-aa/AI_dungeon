@@ -1,6 +1,6 @@
 # START HERE — 当前唯一路径
 
-> 更新时间 2026-12-26。**最新停点：ADR-174 离线验证 fail，等待用户决定下一步；先看 [ADR 索引](docs/00-status/ADR-INDEX.md)，不要从 ADR-001 逐条读。** 另见[问题记录](docs/30-reports/known-issues.md)和[代码地图](docs/10-design/code-guide.md)。
+> 更新时间 2026-12-26。**当前主线：ADR-175 分层动作模块重构（方案与阶段 0 已批准确认），阶段 1（move 模块）按 ADR-176 预注册推进；ADR-174 离线验证 fail 已归档。先看 [ADR 索引](docs/00-status/ADR-INDEX.md)，不要从 ADR-001 逐条读。** 另见[问题记录](docs/30-reports/known-issues.md)和[代码地图](docs/10-design/code-guide.md)。
 > 本文件只做导航，不存状态。状态以 `docs/00-status/STATE.md` + `docs/00-status/NEXT.md` + `docs/00-status/ADR-INDEX.md` + `DECISIONS.md` 为准。下方 12/24 阶段链是历史；最新状态看 `STATE/NEXT/ADR-INDEX`。
 
 ---
@@ -50,7 +50,7 @@ P3 ✅ 完成（ADR-045~048）
 3. `docs/00-status/NEXT.md` — 下一步做什么
 4. `docs/00-status/ADR-INDEX.md` + `docs/00-status/GLOSSARY.md` — 先看 ADR 导航和术语；ADR 原文在 `DECISIONS.md`
 5. 当前任务文档：
-   - 当前停点：`docs/00-status/NEXT.md`（无已批准任务；ADR-174 离线 fail）
+   - 当前停点：`docs/00-status/NEXT.md`（ADR-175 阶段 0 已确认，阶段 1 走 ADR-176）
    - 最近实验：`docs/30-reports/adr135-move-roll.md`、`adr134-512.md`
    - S3 重训（历史）：`docs/20-tasks/S3-retrain.md`（ADR-051 四阶段 + 验收）
    - 固定房：`docs/20-tasks/S3-fixed-arena.md`；实机验收步骤 `docs/40-ops/RUNBOOK.md` §19

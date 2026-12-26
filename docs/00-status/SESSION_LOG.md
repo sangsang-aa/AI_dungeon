@@ -2335,3 +2335,31 @@
   - `docs/README.md` 目录树/表格/阅读顺序加入 ADR-INDEX。
 - **当前关键索引**：ADR-174（最新离线 fail）、ADR-135（翻滚接口）、ADR-149（最近训练基线）、ADR-134（512 局基线）、ADR-071（规则 bot 20/20 60s）、ADR-074（学习路线归档）、ADR-044/050（固定房）、ADR-042/043（S3 失败）、ADR-063（human demo）。
 - **未改 ADR 原文/历史结论**；未改代码，未训练/评估。
+
+## 2026-12-26 ADR-175 重构方案（只写文档）
+
+- **用户问题**：神经网络纵深/泛化受限、每加新东西都要 BC，担心新环境无法起效；要求先写重构方案。
+- **新增** `docs/20-tasks/refactor-action-modules.md` 与 ADR-175：从固定房单策略重构为分层基础动作模块；保留 C# 固定房/roll 接口/env/规则 bot；旧失败 PPO、ADR-146~174 只作负结果；学习文档留在工程外。
+- **路线**：move 模块（规则 bot 已有基线）→ move+roll expert → BC → DAgger → PPO 残差 → 课程/多房间泛化；不再从零端到端 PPO 冲 60s，不再继续 ADR-174 调参。
+- **同步**：`NEXT.md` 加入 ADR-175 待批准方案；`STATE.md` 加重构方案说明；`ADR-INDEX.md` 加 ADR-175（176 条）；`ADR-INDEX` 目录仍保留完整列表。
+- **边界**：只写文档；未改代码、未训练/评估、未改 C#/DLL。
+
+## 2026-12-26 ADR-175 已批准（只记录）
+
+- 用户回复“批准”批准 ADR-175 重构方案与 `docs/20-tasks/refactor-action-modules.md`。
+- 状态更新：ADR-175 已批准；任务文档状态改为已批准；NEXT/STATE/ADR-INDEX 同步。
+- 下一任务：阶段 0 资产清单/迁移方案（待执行）；仍不改代码、不训练、不评估。
+
+## 2026-12-26 重构阶段 0：资产清单与迁移方案（只读）
+
+- 用户批准后新增 `docs/20-tasks/refactor-stage0-inventory.md`。
+- 分类：保留 C# 固定房/roll 接口/env/obs/telemetry/规则 bot/核心脚本；归档旧失败 PPO、ADR-146~174 脚本与权重、旧 53.5/59.9 作废；保留学习文档 `D:\VS Code\ETG_selfLearning` 原位。
+- 写入旧结果可用性矩阵、学习文档缺口（BC/DAgger、课程/域随机化、分层技能、OOD、VLM/LLM 高层）、建议目录（skills/data/training/evaluation）。
+- 未移动/删除任何文件，未改代码，未训练/评估。
+- 待用户确认阶段 0 的 4 个问题后进入阶段 1。
+
+## 2026-12-26 ADR-175 阶段 0 确认与新分支
+
+- 用户要求“按照最新方案，开新分支”：基于 demoA 收口提交 `502726b` 新建并切换到 `codex/adr175-action-modules`（原 `codex/adr135-move-roll` 不动），未提交的 ADR-175 方案/阶段 0 文档原样带到新分支工作区。
+- 用户对阶段 0 四个确认问题及“顺手提交 ADR-175 文档、按阶段 1 写代码和验收标准”统一回复“都批准”。四问决议（含 Q3 的“机器审计 + 用户最终确认专家标签”双层规则与 `adr064_human_demo` 作废排除）写入 `refactor-stage0-inventory.md` §7。
+- 同步修正 ADR-175 状态不一致文字（`DECISIONS.md` 标题与状态行、`ADR-INDEX.md`、`refactor-action-modules.md`、`START_HERE.md`、`STATE.md`、`NEXT.md`）。本次提交仅包含 ADR-175 方案与阶段 0 文档收口；阶段 1 代码与训练另走 ADR-176 预注册。
