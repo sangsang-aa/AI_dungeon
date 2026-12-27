@@ -1,0 +1,648 @@
+{
+  "det": {
+    "steps": 353,
+    "run": {
+      "first": 61,
+      "last": 160,
+      "steps": 100,
+      "seconds": 7.52,
+      "damage": 2.0,
+      "death": false,
+      "hits": [
+        {
+          "step": 70,
+          "stop_cost": 1.0,
+          "best_move_cost": 0.9737535119056702
+        },
+        {
+          "step": 94,
+          "stop_cost": 1.0,
+          "best_move_cost": 0.8917127251625061
+        },
+        {
+          "step": 114,
+          "stop_cost": 1.0,
+          "best_move_cost": 0.43817830085754395
+        },
+        {
+          "step": 138,
+          "stop_cost": 1.0,
+          "best_move_cost": 0.8933164477348328
+        }
+      ]
+    },
+    "argmax_stops": 100,
+    "mean_p_stop": 0.627433180809021,
+    "majority_move": 32,
+    "age_saturated": 93,
+    "moved_in_run": {
+      "bc": 0,
+      "learned": 6,
+      "short_age": 4,
+      "no_fixed": 11,
+      "no_network_risk": 17,
+      "no_risk": 0,
+      "identity_head": 0,
+      "no_same": 1,
+      "no_was_idle": 0,
+      "no_previous": 0,
+      "no_stop_id": 44,
+      "no_history_or_id": 96
+    },
+    "previous_move_trials": 792,
+    "previous_move_starts": 781,
+    "previous_move_held": 776,
+    "all_previous_directions_start": 92,
+    "contact_steps": 25,
+    "bullet_contact": 25,
+    "enemy_contact": 0,
+    "alternatives_clear": 25,
+    "lower_move_cost": 16,
+    "contact_majority_move": 21,
+    "contact_moves": {
+      "bc": 0,
+      "learned": 6,
+      "short_age": 3,
+      "no_fixed": 6,
+      "no_network_risk": 10,
+      "no_risk": 0,
+      "identity_head": 0,
+      "no_same": 1,
+      "no_was_idle": 0,
+      "no_previous": 0,
+      "no_stop_id": 21,
+      "no_history_or_id": 25
+    },
+    "events": [
+      {
+        "step": 68,
+        "hit": false,
+        "protected": false,
+        "bullet_gap": -0.13060998916625977,
+        "enemy_gap": 4.5270795822143555,
+        "clear_directions": 5,
+        "p_stop": 0.47848397493362427,
+        "best": 7,
+        "cheapest": 5,
+        "vs_best": {
+          "net": 7.144815444946289,
+          "fixed": -5.78887939453125,
+          "head_delta": 0.0006622076034545898,
+          "total": 1.356598138809204
+        },
+        "vs_cheapest": {
+          "net": 7.140006065368652,
+          "fixed": -5.368841171264648,
+          "head_delta": 0.016286611557006836,
+          "total": 1.787451982498169
+        },
+        "stop_cost": 0.8137759566307068,
+        "move_cost": 0.0,
+        "previous_starts": 8,
+        "starts": [
+          "no_network_risk",
+          "no_stop_id",
+          "no_history_or_id"
+        ]
+      },
+      {
+        "step": 69,
+        "hit": false,
+        "protected": false,
+        "bullet_gap": -0.12980926036834717,
+        "enemy_gap": 4.5270795822143555,
+        "clear_directions": 4,
+        "p_stop": 0.4438934028148651,
+        "best": 7,
+        "cheapest": 6,
+        "vs_best": {
+          "net": 4.201535701751709,
+          "fixed": -3.246342658996582,
+          "head_delta": 0.0009681284427642822,
+          "total": 0.9561611413955688
+        },
+        "vs_cheapest": {
+          "net": 4.99316930770874,
+          "fixed": -3.5135979652404785,
+          "head_delta": -0.018909722566604614,
+          "total": 1.460661768913269
+        },
+        "stop_cost": 0.9300000071525574,
+        "move_cost": 0.4280574917793274,
+        "previous_starts": 8,
+        "starts": [
+          "no_network_risk",
+          "no_stop_id",
+          "no_history_or_id"
+        ]
+      },
+      {
+        "step": 70,
+        "hit": true,
+        "protected": false,
+        "bullet_gap": -0.13000211119651794,
+        "enemy_gap": 4.5270795822143555,
+        "clear_directions": 3,
+        "p_stop": 0.5557559728622437,
+        "best": 6,
+        "cheapest": 6,
+        "vs_best": {
+          "net": 2.260350227355957,
+          "fixed": -0.18372535705566406,
+          "head_delta": -0.023298680782318115,
+          "total": 2.05332612991333
+        },
+        "vs_cheapest": {
+          "net": 2.260350227355957,
+          "fixed": -0.18372535705566406,
+          "head_delta": -0.023298680782318115,
+          "total": 2.05332612991333
+        },
+        "stop_cost": 1.0,
+        "move_cost": 0.9737535119056702,
+        "previous_starts": 8,
+        "starts": [
+          "no_history_or_id"
+        ]
+      },
+      {
+        "step": 92,
+        "hit": false,
+        "protected": false,
+        "bullet_gap": -0.2109847366809845,
+        "enemy_gap": 4.588940143585205,
+        "clear_directions": 6,
+        "p_stop": 0.33317846059799194,
+        "best": 7,
+        "cheapest": 3,
+        "vs_best": {
+          "net": 2.303732395172119,
+          "fixed": -1.3696110248565674,
+          "head_delta": -0.0007665157318115234,
+          "total": 0.9333548545837402
+        },
+        "vs_cheapest": {
+          "net": 2.897528886795044,
+          "fixed": -1.3696110248565674,
+          "head_delta": -0.015325814485549927,
+          "total": 1.512592077255249
+        },
+        "stop_cost": 0.6608838438987732,
+        "move_cost": 0.5221154689788818,
+        "previous_starts": 8,
+        "starts": [
+          "no_stop_id",
+          "no_history_or_id"
+        ]
+      },
+      {
+        "step": 93,
+        "hit": false,
+        "protected": false,
+        "bullet_gap": -0.21146151423454285,
+        "enemy_gap": 4.588940143585205,
+        "clear_directions": 6,
+        "p_stop": 0.43144720792770386,
+        "best": 7,
+        "cheapest": 6,
+        "vs_best": {
+          "net": 4.144331932067871,
+          "fixed": -3.519012212753296,
+          "head_delta": -0.0005677565932273865,
+          "total": 0.6247522234916687
+        },
+        "vs_cheapest": {
+          "net": 6.582758903503418,
+          "fixed": -5.032558441162109,
+          "head_delta": -0.019617736339569092,
+          "total": 1.5305826663970947
+        },
+        "stop_cost": 0.9300000071525574,
+        "move_cost": 0.21106308698654175,
+        "previous_starts": 8,
+        "starts": [
+          "short_age",
+          "no_network_risk",
+          "no_same",
+          "no_stop_id",
+          "no_history_or_id"
+        ]
+      },
+      {
+        "step": 94,
+        "hit": true,
+        "protected": false,
+        "bullet_gap": -0.2109437882900238,
+        "enemy_gap": 4.588940143585205,
+        "clear_directions": 3,
+        "p_stop": 0.5109478235244751,
+        "best": 6,
+        "cheapest": 6,
+        "vs_best": {
+          "net": 2.5676307678222656,
+          "fixed": -0.7580108642578125,
+          "head_delta": -0.02109355852007866,
+          "total": 1.7885262966156006
+        },
+        "vs_cheapest": {
+          "net": 2.5676307678222656,
+          "fixed": -0.7580108642578125,
+          "head_delta": -0.02109355852007866,
+          "total": 1.7885262966156006
+        },
+        "stop_cost": 1.0,
+        "move_cost": 0.8917127251625061,
+        "previous_starts": 8,
+        "starts": [
+          "no_history_or_id"
+        ]
+      },
+      {
+        "step": 112,
+        "hit": false,
+        "protected": false,
+        "bullet_gap": -0.30735886096954346,
+        "enemy_gap": 4.649845600128174,
+        "clear_directions": 7,
+        "p_stop": 0.15618187189102173,
+        "best": 4,
+        "cheapest": 3,
+        "vs_best": {
+          "net": 2.770840883255005,
+          "fixed": -2.6890709400177,
+          "head_delta": 0.003114566206932068,
+          "total": 0.08488453924655914
+        },
+        "vs_cheapest": {
+          "net": 2.8006937503814697,
+          "fixed": -2.6890709400177,
+          "head_delta": -0.011251792311668396,
+          "total": 0.10037098824977875
+        },
+        "stop_cost": 0.22181418538093567,
+        "move_cost": 0.0,
+        "previous_starts": 8,
+        "starts": [
+          "learned",
+          "no_fixed",
+          "no_network_risk",
+          "no_stop_id",
+          "no_history_or_id"
+        ]
+      },
+      {
+        "step": 113,
+        "hit": false,
+        "protected": false,
+        "bullet_gap": -0.3071284890174866,
+        "enemy_gap": 4.649845600128174,
+        "clear_directions": 6,
+        "p_stop": 0.4266049563884735,
+        "best": 4,
+        "cheapest": 4,
+        "vs_best": {
+          "net": 7.476292610168457,
+          "fixed": -6.231237411499023,
+          "head_delta": 0.008196353912353516,
+          "total": 1.2532516717910767
+        },
+        "vs_cheapest": {
+          "net": 7.476292610168457,
+          "fixed": -6.231237411499023,
+          "head_delta": 0.008196353912353516,
+          "total": 1.2532516717910767
+        },
+        "stop_cost": 0.8901767730712891,
+        "move_cost": 0.0,
+        "previous_starts": 8,
+        "starts": [
+          "no_network_risk",
+          "no_stop_id",
+          "no_history_or_id"
+        ]
+      },
+      {
+        "step": 114,
+        "hit": true,
+        "protected": false,
+        "bullet_gap": -0.30709952116012573,
+        "enemy_gap": 4.649845600128174,
+        "clear_directions": 4,
+        "p_stop": 0.3946009576320648,
+        "best": 4,
+        "cheapest": 5,
+        "vs_best": {
+          "net": 4.421446800231934,
+          "fixed": -3.6401963233947754,
+          "head_delta": 0.00839744508266449,
+          "total": 0.789648175239563
+        },
+        "vs_cheapest": {
+          "net": 5.421899795532227,
+          "fixed": -3.9327518939971924,
+          "head_delta": 0.013861700892448425,
+          "total": 1.5030096769332886
+        },
+        "stop_cost": 1.0,
+        "move_cost": 0.43817830085754395,
+        "previous_starts": 8,
+        "starts": [
+          "no_network_risk",
+          "no_stop_id",
+          "no_history_or_id"
+        ]
+      },
+      {
+        "step": 136,
+        "hit": false,
+        "protected": false,
+        "bullet_gap": -0.4964078366756439,
+        "enemy_gap": 4.711757659912109,
+        "clear_directions": 6,
+        "p_stop": 0.3881433606147766,
+        "best": 6,
+        "cheapest": 5,
+        "vs_best": {
+          "net": 6.180883407592773,
+          "fixed": -5.0747222900390625,
+          "head_delta": -0.012894749641418457,
+          "total": 1.093266248703003
+        },
+        "vs_cheapest": {
+          "net": 6.285224914550781,
+          "fixed": -5.0747222900390625,
+          "head_delta": 0.010533124208450317,
+          "total": 1.2210358381271362
+        },
+        "stop_cost": 0.6709444522857666,
+        "move_cost": 0.0,
+        "previous_starts": 8,
+        "starts": [
+          "no_network_risk",
+          "no_stop_id",
+          "no_history_or_id"
+        ]
+      },
+      {
+        "step": 137,
+        "hit": false,
+        "protected": false,
+        "bullet_gap": -0.49640151858329773,
+        "enemy_gap": 4.711757659912109,
+        "clear_directions": 5,
+        "p_stop": 0.44080743193626404,
+        "best": 7,
+        "cheapest": 6,
+        "vs_best": {
+          "net": 5.245707035064697,
+          "fixed": -4.1763153076171875,
+          "head_delta": -0.00041097402572631836,
+          "total": 1.0689806938171387
+        },
+        "vs_cheapest": {
+          "net": 6.5583176612854,
+          "fixed": -5.144301414489746,
+          "head_delta": -0.015582084655761719,
+          "total": 1.3984341621398926
+        },
+        "stop_cost": 0.9300000071525574,
+        "move_cost": 0.1950998306274414,
+        "previous_starts": 8,
+        "starts": [
+          "short_age",
+          "no_network_risk",
+          "no_stop_id",
+          "no_history_or_id"
+        ]
+      },
+      {
+        "step": 138,
+        "hit": true,
+        "protected": false,
+        "bullet_gap": -0.4963952302932739,
+        "enemy_gap": 4.711757659912109,
+        "clear_directions": 2,
+        "p_stop": 0.45482468605041504,
+        "best": 6,
+        "cheapest": 6,
+        "vs_best": {
+          "net": 2.2851552963256836,
+          "fixed": -0.7467846870422363,
+          "head_delta": -0.017181962728500366,
+          "total": 1.5211886167526245
+        },
+        "vs_cheapest": {
+          "net": 2.2851552963256836,
+          "fixed": -0.7467846870422363,
+          "head_delta": -0.017181962728500366,
+          "total": 1.5211886167526245
+        },
+        "stop_cost": 1.0,
+        "move_cost": 0.8933164477348328,
+        "previous_starts": 8,
+        "starts": [
+          "no_history_or_id"
+        ]
+      }
+    ]
+  },
+  "sampled": {
+    "steps": 797,
+    "run": {
+      "first": 434,
+      "last": 449,
+      "steps": 16,
+      "seconds": 1.19,
+      "damage": 0.5,
+      "death": false,
+      "hits": [
+        {
+          "step": 436,
+          "stop_cost": 1.0,
+          "best_move_cost": 1.0
+        }
+      ]
+    },
+    "argmax_stops": 15,
+    "mean_p_stop": 0.7338969707489014,
+    "majority_move": 1,
+    "age_saturated": 9,
+    "moved_in_run": {
+      "bc": 1,
+      "learned": 1,
+      "short_age": 1,
+      "no_fixed": 0,
+      "no_network_risk": 3,
+      "no_risk": 0,
+      "identity_head": 1,
+      "no_same": 1,
+      "no_was_idle": 1,
+      "no_previous": 0,
+      "no_stop_id": 4,
+      "no_history_or_id": 14
+    },
+    "previous_move_trials": 120,
+    "previous_move_starts": 109,
+    "previous_move_held": 81,
+    "all_previous_directions_start": 8,
+    "contact_steps": 3,
+    "bullet_contact": 3,
+    "enemy_contact": 0,
+    "alternatives_clear": 3,
+    "lower_move_cost": 2,
+    "contact_majority_move": 1,
+    "contact_moves": {
+      "bc": 1,
+      "learned": 1,
+      "short_age": 1,
+      "no_fixed": 0,
+      "no_network_risk": 1,
+      "no_risk": 0,
+      "identity_head": 1,
+      "no_same": 1,
+      "no_was_idle": 1,
+      "no_previous": 0,
+      "no_stop_id": 1,
+      "no_history_or_id": 3
+    },
+    "events": [
+      {
+        "step": 434,
+        "hit": false,
+        "protected": false,
+        "bullet_gap": -0.31869325041770935,
+        "enemy_gap": 10.157176971435547,
+        "clear_directions": 6,
+        "p_stop": 0.10405701398849487,
+        "best": 8,
+        "cheapest": 8,
+        "vs_best": {
+          "net": 3.5539932250976562,
+          "fixed": -5.300175189971924,
+          "head_delta": 0.037760645151138306,
+          "total": -1.7084211111068726
+        },
+        "vs_cheapest": {
+          "net": 3.5539932250976562,
+          "fixed": -5.300175189971924,
+          "head_delta": 0.037760645151138306,
+          "total": -1.7084211111068726
+        },
+        "stop_cost": 0.8696591854095459,
+        "move_cost": 0.03848794475197792,
+        "previous_starts": 8,
+        "starts": [
+          "bc",
+          "learned",
+          "short_age",
+          "no_network_risk",
+          "identity_head",
+          "no_same",
+          "no_was_idle",
+          "no_stop_id",
+          "no_history_or_id"
+        ]
+      },
+      {
+        "step": 435,
+        "hit": false,
+        "protected": false,
+        "bullet_gap": -0.23560312390327454,
+        "enemy_gap": 10.150442123413086,
+        "clear_directions": 5,
+        "p_stop": 0.6084892749786377,
+        "best": 3,
+        "cheapest": 8,
+        "vs_best": {
+          "net": 2.2776317596435547,
+          "fixed": -0.8279695510864258,
+          "head_delta": -0.03246045112609863,
+          "total": 1.4172017574310303
+        },
+        "vs_cheapest": {
+          "net": 5.0785088539123535,
+          "fixed": -2.791146755218506,
+          "head_delta": -3.331899642944336e-05,
+          "total": 2.2873287200927734
+        },
+        "stop_cost": 0.9386798739433289,
+        "move_cost": 0.47224119305610657,
+        "previous_starts": 8,
+        "starts": [
+          "no_history_or_id"
+        ]
+      },
+      {
+        "step": 436,
+        "hit": true,
+        "protected": false,
+        "bullet_gap": -0.23531469702720642,
+        "enemy_gap": 10.173850059509277,
+        "clear_directions": 2,
+        "p_stop": 0.6109576225280762,
+        "best": 3,
+        "cheapest": 3,
+        "vs_best": {
+          "net": 1.743180751800537,
+          "fixed": 0.0,
+          "head_delta": -0.03519222140312195,
+          "total": 1.7079885005950928
+        },
+        "vs_cheapest": {
+          "net": 1.743180751800537,
+          "fixed": 0.0,
+          "head_delta": -0.03519222140312195,
+          "total": 1.7079885005950928
+        },
+        "stop_cost": 1.0,
+        "move_cost": 1.0,
+        "previous_starts": 8,
+        "starts": [
+          "no_history_or_id"
+        ]
+      }
+    ]
+  },
+  "human": {
+    "bc": {
+      "starts": 235,
+      "holds": 979,
+      "correct_starts": 33,
+      "direction_hits": 14,
+      "false_starts": 41,
+      "total_hits": 2938
+    },
+    "learned": {
+      "starts": 235,
+      "holds": 979,
+      "correct_starts": 22,
+      "direction_hits": 11,
+      "false_starts": 25,
+      "total_hits": 3003
+    },
+    "ppo": {
+      "starts": 235,
+      "holds": 979,
+      "correct_starts": 35,
+      "direction_hits": 15,
+      "false_starts": 52,
+      "total_hits": 2832
+    },
+    "grouped": {
+      "starts": 235,
+      "holds": 979,
+      "correct_starts": 115,
+      "direction_hits": 38,
+      "false_starts": 359,
+      "total_hits": 2732
+    },
+    "no_same": {
+      "starts": 235,
+      "holds": 979,
+      "correct_starts": 19,
+      "direction_hits": 7,
+      "false_starts": 26,
+      "total_hits": 2722
+    }
+  }
+}

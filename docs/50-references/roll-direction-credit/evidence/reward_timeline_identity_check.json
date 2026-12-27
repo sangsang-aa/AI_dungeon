@@ -1,0 +1,31 @@
+{
+  "created_at": "2026-12-26T18:55:20",
+  "episode": "artifacts/adr173_direction/check_20261226/run/independent/train03/0/episode.jsonl",
+  "n_rows": 417,
+  "transfers": [
+    {
+      "roll_id": 14,
+      "launch": 284,
+      "settled": 296,
+      "amount": 0.5
+    }
+  ],
+  "sum_totals": {
+    "R0": 2.5132999999999677,
+    "R1": 2.0132999999999677,
+    "R2": 2.5,
+    "R3_draft": 1.5132999999999677,
+    "pure_survival": 2.0,
+    "idle_sum": 0.09,
+    "wall_sum": 0.3967000000000326,
+    "cp_sum": 0.5
+  },
+  "max_abs_identity_errors": {
+    "R0_eq_surv_minus_idle_minus_wall_plus_cp_plus_Blaunch": 4.336808689942018e-18,
+    "R1_eq_surv_minus_idle_minus_wall_plus_Blaunch": 1.1102230246251565e-16,
+    "R2_eq_surv_plus_Blaunch": 1.1102230246251565e-16,
+    "R3_draft_eq_surv_minus_idle_minus_wall": 8.847089727481716e-17
+  },
+  "conclusion": "R1 keeps idle/wall penalties and backfilled applied bonus. R2 removes idle/wall but still keeps backfilled applied bonus. Draft R3 built from R1 by subtracting transfers at launch equals survival - idle - wall (retains idle/wall penalties), NOT pure survival; pure survival is directly info.survival_reward (or R3 + idle + wall).",
+  "trace_all_native_note": "training_rewards rejects nonzero settlement credit with e.native=False, so all appended transfers have native=True and trace=[\"native\"]*(len(rows)-1) is safe."
+}

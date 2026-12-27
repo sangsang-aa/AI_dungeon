@@ -1,0 +1,120 @@
+{
+  "total": 32123,
+  "starts": 1609,
+  "ready": 16195,
+  "directions": 558,
+  "actual": {
+    "no_threat": {
+      "n": 15546,
+      "rolled": 1451,
+      "candidate_move": 0,
+      "candidate_roll": 0
+    },
+    "threat": {
+      "n": 649,
+      "rolled": 110,
+      "candidate_move": 12,
+      "candidate_roll": 8
+    },
+    "opportunity": {
+      "n": 409,
+      "rolled": 75,
+      "candidate_move": 12,
+      "candidate_roll": 8
+    }
+  },
+  "models": {
+    "initial_base": {
+      "no_threat": {
+        "p_any_roll": 0.09355405528928382,
+        "det_roll": 157
+      },
+      "threat": {
+        "p_any_roll": 0.196600341458306,
+        "det_roll": 34
+      },
+      "opportunity": {
+        "p_any_roll": 0.21467542552650484,
+        "det_roll": 28
+      },
+      "candidate": {
+        "pdir": 0.0472397039584816,
+        "q_weighted": 0.49834975454399627,
+        "q_all": 0.45115097215579403,
+        "p_joint": 0.023541894872440353,
+        "median_joint": 0.0015411300119012594,
+        "det_dir": 9,
+        "det_joint": 6
+      }
+    },
+    "initial_mix": {
+      "no_threat": {
+        "p_any_roll": 0.08930571122188316,
+        "det_roll": 167
+      },
+      "threat": {
+        "p_any_roll": 0.1707519252633327,
+        "det_roll": 38
+      },
+      "opportunity": {
+        "p_any_roll": 0.18174944754898267,
+        "det_roll": 32
+      },
+      "candidate": {
+        "pdir": 0.03369192883720779,
+        "q_weighted": 0.5627181978313092,
+        "q_all": 0.45115097215579403,
+        "p_joint": 0.018959061476734283,
+        "median_joint": 0.0003852827940136194,
+        "det_dir": 12,
+        "det_joint": 7
+      }
+    },
+    "train13_base": {
+      "no_threat": {
+        "p_any_roll": 0.10727123203033324,
+        "det_roll": 211
+      },
+      "threat": {
+        "p_any_roll": 0.22049731070193992,
+        "det_roll": 45
+      },
+      "opportunity": {
+        "p_any_roll": 0.2413462663127563,
+        "det_roll": 36
+      },
+      "candidate": {
+        "pdir": 0.04896456385232899,
+        "q_weighted": 0.5373177305246629,
+        "q_all": 0.4821825451267663,
+        "p_joint": 0.02630952832526336,
+        "median_joint": 0.0015884870663285255,
+        "det_dir": 11,
+        "det_joint": 8
+      }
+    },
+    "train13_mix": {
+      "no_threat": {
+        "p_any_roll": 0.10231350582080508,
+        "det_roll": 223
+      },
+      "threat": {
+        "p_any_roll": 0.19115692162600065,
+        "det_roll": 47
+      },
+      "opportunity": {
+        "p_any_roll": 0.20344387116349805,
+        "det_roll": 38
+      },
+      "candidate": {
+        "pdir": 0.03495784624251795,
+        "q_weighted": 0.6018332683642076,
+        "q_all": 0.4821825451267663,
+        "p_joint": 0.021038794859108013,
+        "median_joint": 0.00039712173747830093,
+        "det_dir": 13,
+        "det_joint": 9
+      }
+    }
+  }
+}

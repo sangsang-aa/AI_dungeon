@@ -1,0 +1,1934 @@
+{
+  "training": {
+    "totals": {
+      "steps": 8388,
+      "hits": 12,
+      "stops": 2893,
+      "stop_hits": 4,
+      "starts": 683,
+      "switches": 1994,
+      "long_steps": 426,
+      "near": 13,
+      "near_starts": 10,
+      "clear_moving": 4896,
+      "same": 3687,
+      "turn": 547,
+      "brake_clear": 662,
+      "clear_still": 2623,
+      "stay": 2063
+    },
+    "labels": {
+      "escape": {
+        "steps": 535,
+        "hits": 2
+      },
+      "other_move": {
+        "steps": 4804,
+        "hits": 0
+      },
+      "observe": {
+        "steps": 2725,
+        "hits": 0
+      },
+      "exposed_stop": {
+        "steps": 125,
+        "hits": 3
+      },
+      "invulnerable": {
+        "steps": 174,
+        "hits": 0
+      },
+      "brake": {
+        "steps": 2,
+        "hits": 1
+      },
+      "exposed_move": {
+        "steps": 14,
+        "hits": 5
+      },
+      "redirect": {
+        "steps": 8,
+        "hits": 0
+      },
+      "no_clear_move": {
+        "steps": 1,
+        "hits": 1
+      }
+    },
+    "observation_to_risk": {
+      "delayed": 54,
+      "displaced": 91,
+      "held": 11,
+      "immediate": 45,
+      "truncated": 1
+    },
+    "risk_actions": {
+      "escape": 535,
+      "exposed_stop": 125,
+      "exposed_move": 5
+    },
+    "risk_directions": {
+      "5": 58,
+      "4": 29,
+      "6": 16,
+      "7": 172,
+      "1": 45,
+      "8": 8,
+      "3": 188,
+      "2": 24
+    },
+    "games": [
+      {
+        "name": "20261218_095755_602130/episode_0001.jsonl",
+        "counts": {
+          "steps": 773,
+          "hits": 1,
+          "stops": 227,
+          "stop_hits": 1,
+          "starts": 52,
+          "switches": 186,
+          "long_steps": 40,
+          "near": 5,
+          "near_starts": 2,
+          "clear_moving": 499,
+          "same": 377,
+          "turn": 72,
+          "brake_clear": 50,
+          "clear_still": 199,
+          "stay": 158
+        }
+      },
+      {
+        "name": "20261218_095755_602130/episode_0002.jsonl",
+        "counts": {
+          "steps": 856,
+          "hits": 1,
+          "stops": 396,
+          "stop_hits": 0,
+          "starts": 63,
+          "switches": 181,
+          "clear_moving": 402,
+          "same": 298,
+          "turn": 45,
+          "brake_clear": 59,
+          "clear_still": 363,
+          "stay": 318,
+          "long_steps": 104,
+          "near": 1,
+          "near_starts": 1
+        }
+      },
+      {
+        "name": "20261218_095755_602130/episode_0003.jsonl",
+        "counts": {
+          "steps": 857,
+          "hits": 1,
+          "stops": 343,
+          "stop_hits": 0,
+          "starts": 64,
+          "switches": 159,
+          "clear_moving": 449,
+          "same": 361,
+          "turn": 24,
+          "brake_clear": 64,
+          "clear_still": 324,
+          "stay": 271,
+          "long_steps": 76,
+          "near": 1,
+          "near_starts": 1
+        }
+      },
+      {
+        "name": "20261218_095755_602130/episode_0004.jsonl",
+        "counts": {
+          "steps": 856,
+          "hits": 2,
+          "stops": 440,
+          "stop_hits": 1,
+          "starts": 80,
+          "switches": 167,
+          "clear_moving": 324,
+          "same": 245,
+          "turn": 3,
+          "brake_clear": 76,
+          "clear_still": 374,
+          "stay": 319,
+          "long_steps": 111,
+          "near": 1,
+          "near_starts": 1
+        }
+      },
+      {
+        "name": "20261218_095755_602130/episode_0005.jsonl",
+        "counts": {
+          "steps": 856,
+          "hits": 1,
+          "stops": 382,
+          "stop_hits": 0,
+          "starts": 93,
+          "switches": 210,
+          "clear_moving": 377,
+          "same": 267,
+          "turn": 19,
+          "brake_clear": 91,
+          "clear_still": 323,
+          "stay": 257,
+          "long_steps": 37,
+          "near": 3,
+          "near_starts": 3
+        }
+      },
+      {
+        "name": "20261218_101011_602747/episode_0001.jsonl",
+        "counts": {
+          "steps": 739,
+          "hits": 0,
+          "stops": 152,
+          "stop_hits": 0,
+          "starts": 34,
+          "switches": 133,
+          "long_steps": 21,
+          "near": 0,
+          "near_starts": 0,
+          "clear_moving": 553,
+          "same": 457,
+          "turn": 62,
+          "brake_clear": 34,
+          "clear_still": 145,
+          "stay": 115
+        }
+      },
+      {
+        "name": "20261218_101011_602747/episode_0002.jsonl",
+        "counts": {
+          "steps": 862,
+          "hits": 1,
+          "stops": 109,
+          "stop_hits": 0,
+          "starts": 35,
+          "switches": 160,
+          "clear_moving": 707,
+          "same": 592,
+          "turn": 81,
+          "brake_clear": 34,
+          "clear_still": 104,
+          "stay": 72,
+          "long_steps": 9,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "20261218_101011_602747/episode_0003.jsonl",
+        "counts": {
+          "steps": 862,
+          "hits": 2,
+          "stops": 156,
+          "stop_hits": 0,
+          "starts": 50,
+          "switches": 221,
+          "clear_moving": 632,
+          "same": 476,
+          "turn": 107,
+          "brake_clear": 49,
+          "clear_still": 136,
+          "stay": 95,
+          "long_steps": 9,
+          "near": 2,
+          "near_starts": 2
+        }
+      },
+      {
+        "name": "20261218_101011_602747/episode_0004.jsonl",
+        "counts": {
+          "steps": 863,
+          "hits": 3,
+          "stops": 276,
+          "stop_hits": 2,
+          "starts": 83,
+          "switches": 262,
+          "clear_still": 247,
+          "stay": 176,
+          "clear_moving": 514,
+          "same": 358,
+          "turn": 79,
+          "brake_clear": 77,
+          "long_steps": 13,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "20261218_101011_602747/episode_0005.jsonl",
+        "counts": {
+          "steps": 864,
+          "hits": 0,
+          "stops": 412,
+          "stop_hits": 0,
+          "starts": 129,
+          "switches": 315,
+          "clear_still": 408,
+          "stay": 282,
+          "clear_moving": 439,
+          "same": 256,
+          "turn": 55,
+          "brake_clear": 128,
+          "long_steps": 6,
+          "near": 0,
+          "near_starts": 0
+        }
+      }
+    ]
+  },
+  "heldout": {
+    "totals": {
+      "steps": 4367,
+      "hits": 10,
+      "stops": 1213,
+      "stop_hits": 1,
+      "starts": 235,
+      "switches": 753,
+      "clear_moving": 2877,
+      "same": 2403,
+      "turn": 252,
+      "brake_clear": 222,
+      "clear_still": 1117,
+      "stay": 921,
+      "long_steps": 276,
+      "near": 2,
+      "near_starts": 2
+    },
+    "labels": {
+      "other_move": {
+        "steps": 2865,
+        "hits": 1
+      },
+      "observe": {
+        "steps": 1143,
+        "hits": 0
+      },
+      "escape": {
+        "steps": 166,
+        "hits": 0
+      },
+      "redirect": {
+        "steps": 4,
+        "hits": 0
+      },
+      "exposed_move": {
+        "steps": 18,
+        "hits": 6
+      },
+      "invulnerable": {
+        "steps": 142,
+        "hits": 0
+      },
+      "exposed_stop": {
+        "steps": 25,
+        "hits": 1
+      },
+      "no_clear_move": {
+        "steps": 4,
+        "hits": 2
+      }
+    },
+    "observation_to_risk": {
+      "immediate": 18,
+      "displaced": 23,
+      "delayed": 11,
+      "held": 2
+    },
+    "risk_actions": {
+      "escape": 166,
+      "exposed_move": 15,
+      "exposed_stop": 25
+    },
+    "risk_directions": {
+      "8": 13,
+      "7": 40,
+      "1": 21,
+      "4": 8,
+      "5": 40,
+      "6": 4,
+      "3": 52,
+      "2": 3
+    },
+    "games": [
+      {
+        "name": "20261218_105403_973645/episode_0001.jsonl",
+        "counts": {
+          "steps": 873,
+          "hits": 3,
+          "stops": 262,
+          "stop_hits": 1,
+          "starts": 56,
+          "switches": 165,
+          "clear_moving": 532,
+          "same": 438,
+          "turn": 42,
+          "brake_clear": 52,
+          "clear_still": 236,
+          "stay": 190,
+          "long_steps": 45,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "20261218_105403_973645/episode_0002.jsonl",
+        "counts": {
+          "steps": 875,
+          "hits": 3,
+          "stops": 338,
+          "stop_hits": 0,
+          "starts": 47,
+          "switches": 144,
+          "clear_still": 312,
+          "stay": 277,
+          "long_steps": 131,
+          "near": 1,
+          "near_starts": 1,
+          "clear_moving": 474,
+          "same": 389,
+          "turn": 43,
+          "brake_clear": 42
+        }
+      },
+      {
+        "name": "20261218_105403_973645/episode_0003.jsonl",
+        "counts": {
+          "steps": 875,
+          "hits": 3,
+          "stops": 327,
+          "stop_hits": 0,
+          "starts": 69,
+          "switches": 182,
+          "clear_moving": 492,
+          "same": 385,
+          "turn": 40,
+          "brake_clear": 67,
+          "long_steps": 35,
+          "near": 1,
+          "near_starts": 1,
+          "clear_still": 304,
+          "stay": 243
+        }
+      },
+      {
+        "name": "20261218_105403_973645/episode_0004.jsonl",
+        "counts": {
+          "steps": 873,
+          "hits": 0,
+          "stops": 172,
+          "stop_hits": 0,
+          "starts": 36,
+          "switches": 137,
+          "clear_moving": 649,
+          "same": 554,
+          "turn": 59,
+          "brake_clear": 36,
+          "clear_still": 163,
+          "stay": 133,
+          "long_steps": 52,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "20261218_105403_973645/episode_0005.jsonl",
+        "counts": {
+          "steps": 871,
+          "hits": 1,
+          "stops": 114,
+          "stop_hits": 0,
+          "starts": 27,
+          "switches": 125,
+          "clear_moving": 730,
+          "same": 637,
+          "turn": 68,
+          "brake_clear": 25,
+          "clear_still": 102,
+          "stay": 78,
+          "long_steps": 13,
+          "near": 0,
+          "near_starts": 0
+        }
+      }
+    ]
+  },
+  "same_states": {
+    "all": {
+      "n": 4367,
+      "human_stop": 1213,
+      "top_stop": 1666,
+      "top_exact": 2975,
+      "expected_stop": 1487.0006,
+      "expected_exact": 1945.2298,
+      "human_repeat": 3614,
+      "top_repeat": 3353,
+      "expected_repeat": 2114.7257
+    },
+    "starts": {
+      "n": 235,
+      "human_stop": 0,
+      "top_stop": 200,
+      "top_exact": 17,
+      "expected_stop": 114.3505,
+      "expected_exact": 29.4991,
+      "human_repeat": 0,
+      "top_repeat": 200,
+      "expected_repeat": 114.3505
+    },
+    "holds": {
+      "n": 979,
+      "human_stop": 979,
+      "top_stop": 932,
+      "top_exact": 932,
+      "expected_stop": 532.0853,
+      "expected_exact": 532.0853,
+      "human_repeat": 979,
+      "top_repeat": 932,
+      "expected_repeat": 532.0853
+    },
+    "clear_still": {
+      "n": 1117,
+      "human_stop": 921,
+      "top_stop": 1076,
+      "top_exact": 902,
+      "expected_stop": 610.6797,
+      "expected_exact": 529.2352,
+      "human_repeat": 921,
+      "top_repeat": 1076,
+      "expected_repeat": 610.6797
+    },
+    "clear_moving": {
+      "n": 2877,
+      "human_stop": 222,
+      "top_stop": 514,
+      "top_exact": 1831,
+      "expected_stop": 803.4766,
+      "expected_exact": 1237.8027,
+      "human_repeat": 2403,
+      "top_repeat": 2016,
+      "expected_repeat": 1315.7428
+    },
+    "risk": {
+      "n": 206,
+      "human_stop": 25,
+      "top_stop": 21,
+      "top_exact": 135,
+      "expected_stop": 29.0426,
+      "expected_exact": 99.511,
+      "human_repeat": 153,
+      "top_repeat": 138,
+      "expected_repeat": 101.7626,
+      "human_clear": 166,
+      "top_clear": 173,
+      "expected_clear": 166.2183
+    },
+    "risk_still": {
+      "n": 55,
+      "human_stop": 24,
+      "top_stop": 18,
+      "top_exact": 16,
+      "expected_stop": 14.5194,
+      "expected_exact": 13.9083,
+      "human_repeat": 24,
+      "top_repeat": 18,
+      "expected_repeat": 14.5194,
+      "human_clear": 29,
+      "top_clear": 37,
+      "expected_clear": 39.8133
+    },
+    "risk_moving": {
+      "n": 151,
+      "human_stop": 1,
+      "top_stop": 3,
+      "top_exact": 119,
+      "expected_stop": 14.5232,
+      "expected_exact": 85.6027,
+      "human_repeat": 129,
+      "top_repeat": 120,
+      "expected_repeat": 87.2432,
+      "human_clear": 137,
+      "top_clear": 136,
+      "expected_clear": 126.405
+    },
+    "risk_starts": {
+      "n": 31,
+      "human_stop": 0,
+      "top_stop": 12,
+      "top_exact": 10,
+      "expected_stop": 8.0007,
+      "expected_exact": 7.3896,
+      "human_repeat": 0,
+      "top_repeat": 12,
+      "expected_repeat": 8.0007,
+      "human_clear": 29,
+      "top_clear": 19,
+      "expected_clear": 22.8275
+    }
+  },
+  "checkpoint": "7f23b560ce17fe8a8a5d2274fe26bb6cd1bba35737a7750a3615d145b3231ba5",
+  "train_sha256": "79e0f8f929be8db59151371397f0f950006b9595a1dcc9e03aacfae6a3079adc",
+  "sampled": {
+    "totals": {
+      "steps": 52284,
+      "hits": 129,
+      "stops": 17666,
+      "stop_hits": 34,
+      "starts": 7184,
+      "switches": 22684,
+      "clear_still": 15822,
+      "stay": 9818,
+      "clear_moving": 28975,
+      "same": 15753,
+      "turn": 6601,
+      "brake_clear": 6621,
+      "long_steps": 575,
+      "near": 13,
+      "near_starts": 10
+    },
+    "labels": {
+      "observe": {
+        "steps": 16482,
+        "hits": 0
+      },
+      "other_move": {
+        "steps": 28396,
+        "hits": 3
+      },
+      "exposed_stop": {
+        "steps": 738,
+        "hits": 26
+      },
+      "escape": {
+        "steps": 4548,
+        "hits": 3
+      },
+      "redirect": {
+        "steps": 83,
+        "hits": 1
+      },
+      "exposed_move": {
+        "steps": 175,
+        "hits": 70
+      },
+      "invulnerable": {
+        "steps": 1745,
+        "hits": 0
+      },
+      "brake": {
+        "steps": 79,
+        "hits": 0
+      },
+      "no_clear_move": {
+        "steps": 38,
+        "hits": 26
+      }
+    },
+    "observation_to_risk": {
+      "immediate": 522,
+      "displaced": 734,
+      "delayed": 212,
+      "held": 12
+    },
+    "risk_actions": {
+      "exposed_stop": 738,
+      "escape": 4548,
+      "exposed_move": 130
+    },
+    "risk_directions": {
+      "6": 649,
+      "7": 533,
+      "1": 539,
+      "4": 598,
+      "3": 607,
+      "5": 580,
+      "2": 606,
+      "8": 566
+    },
+    "games": [
+      {
+        "name": "ep001",
+        "counts": {
+          "steps": 829,
+          "hits": 3,
+          "stops": 277,
+          "stop_hits": 0,
+          "starts": 105,
+          "switches": 333,
+          "clear_still": 252,
+          "stay": 166,
+          "clear_moving": 453,
+          "same": 262,
+          "turn": 94,
+          "brake_clear": 97,
+          "long_steps": 17,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep002",
+        "counts": {
+          "steps": 832,
+          "hits": 1,
+          "stops": 302,
+          "stop_hits": 0,
+          "starts": 119,
+          "switches": 352,
+          "clear_still": 264,
+          "stay": 170,
+          "clear_moving": 434,
+          "same": 238,
+          "turn": 90,
+          "brake_clear": 106,
+          "long_steps": 3,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep003",
+        "counts": {
+          "steps": 832,
+          "hits": 2,
+          "stops": 263,
+          "stop_hits": 0,
+          "starts": 109,
+          "switches": 338,
+          "clear_still": 240,
+          "stay": 148,
+          "clear_moving": 483,
+          "same": 283,
+          "turn": 99,
+          "brake_clear": 101,
+          "long_steps": 8,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep004",
+        "counts": {
+          "steps": 830,
+          "hits": 2,
+          "stops": 278,
+          "stop_hits": 2,
+          "starts": 123,
+          "switches": 374,
+          "clear_still": 256,
+          "stay": 146,
+          "clear_moving": 485,
+          "same": 257,
+          "turn": 113,
+          "brake_clear": 115,
+          "long_steps": 15,
+          "near": 2,
+          "near_starts": 1
+        }
+      },
+      {
+        "name": "ep005",
+        "counts": {
+          "steps": 833,
+          "hits": 3,
+          "stops": 286,
+          "stop_hits": 2,
+          "starts": 113,
+          "switches": 347,
+          "clear_still": 257,
+          "stay": 162,
+          "clear_moving": 441,
+          "same": 240,
+          "turn": 98,
+          "brake_clear": 103,
+          "long_steps": 17,
+          "near": 1,
+          "near_starts": 1
+        }
+      },
+      {
+        "name": "ep006",
+        "counts": {
+          "steps": 834,
+          "hits": 3,
+          "stops": 259,
+          "stop_hits": 1,
+          "starts": 110,
+          "switches": 360,
+          "clear_moving": 477,
+          "same": 271,
+          "turn": 106,
+          "brake_clear": 100,
+          "clear_still": 236,
+          "stay": 141,
+          "long_steps": 6,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep007",
+        "counts": {
+          "steps": 827,
+          "hits": 2,
+          "stops": 277,
+          "stop_hits": 1,
+          "starts": 112,
+          "switches": 341,
+          "clear_still": 247,
+          "stay": 152,
+          "clear_moving": 454,
+          "same": 261,
+          "turn": 92,
+          "brake_clear": 101,
+          "long_steps": 6,
+          "near": 1,
+          "near_starts": 1
+        }
+      },
+      {
+        "name": "ep008",
+        "counts": {
+          "steps": 829,
+          "hits": 3,
+          "stops": 272,
+          "stop_hits": 1,
+          "starts": 109,
+          "switches": 365,
+          "clear_still": 234,
+          "stay": 140,
+          "clear_moving": 457,
+          "same": 244,
+          "turn": 113,
+          "brake_clear": 100,
+          "long_steps": 6,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep009",
+        "counts": {
+          "steps": 829,
+          "hits": 2,
+          "stops": 287,
+          "stop_hits": 0,
+          "starts": 104,
+          "switches": 321,
+          "clear_still": 259,
+          "stay": 173,
+          "long_steps": 14,
+          "near": 0,
+          "near_starts": 0,
+          "clear_moving": 459,
+          "same": 272,
+          "turn": 91,
+          "brake_clear": 96
+        }
+      },
+      {
+        "name": "ep010",
+        "counts": {
+          "steps": 830,
+          "hits": 4,
+          "stops": 252,
+          "stop_hits": 1,
+          "starts": 108,
+          "switches": 342,
+          "clear_moving": 469,
+          "same": 281,
+          "turn": 90,
+          "brake_clear": 98,
+          "clear_still": 230,
+          "stay": 140,
+          "long_steps": 4,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep011",
+        "counts": {
+          "steps": 832,
+          "hits": 2,
+          "stops": 278,
+          "stop_hits": 1,
+          "starts": 127,
+          "switches": 377,
+          "clear_moving": 446,
+          "same": 240,
+          "turn": 92,
+          "brake_clear": 114,
+          "clear_still": 251,
+          "stay": 145,
+          "long_steps": 2,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep012",
+        "counts": {
+          "steps": 831,
+          "hits": 1,
+          "stops": 298,
+          "stop_hits": 0,
+          "starts": 122,
+          "switches": 380,
+          "clear_still": 275,
+          "stay": 168,
+          "clear_moving": 447,
+          "same": 226,
+          "turn": 109,
+          "brake_clear": 112,
+          "long_steps": 9,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep013",
+        "counts": {
+          "steps": 830,
+          "hits": 1,
+          "stops": 275,
+          "stop_hits": 0,
+          "starts": 113,
+          "switches": 360,
+          "clear_moving": 471,
+          "same": 258,
+          "turn": 108,
+          "brake_clear": 105,
+          "clear_still": 247,
+          "stay": 152,
+          "long_steps": 11,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep014",
+        "counts": {
+          "steps": 831,
+          "hits": 1,
+          "stops": 310,
+          "stop_hits": 0,
+          "starts": 118,
+          "switches": 348,
+          "clear_moving": 469,
+          "same": 261,
+          "turn": 98,
+          "brake_clear": 110,
+          "clear_still": 278,
+          "stay": 179,
+          "long_steps": 17,
+          "near": 3,
+          "near_starts": 1
+        }
+      },
+      {
+        "name": "ep015",
+        "counts": {
+          "steps": 831,
+          "hits": 2,
+          "stops": 284,
+          "stop_hits": 1,
+          "starts": 113,
+          "switches": 365,
+          "clear_moving": 431,
+          "same": 227,
+          "turn": 102,
+          "brake_clear": 102,
+          "clear_still": 250,
+          "stay": 166,
+          "long_steps": 8,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep016",
+        "counts": {
+          "steps": 831,
+          "hits": 1,
+          "stops": 273,
+          "stop_hits": 0,
+          "starts": 112,
+          "switches": 363,
+          "clear_moving": 459,
+          "same": 252,
+          "turn": 101,
+          "brake_clear": 106,
+          "clear_still": 244,
+          "stay": 155,
+          "long_steps": 8,
+          "near": 1,
+          "near_starts": 1
+        }
+      },
+      {
+        "name": "ep017",
+        "counts": {
+          "steps": 829,
+          "hits": 2,
+          "stops": 293,
+          "stop_hits": 1,
+          "starts": 108,
+          "switches": 333,
+          "clear_moving": 455,
+          "same": 267,
+          "turn": 84,
+          "brake_clear": 104,
+          "clear_still": 273,
+          "stay": 177,
+          "long_steps": 15,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep018",
+        "counts": {
+          "steps": 831,
+          "hits": 1,
+          "stops": 311,
+          "stop_hits": 0,
+          "starts": 117,
+          "switches": 362,
+          "clear_still": 285,
+          "stay": 188,
+          "clear_moving": 450,
+          "same": 229,
+          "turn": 107,
+          "brake_clear": 114,
+          "long_steps": 11,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep019",
+        "counts": {
+          "steps": 830,
+          "hits": 2,
+          "stops": 259,
+          "stop_hits": 0,
+          "starts": 109,
+          "switches": 350,
+          "clear_still": 235,
+          "stay": 142,
+          "clear_moving": 479,
+          "same": 269,
+          "turn": 108,
+          "brake_clear": 102,
+          "long_steps": 9,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep020",
+        "counts": {
+          "steps": 832,
+          "hits": 0,
+          "stops": 290,
+          "stop_hits": 0,
+          "starts": 124,
+          "switches": 369,
+          "clear_moving": 491,
+          "same": 271,
+          "turn": 99,
+          "brake_clear": 121,
+          "clear_still": 268,
+          "stay": 159,
+          "long_steps": 10,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep021",
+        "counts": {
+          "steps": 824,
+          "hits": 2,
+          "stops": 273,
+          "stop_hits": 0,
+          "starts": 107,
+          "switches": 339,
+          "clear_still": 244,
+          "stay": 155,
+          "clear_moving": 467,
+          "same": 270,
+          "turn": 96,
+          "brake_clear": 101,
+          "long_steps": 5,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep022",
+        "counts": {
+          "steps": 820,
+          "hits": 2,
+          "stops": 298,
+          "stop_hits": 1,
+          "starts": 124,
+          "switches": 360,
+          "clear_still": 253,
+          "stay": 154,
+          "clear_moving": 438,
+          "same": 236,
+          "turn": 87,
+          "brake_clear": 115,
+          "long_steps": 12,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep023",
+        "counts": {
+          "steps": 819,
+          "hits": 1,
+          "stops": 274,
+          "stop_hits": 1,
+          "starts": 110,
+          "switches": 358,
+          "clear_still": 250,
+          "stay": 156,
+          "clear_moving": 465,
+          "same": 245,
+          "turn": 116,
+          "brake_clear": 104,
+          "long_steps": 9,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep024",
+        "counts": {
+          "steps": 820,
+          "hits": 0,
+          "stops": 282,
+          "stop_hits": 0,
+          "starts": 127,
+          "switches": 369,
+          "clear_still": 243,
+          "stay": 140,
+          "clear_moving": 457,
+          "same": 243,
+          "turn": 92,
+          "brake_clear": 122,
+          "long_steps": 5,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep025",
+        "counts": {
+          "steps": 820,
+          "hits": 4,
+          "stops": 256,
+          "stop_hits": 1,
+          "starts": 96,
+          "switches": 333,
+          "clear_still": 214,
+          "stay": 146,
+          "clear_moving": 450,
+          "same": 254,
+          "turn": 115,
+          "brake_clear": 81,
+          "long_steps": 9,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep026",
+        "counts": {
+          "steps": 820,
+          "hits": 2,
+          "stops": 270,
+          "stop_hits": 1,
+          "starts": 99,
+          "switches": 317,
+          "clear_still": 240,
+          "stay": 150,
+          "long_steps": 10,
+          "near": 0,
+          "near_starts": 0,
+          "clear_moving": 492,
+          "same": 298,
+          "turn": 101,
+          "brake_clear": 93
+        }
+      },
+      {
+        "name": "ep027",
+        "counts": {
+          "steps": 819,
+          "hits": 5,
+          "stops": 246,
+          "stop_hits": 2,
+          "starts": 115,
+          "switches": 365,
+          "clear_still": 213,
+          "stay": 118,
+          "clear_moving": 446,
+          "same": 244,
+          "turn": 105,
+          "brake_clear": 97,
+          "long_steps": 5,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep028",
+        "counts": {
+          "steps": 818,
+          "hits": 2,
+          "stops": 292,
+          "stop_hits": 1,
+          "starts": 127,
+          "switches": 382,
+          "clear_still": 268,
+          "stay": 158,
+          "clear_moving": 422,
+          "same": 215,
+          "turn": 89,
+          "brake_clear": 118,
+          "long_steps": 7,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep029",
+        "counts": {
+          "steps": 818,
+          "hits": 2,
+          "stops": 241,
+          "stop_hits": 0,
+          "starts": 105,
+          "switches": 359,
+          "clear_still": 213,
+          "stay": 125,
+          "clear_moving": 479,
+          "same": 260,
+          "turn": 120,
+          "brake_clear": 99,
+          "long_steps": 0,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep030",
+        "counts": {
+          "steps": 819,
+          "hits": 1,
+          "stops": 263,
+          "stop_hits": 0,
+          "starts": 117,
+          "switches": 369,
+          "clear_moving": 451,
+          "same": 245,
+          "turn": 95,
+          "brake_clear": 111,
+          "clear_still": 232,
+          "stay": 138,
+          "long_steps": 6,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep031",
+        "counts": {
+          "steps": 822,
+          "hits": 2,
+          "stops": 255,
+          "stop_hits": 0,
+          "starts": 104,
+          "switches": 341,
+          "clear_still": 236,
+          "stay": 147,
+          "clear_moving": 495,
+          "same": 283,
+          "turn": 114,
+          "brake_clear": 98,
+          "long_steps": 5,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep032",
+        "counts": {
+          "steps": 817,
+          "hits": 1,
+          "stops": 279,
+          "stop_hits": 1,
+          "starts": 111,
+          "switches": 348,
+          "clear_moving": 461,
+          "same": 250,
+          "turn": 104,
+          "brake_clear": 107,
+          "clear_still": 250,
+          "stay": 155,
+          "long_steps": 4,
+          "near": 1,
+          "near_starts": 1
+        }
+      },
+      {
+        "name": "ep033",
+        "counts": {
+          "steps": 820,
+          "hits": 2,
+          "stops": 261,
+          "stop_hits": 0,
+          "starts": 100,
+          "switches": 341,
+          "clear_still": 230,
+          "stay": 148,
+          "clear_moving": 476,
+          "same": 269,
+          "turn": 116,
+          "brake_clear": 91,
+          "long_steps": 15,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep034",
+        "counts": {
+          "steps": 552,
+          "hits": 6,
+          "stops": 146,
+          "stop_hits": 0,
+          "starts": 71,
+          "switches": 247,
+          "clear_still": 121,
+          "stay": 69,
+          "clear_moving": 299,
+          "same": 170,
+          "turn": 74,
+          "brake_clear": 55,
+          "long_steps": 0,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep035",
+        "counts": {
+          "steps": 820,
+          "hits": 1,
+          "stops": 282,
+          "stop_hits": 0,
+          "starts": 124,
+          "switches": 381,
+          "clear_still": 264,
+          "stay": 155,
+          "long_steps": 3,
+          "near": 0,
+          "near_starts": 0,
+          "clear_moving": 467,
+          "same": 249,
+          "turn": 101,
+          "brake_clear": 117
+        }
+      },
+      {
+        "name": "ep036",
+        "counts": {
+          "steps": 819,
+          "hits": 4,
+          "stops": 241,
+          "stop_hits": 1,
+          "starts": 103,
+          "switches": 359,
+          "clear_moving": 470,
+          "same": 262,
+          "turn": 115,
+          "brake_clear": 93,
+          "clear_still": 210,
+          "stay": 124,
+          "long_steps": 4,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep037",
+        "counts": {
+          "steps": 819,
+          "hits": 4,
+          "stops": 252,
+          "stop_hits": 0,
+          "starts": 102,
+          "switches": 343,
+          "clear_still": 217,
+          "stay": 130,
+          "clear_moving": 468,
+          "same": 264,
+          "turn": 111,
+          "brake_clear": 93,
+          "long_steps": 5,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep038",
+        "counts": {
+          "steps": 822,
+          "hits": 2,
+          "stops": 254,
+          "stop_hits": 1,
+          "starts": 105,
+          "switches": 362,
+          "clear_moving": 472,
+          "same": 258,
+          "turn": 118,
+          "brake_clear": 96,
+          "clear_still": 224,
+          "stay": 137,
+          "long_steps": 8,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep039",
+        "counts": {
+          "steps": 821,
+          "hits": 3,
+          "stops": 297,
+          "stop_hits": 1,
+          "starts": 122,
+          "switches": 374,
+          "clear_still": 249,
+          "stay": 157,
+          "clear_moving": 431,
+          "same": 221,
+          "turn": 111,
+          "brake_clear": 99,
+          "long_steps": 10,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep040",
+        "counts": {
+          "steps": 815,
+          "hits": 1,
+          "stops": 295,
+          "stop_hits": 0,
+          "starts": 106,
+          "switches": 351,
+          "clear_still": 264,
+          "stay": 179,
+          "clear_moving": 436,
+          "same": 225,
+          "turn": 111,
+          "brake_clear": 100,
+          "long_steps": 16,
+          "near": 1,
+          "near_starts": 1
+        }
+      },
+      {
+        "name": "ep041",
+        "counts": {
+          "steps": 820,
+          "hits": 4,
+          "stops": 276,
+          "stop_hits": 1,
+          "starts": 112,
+          "switches": 347,
+          "clear_moving": 437,
+          "same": 241,
+          "turn": 95,
+          "brake_clear": 101,
+          "clear_still": 247,
+          "stay": 154,
+          "long_steps": 0,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep042",
+        "counts": {
+          "steps": 819,
+          "hits": 1,
+          "stops": 258,
+          "stop_hits": 0,
+          "starts": 113,
+          "switches": 374,
+          "clear_still": 232,
+          "stay": 136,
+          "clear_moving": 492,
+          "same": 256,
+          "turn": 129,
+          "brake_clear": 107,
+          "long_steps": 2,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep043",
+        "counts": {
+          "steps": 822,
+          "hits": 3,
+          "stops": 278,
+          "stop_hits": 0,
+          "starts": 107,
+          "switches": 349,
+          "clear_still": 253,
+          "stay": 161,
+          "clear_moving": 453,
+          "same": 248,
+          "turn": 109,
+          "brake_clear": 96,
+          "long_steps": 9,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep044",
+        "counts": {
+          "steps": 821,
+          "hits": 1,
+          "stops": 282,
+          "stop_hits": 0,
+          "starts": 105,
+          "switches": 326,
+          "clear_still": 263,
+          "stay": 174,
+          "clear_moving": 472,
+          "same": 276,
+          "turn": 96,
+          "brake_clear": 100,
+          "long_steps": 23,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep045",
+        "counts": {
+          "steps": 821,
+          "hits": 0,
+          "stops": 262,
+          "stop_hits": 0,
+          "starts": 113,
+          "switches": 380,
+          "clear_moving": 482,
+          "same": 242,
+          "turn": 131,
+          "brake_clear": 109,
+          "clear_still": 230,
+          "stay": 136,
+          "long_steps": 7,
+          "near": 2,
+          "near_starts": 2
+        }
+      },
+      {
+        "name": "ep046",
+        "counts": {
+          "steps": 822,
+          "hits": 3,
+          "stops": 282,
+          "stop_hits": 0,
+          "starts": 97,
+          "switches": 325,
+          "clear_moving": 434,
+          "same": 244,
+          "turn": 101,
+          "brake_clear": 89,
+          "clear_still": 253,
+          "stay": 174,
+          "long_steps": 15,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep047",
+        "counts": {
+          "steps": 822,
+          "hits": 0,
+          "stops": 296,
+          "stop_hits": 0,
+          "starts": 114,
+          "switches": 361,
+          "clear_moving": 457,
+          "same": 245,
+          "turn": 108,
+          "brake_clear": 104,
+          "clear_still": 273,
+          "stay": 174,
+          "long_steps": 10,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep048",
+        "counts": {
+          "steps": 819,
+          "hits": 1,
+          "stops": 308,
+          "stop_hits": 1,
+          "starts": 118,
+          "switches": 349,
+          "clear_still": 279,
+          "stay": 181,
+          "clear_moving": 433,
+          "same": 231,
+          "turn": 90,
+          "brake_clear": 112,
+          "long_steps": 17,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep049",
+        "counts": {
+          "steps": 824,
+          "hits": 0,
+          "stops": 319,
+          "stop_hits": 0,
+          "starts": 126,
+          "switches": 368,
+          "clear_still": 299,
+          "stay": 187,
+          "clear_moving": 441,
+          "same": 224,
+          "turn": 96,
+          "brake_clear": 121,
+          "long_steps": 18,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep050",
+        "counts": {
+          "steps": 820,
+          "hits": 1,
+          "stops": 313,
+          "stop_hits": 1,
+          "starts": 127,
+          "switches": 360,
+          "clear_still": 284,
+          "stay": 176,
+          "clear_moving": 427,
+          "same": 226,
+          "turn": 82,
+          "brake_clear": 119,
+          "long_steps": 11,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep051",
+        "counts": {
+          "steps": 821,
+          "hits": 3,
+          "stops": 301,
+          "stop_hits": 0,
+          "starts": 122,
+          "switches": 355,
+          "clear_moving": 414,
+          "same": 218,
+          "turn": 85,
+          "brake_clear": 111,
+          "clear_still": 269,
+          "stay": 166,
+          "long_steps": 6,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep052",
+        "counts": {
+          "steps": 819,
+          "hits": 2,
+          "stops": 292,
+          "stop_hits": 1,
+          "starts": 119,
+          "switches": 371,
+          "clear_still": 261,
+          "stay": 160,
+          "clear_moving": 424,
+          "same": 217,
+          "turn": 101,
+          "brake_clear": 106,
+          "long_steps": 8,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep053",
+        "counts": {
+          "steps": 824,
+          "hits": 2,
+          "stops": 281,
+          "stop_hits": 2,
+          "starts": 112,
+          "switches": 365,
+          "clear_still": 255,
+          "stay": 163,
+          "clear_moving": 464,
+          "same": 248,
+          "turn": 112,
+          "brake_clear": 104,
+          "long_steps": 14,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep054",
+        "counts": {
+          "steps": 819,
+          "hits": 2,
+          "stops": 272,
+          "stop_hits": 0,
+          "starts": 114,
+          "switches": 383,
+          "clear_still": 241,
+          "stay": 144,
+          "clear_moving": 451,
+          "same": 221,
+          "turn": 124,
+          "brake_clear": 106,
+          "long_steps": 4,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep055",
+        "counts": {
+          "steps": 817,
+          "hits": 1,
+          "stops": 292,
+          "stop_hits": 0,
+          "starts": 110,
+          "switches": 343,
+          "clear_still": 270,
+          "stay": 177,
+          "clear_moving": 459,
+          "same": 252,
+          "turn": 103,
+          "brake_clear": 104,
+          "long_steps": 20,
+          "near": 1,
+          "near_starts": 1
+        }
+      },
+      {
+        "name": "ep056",
+        "counts": {
+          "steps": 821,
+          "hits": 1,
+          "stops": 294,
+          "stop_hits": 0,
+          "starts": 118,
+          "switches": 382,
+          "clear_still": 275,
+          "stay": 170,
+          "clear_moving": 454,
+          "same": 221,
+          "turn": 121,
+          "brake_clear": 112,
+          "long_steps": 8,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep057",
+        "counts": {
+          "steps": 660,
+          "hits": 6,
+          "stops": 246,
+          "stop_hits": 4,
+          "starts": 108,
+          "switches": 314,
+          "clear_still": 190,
+          "stay": 112,
+          "clear_moving": 284,
+          "same": 131,
+          "turn": 71,
+          "brake_clear": 82,
+          "long_steps": 7,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep058",
+        "counts": {
+          "steps": 825,
+          "hits": 1,
+          "stops": 316,
+          "stop_hits": 1,
+          "starts": 122,
+          "switches": 361,
+          "clear_moving": 431,
+          "same": 225,
+          "turn": 90,
+          "brake_clear": 116,
+          "clear_still": 292,
+          "stay": 188,
+          "long_steps": 6,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep059",
+        "counts": {
+          "steps": 820,
+          "hits": 2,
+          "stops": 303,
+          "stop_hits": 0,
+          "starts": 113,
+          "switches": 345,
+          "clear_still": 270,
+          "stay": 173,
+          "clear_moving": 451,
+          "same": 244,
+          "turn": 99,
+          "brake_clear": 108,
+          "long_steps": 7,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep060",
+        "counts": {
+          "steps": 822,
+          "hits": 2,
+          "stops": 278,
+          "stop_hits": 0,
+          "starts": 123,
+          "switches": 383,
+          "clear_still": 259,
+          "stay": 151,
+          "long_steps": 11,
+          "near": 0,
+          "near_starts": 0,
+          "clear_moving": 471,
+          "same": 248,
+          "turn": 109,
+          "brake_clear": 114
+        }
+      },
+      {
+        "name": "ep061",
+        "counts": {
+          "steps": 822,
+          "hits": 1,
+          "stops": 264,
+          "stop_hits": 0,
+          "starts": 111,
+          "switches": 364,
+          "clear_still": 242,
+          "stay": 147,
+          "clear_moving": 476,
+          "same": 257,
+          "turn": 114,
+          "brake_clear": 105,
+          "long_steps": 2,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep062",
+        "counts": {
+          "steps": 823,
+          "hits": 3,
+          "stops": 189,
+          "stop_hits": 1,
+          "starts": 87,
+          "switches": 352,
+          "clear_moving": 535,
+          "same": 319,
+          "turn": 138,
+          "brake_clear": 78,
+          "clear_still": 167,
+          "stay": 97,
+          "long_steps": 16,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep063",
+        "counts": {
+          "steps": 822,
+          "hits": 3,
+          "stops": 305,
+          "stop_hits": 0,
+          "starts": 122,
+          "switches": 376,
+          "clear_moving": 424,
+          "same": 210,
+          "turn": 104,
+          "brake_clear": 110,
+          "clear_still": 264,
+          "stay": 167,
+          "long_steps": 9,
+          "near": 0,
+          "near_starts": 0
+        }
+      },
+      {
+        "name": "ep064",
+        "counts": {
+          "steps": 822,
+          "hits": 1,
+          "stops": 278,
+          "stop_hits": 0,
+          "starts": 121,
+          "switches": 373,
+          "clear_still": 238,
+          "stay": 140,
+          "clear_moving": 457,
+          "same": 239,
+          "turn": 108,
+          "brake_clear": 110,
+          "long_steps": 11,
+          "near": 0,
+          "near_starts": 0
+        }
+      }
+    ]
+  }
+}

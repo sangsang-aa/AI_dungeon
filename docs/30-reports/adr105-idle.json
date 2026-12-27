@@ -1,0 +1,214 @@
+{
+  "pid": 21100,
+  "pre": {
+    "first": "2026-12-22T01:28:21.0977932Z",
+    "last": "2026-12-22T01:28:53.2909413Z",
+    "n": 12,
+    "pages_in_s": {
+      "min": 0,
+      "median": 0.0,
+      "max": 854
+    },
+    "page_faults_s": {
+      "min": 0,
+      "median": 55.0,
+      "max": 163
+    },
+    "gpu_max_engine_pct": {
+      "min": 8,
+      "median": 9.0,
+      "max": 10
+    },
+    "available_mb": {
+      "min": 2568,
+      "median": 2594.5,
+      "max": 2637
+    },
+    "working_set": {
+      "min": 2232348672,
+      "median": 2236950528.0,
+      "max": 2241568768
+    },
+    "private_bytes": {
+      "min": 16346828800,
+      "median": 16351191040.0,
+      "max": 16355545088
+    }
+  },
+  "stall": {
+    "first": "2026-12-22T01:28:56.1966625Z",
+    "last": "2026-12-22T01:33:38.6534014Z",
+    "n": 98,
+    "pages_in_s": {
+      "min": 17645,
+      "median": 60385.0,
+      "max": 93292
+    },
+    "page_faults_s": {
+      "min": 4020,
+      "median": 5106.5,
+      "max": 29651
+    },
+    "gpu_max_engine_pct": {
+      "min": 0,
+      "median": 0.0,
+      "max": 0
+    },
+    "available_mb": {
+      "min": 499,
+      "median": 898.0,
+      "max": 2334
+    },
+    "working_set": {
+      "min": 2232311808,
+      "median": 4960303104.0,
+      "max": 6746775552
+    },
+    "private_bytes": {
+      "min": 16355545088,
+      "median": 16356503552.0,
+      "max": 16357761024
+    }
+  },
+  "samples": [
+    {
+      "utc": "2026-12-22T01:28:53.2909413Z",
+      "pid": "21100",
+      "cpu_s": "91827.390625",
+      "private_bytes": "16355545088",
+      "working_set": "2241568768",
+      "page_faults_s": "58",
+      "available_mb": "2568",
+      "commit": "42781605888",
+      "limit": "49561882624",
+      "pages_in_s": "0",
+      "pages_out_s": "0",
+      "gpu_dedicated": "741351424",
+      "gpu_shared": "25067520",
+      "gpu_max_engine_pct": "9"
+    },
+    {
+      "utc": "2026-12-22T01:28:56.1966625Z",
+      "pid": "21100",
+      "cpu_s": "91828.765625",
+      "private_bytes": "16355545088",
+      "working_set": "2232311808",
+      "page_faults_s": "4763",
+      "available_mb": "2334",
+      "commit": "43025145856",
+      "limit": "49561882624",
+      "pages_in_s": "60679",
+      "pages_out_s": "0",
+      "gpu_dedicated": "741351424",
+      "gpu_shared": "25067520",
+      "gpu_max_engine_pct": "0"
+    },
+    {
+      "utc": "2026-12-22T01:30:17.7347038Z",
+      "pid": "21100",
+      "cpu_s": "91848.359375",
+      "private_bytes": "16356134912",
+      "working_set": "3847204864",
+      "page_faults_s": "5166",
+      "available_mb": "1392",
+      "commit": "42665398272",
+      "limit": "49561882624",
+      "pages_in_s": "65558",
+      "pages_out_s": "3967",
+      "gpu_dedicated": "741351424",
+      "gpu_shared": "25067520",
+      "gpu_max_engine_pct": "0"
+    },
+    {
+      "utc": "2026-12-22T01:31:48.0029405Z",
+      "pid": "21100",
+      "cpu_s": "91868.671875",
+      "private_bytes": "16356724736",
+      "working_set": "5460320256",
+      "page_faults_s": "5089",
+      "available_mb": "623",
+      "commit": "42725011456",
+      "limit": "49561882624",
+      "pages_in_s": "58179",
+      "pages_out_s": "0",
+      "gpu_dedicated": "741351424",
+      "gpu_shared": "25067520",
+      "gpu_max_engine_pct": "0"
+    },
+    {
+      "utc": "2026-12-22T01:33:26.9805630Z",
+      "pid": "21100",
+      "cpu_s": "91889.5",
+      "private_bytes": "16357318656",
+      "working_set": "6481616896",
+      "page_faults_s": "5442",
+      "available_mb": "499",
+      "commit": "42688675840",
+      "limit": "49561882624",
+      "pages_in_s": "57946",
+      "pages_out_s": "3552",
+      "gpu_dedicated": "741212160",
+      "gpu_shared": "450560",
+      "gpu_max_engine_pct": "0"
+    },
+    {
+      "utc": "2026-12-22T01:33:38.6534014Z",
+      "pid": "21100",
+      "cpu_s": "91894",
+      "private_bytes": "16357519360",
+      "working_set": "6746775552",
+      "page_faults_s": "14363",
+      "available_mb": "722",
+      "commit": "42717335552",
+      "limit": "49561882624",
+      "pages_in_s": "19327",
+      "pages_out_s": "0",
+      "gpu_dedicated": "741212160",
+      "gpu_shared": "450560",
+      "gpu_max_engine_pct": "0"
+    },
+    {
+      "utc": "2026-12-22T01:33:41.6080315Z",
+      "pid": "21100",
+      "cpu_s": "91898.046875",
+      "private_bytes": "16377720832",
+      "working_set": "6744145920",
+      "page_faults_s": "4051",
+      "available_mb": "706",
+      "commit": "42721390592",
+      "limit": "49561882624",
+      "pages_in_s": "32656",
+      "pages_out_s": "0",
+      "gpu_dedicated": "744017920",
+      "gpu_shared": "24133632",
+      "gpu_max_engine_pct": "18"
+    },
+    {
+      "utc": "2026-12-22T01:33:47.5230408Z",
+      "pid": "21100",
+      "cpu_s": "91916.296875",
+      "private_bytes": "16377982976",
+      "working_set": "6842888192",
+      "page_faults_s": "3480",
+      "available_mb": "569",
+      "commit": "42735714304",
+      "limit": "49561882624",
+      "pages_in_s": "850",
+      "pages_out_s": "0",
+      "gpu_dedicated": "744022016",
+      "gpu_shared": "25182208",
+      "gpu_max_engine_pct": "5"
+    }
+  ],
+  "log_bytes_at_stall": 20081895,
+  "log_bytes_archived": 28512086,
+  "death_resets_before": 4673,
+  "errors_before": 0,
+  "errors_archived": 10878,
+  "after_log_gap": [
+    "[Info   :    EtgGym] [pix:focus-gained] fade=1.000 sat=1.000 color=FadeColor(0.00,0.00,0.00,0.00) paused=False focusField=False prevent=False ts=1.00 overridePause=False tileScale=1",
+    "[Info   :    EtgGym] [pix:focus-gained] fade=0.000 sat=0.000 color=FadeColor(0.00,0.00,0.00,0.00) paused=True focusField=False prevent=False ts=0.00 overridePause=True tileScale=1",
+    "[Info   : Unity Log] StoreStats - success",
+    "[Error  : Unity Log] ArgumentException: RenderTextureDesc height must be greater than zero"
+  ]
+}

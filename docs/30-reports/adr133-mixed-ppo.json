@@ -1,0 +1,1396 @@
+{
+  "training": {
+    "episodes": 8,
+    "deaths": 0,
+    "max_dt_ms": 180.0,
+    "max_kl": 0.00021974444098304957,
+    "last": {
+      "bc_kl": 0.0006961611247230674,
+      "changes": 42,
+      "near_actions": [
+        0,
+        0,
+        3,
+        7,
+        2,
+        5,
+        0,
+        0
+      ],
+      "human": {
+        "starts": 235,
+        "holds": 979,
+        "correct_starts": 34,
+        "direction_hits": 17,
+        "false_starts": 47,
+        "total_hits": 2988
+      }
+    },
+    "steps": 7075,
+    "hits": 6,
+    "long_steps": 765,
+    "long_hits": 1,
+    "stop_hits": 2,
+    "damage": 3.0,
+    "risk": {
+      "steps": 136,
+      "runs": 100,
+      "moved": 99,
+      "held": 37,
+      "hit_held": 0
+    },
+    "near": {
+      "steps": 10,
+      "runs": 8,
+      "moved": 7,
+      "held": 3,
+      "hit_held": 0
+    }
+  },
+  "human": {
+    "initial": {
+      "exact": 2988,
+      "n": 4367,
+      "starts": {
+        "n": 235,
+        "stop": 201,
+        "exact": 17
+      },
+      "holds": {
+        "n": 979,
+        "stop": 932,
+        "exact": 932
+      },
+      "brakes": {
+        "n": 234,
+        "stop": 59,
+        "exact": 59
+      },
+      "maintain": {
+        "n": 2635,
+        "stop": 375,
+        "exact": 1931
+      },
+      "risk_starts": {
+        "n": 31,
+        "stop": 12,
+        "exact": 10,
+        "feasible": 19
+      },
+      "risk_holds": {
+        "n": 24,
+        "stop": 6,
+        "exact": 6,
+        "feasible": 18
+      }
+    },
+    "final": {
+      "exact": 2988,
+      "n": 4367,
+      "starts": {
+        "n": 235,
+        "stop": 201,
+        "exact": 17
+      },
+      "holds": {
+        "n": 979,
+        "stop": 932,
+        "exact": 932
+      },
+      "brakes": {
+        "n": 234,
+        "stop": 55,
+        "exact": 55
+      },
+      "maintain": {
+        "n": 2635,
+        "stop": 386,
+        "exact": 1937
+      },
+      "risk_starts": {
+        "n": 31,
+        "stop": 12,
+        "exact": 10,
+        "feasible": 19
+      },
+      "risk_holds": {
+        "n": 24,
+        "stop": 6,
+        "exact": 6,
+        "feasible": 18
+      }
+    }
+  },
+  "frozen": "90db8b4a697ae6d7b077880381d880141797059286fac1859be19017ffe83a24",
+  "human_pass": false,
+  "short_pass": true,
+  "passed": false,
+  "formal_started": false,
+  "error": "Human comparison failed",
+  "maintain": [
+    {
+      "n": 502,
+      "before": 78,
+      "after": 77,
+      "masked": 77,
+      "added": 2,
+      "removed": 3
+    },
+    {
+      "n": 439,
+      "before": 78,
+      "after": 80,
+      "masked": 80,
+      "added": 4,
+      "removed": 2
+    },
+    {
+      "n": 435,
+      "before": 47,
+      "after": 51,
+      "masked": 51,
+      "added": 4,
+      "removed": 0
+    },
+    {
+      "n": 600,
+      "before": 91,
+      "after": 93,
+      "masked": 94,
+      "added": 4,
+      "removed": 2
+    },
+    {
+      "n": 659,
+      "before": 81,
+      "after": 85,
+      "masked": 82,
+      "added": 6,
+      "removed": 2
+    }
+  ],
+  "games": {
+    "train01": {
+      "steps": 882,
+      "seconds": 60.0,
+      "damage": 0.0,
+      "stops": 397,
+      "long_steps": 96,
+      "long_hits": 0,
+      "max_dt_ms": 180.0,
+      "events": [
+        {
+          "step": 106,
+          "start": 100,
+          "action": 7,
+          "hit": false,
+          "ms": 60,
+          "advantage": 0.129216730594635,
+          "stop_before": 0.17543499171733856,
+          "stop_after": 0.17404000461101532,
+          "top_before": 7,
+          "top_after": 7
+        }
+      ],
+      "wall": {
+        "moves": 485,
+        "blocked": 0,
+        "blocked_hits": 0,
+        "idle": 0,
+        "peak": 0
+      },
+      "behavior_flags": [],
+      "kl": 7.115529297152534e-05,
+      "base_kl": 2.6044788683066145e-05,
+      "optimizer_steps": 21,
+      "epochs": 3,
+      "lr": 2.5e-05
+    },
+    "train02": {
+      "steps": 887,
+      "seconds": 60.0,
+      "damage": 0.5,
+      "stops": 388,
+      "long_steps": 102,
+      "long_hits": 0,
+      "max_dt_ms": 80.0,
+      "events": [],
+      "wall": {
+        "moves": 499,
+        "blocked": 0,
+        "blocked_hits": 0,
+        "idle": 0,
+        "peak": 0
+      },
+      "behavior_flags": [],
+      "kl": 0.00021974444098304957,
+      "base_kl": 4.121903839404695e-05,
+      "optimizer_steps": 42,
+      "epochs": 6,
+      "lr": 2.5e-05
+    },
+    "train03": {
+      "steps": 884,
+      "seconds": 60.0,
+      "damage": 0.0,
+      "stops": 416,
+      "long_steps": 108,
+      "long_hits": 0,
+      "max_dt_ms": 110.0,
+      "events": [
+        {
+          "step": 72,
+          "start": 61,
+          "action": 6,
+          "hit": false,
+          "ms": 70,
+          "advantage": 0.14687314629554749,
+          "stop_before": 0.15479330718517303,
+          "stop_after": 0.15276318788528442,
+          "top_before": 6,
+          "top_after": 6
+        },
+        {
+          "step": 658,
+          "start": 652,
+          "action": 8,
+          "hit": false,
+          "ms": 70,
+          "advantage": 0.13936839997768402,
+          "stop_before": 0.20547929406166077,
+          "stop_after": 0.2046211212873459,
+          "top_before": 8,
+          "top_after": 8
+        }
+      ],
+      "wall": {
+        "moves": 468,
+        "blocked": 0,
+        "blocked_hits": 0,
+        "idle": 0,
+        "peak": 0
+      },
+      "behavior_flags": [],
+      "kl": 5.8758523664437234e-05,
+      "base_kl": 1.1671959327941295e-05,
+      "optimizer_steps": 63,
+      "epochs": 9,
+      "lr": 2.5e-05
+    },
+    "train04": {
+      "steps": 882,
+      "seconds": 60.0,
+      "damage": 0.0,
+      "stops": 420,
+      "long_steps": 104,
+      "long_hits": 0,
+      "max_dt_ms": 80.0,
+      "events": [],
+      "wall": {
+        "moves": 462,
+        "blocked": 0,
+        "blocked_hits": 0,
+        "idle": 0,
+        "peak": 0
+      },
+      "behavior_flags": [],
+      "kl": 1.9855040591210127e-05,
+      "base_kl": 8.501150659867562e-06,
+      "optimizer_steps": 84,
+      "epochs": 12,
+      "lr": 2.5e-05
+    },
+    "train05": {
+      "steps": 884,
+      "seconds": 60.0,
+      "damage": 0.5,
+      "stops": 385,
+      "long_steps": 63,
+      "long_hits": 0,
+      "max_dt_ms": 110.0,
+      "events": [
+        {
+          "step": 629,
+          "start": 620,
+          "action": 4,
+          "hit": false,
+          "ms": 70,
+          "advantage": 0.17876863479614258,
+          "stop_before": 0.0704159066081047,
+          "stop_after": 0.0698070228099823,
+          "top_before": 4,
+          "top_after": 4
+        }
+      ],
+      "wall": {
+        "moves": 499,
+        "blocked": 0,
+        "blocked_hits": 0,
+        "idle": 0,
+        "peak": 0
+      },
+      "behavior_flags": [],
+      "kl": 8.444055856671184e-05,
+      "base_kl": 2.6869081921176985e-05,
+      "optimizer_steps": 105,
+      "epochs": 15,
+      "lr": 2.5e-05
+    },
+    "train06": {
+      "steps": 887,
+      "seconds": 60.0,
+      "damage": 0.5,
+      "stops": 412,
+      "long_steps": 96,
+      "long_hits": 0,
+      "max_dt_ms": 80.0,
+      "events": [],
+      "wall": {
+        "moves": 475,
+        "blocked": 0,
+        "blocked_hits": 0,
+        "idle": 0,
+        "peak": 0
+      },
+      "behavior_flags": [],
+      "kl": 9.304555715061724e-05,
+      "base_kl": 3.7975543818902224e-05,
+      "optimizer_steps": 126,
+      "epochs": 18,
+      "lr": 2.5e-05
+    },
+    "train07": {
+      "steps": 884,
+      "seconds": 60.0,
+      "damage": 0.0,
+      "stops": 381,
+      "long_steps": 74,
+      "long_hits": 0,
+      "max_dt_ms": 110.0,
+      "events": [
+        {
+          "step": 341,
+          "start": 335,
+          "action": 5,
+          "hit": false,
+          "ms": 70,
+          "advantage": 0.16392353177070618,
+          "stop_before": 0.21669872105121613,
+          "stop_after": 0.2145569920539856,
+          "top_before": 0,
+          "top_after": 1
+        },
+        {
+          "step": 620,
+          "start": 611,
+          "action": 2,
+          "hit": false,
+          "ms": 70,
+          "advantage": 0.14322686195373535,
+          "stop_before": 0.2218308299779892,
+          "stop_after": 0.21979458630084991,
+          "top_before": 2,
+          "top_after": 2
+        }
+      ],
+      "wall": {
+        "moves": 503,
+        "blocked": 0,
+        "blocked_hits": 0,
+        "idle": 8,
+        "peak": 8
+      },
+      "behavior_flags": [],
+      "kl": 8.551311475457624e-05,
+      "base_kl": 2.6396797693450935e-05,
+      "optimizer_steps": 147,
+      "epochs": 21,
+      "lr": 2.5e-05
+    },
+    "train08": {
+      "steps": 885,
+      "seconds": 60.0,
+      "damage": 1.5,
+      "stops": 434,
+      "long_steps": 122,
+      "long_hits": 1,
+      "max_dt_ms": 80.0,
+      "events": [
+        {
+          "step": 120,
+          "start": 113,
+          "action": 0,
+          "hit": false,
+          "ms": 60,
+          "advantage": -0.28713732957839966,
+          "stop_before": 0.2323019951581955,
+          "stop_after": 0.22655285894870758,
+          "top_before": 0,
+          "top_after": 7
+        },
+        {
+          "step": 121,
+          "start": 113,
+          "action": 0,
+          "hit": false,
+          "ms": 70,
+          "advantage": -0.3114434480667114,
+          "stop_before": 0.21046225726604462,
+          "stop_after": 0.20252066850662231,
+          "top_before": 0,
+          "top_after": 0
+        },
+        {
+          "step": 122,
+          "start": 113,
+          "action": 0,
+          "hit": false,
+          "ms": 70,
+          "advantage": -0.3606928884983063,
+          "stop_before": 0.38483279943466187,
+          "stop_after": 0.3821800947189331,
+          "top_before": 0,
+          "top_after": 0
+        },
+        {
+          "step": 722,
+          "start": 716,
+          "action": 3,
+          "hit": false,
+          "ms": 80,
+          "advantage": -0.33576446771621704,
+          "stop_before": 0.24160248041152954,
+          "stop_after": 0.23315994441509247,
+          "top_before": 6,
+          "top_after": 6
+        }
+      ],
+      "wall": {
+        "moves": 451,
+        "blocked": 0,
+        "blocked_hits": 0,
+        "idle": 31,
+        "peak": 9
+      },
+      "behavior_flags": [],
+      "kl": 0.00011080466356361285,
+      "base_kl": 3.44030668202322e-05,
+      "optimizer_steps": 168,
+      "epochs": 24,
+      "lr": 2.5e-05
+    },
+    "short_det01": {
+      "steps": 881,
+      "seconds": 60.0,
+      "damage": 0.0,
+      "stops": 602,
+      "long_steps": 357,
+      "long_hits": 0,
+      "max_dt_ms": 110.0,
+      "events": [],
+      "wall": {
+        "moves": 279,
+        "blocked": 0,
+        "blocked_hits": 0,
+        "idle": 0,
+        "peak": 0
+      },
+      "behavior_flags": []
+    },
+    "short_sampled01": {
+      "steps": 885,
+      "seconds": 60.0,
+      "damage": 1.0,
+      "stops": 304,
+      "long_steps": 19,
+      "long_hits": 0,
+      "max_dt_ms": 80.0,
+      "events": [],
+      "wall": {
+        "moves": 581,
+        "blocked": 0,
+        "blocked_hits": 0,
+        "idle": 23,
+        "peak": 8
+      },
+      "behavior_flags": []
+    }
+  },
+  "train08": [
+    {
+      "step": 119,
+      "actual": 0,
+      "damage": 0.0,
+      "contact": {
+        "bullet": 5,
+        "enemy": null
+      },
+      "safe": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "top": [
+        0,
+        0,
+        0
+      ],
+      "stop": [
+        0.3028624355792999,
+        0.2895503044128418,
+        0.2918466031551361
+      ]
+    },
+    {
+      "step": 120,
+      "actual": 0,
+      "damage": 0.0,
+      "contact": {
+        "bullet": 3,
+        "enemy": null
+      },
+      "safe": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "top": [
+        0,
+        7,
+        0
+      ],
+      "stop": [
+        0.2444257289171219,
+        0.22655285894870758,
+        0.2326229363679886
+      ]
+    },
+    {
+      "step": 121,
+      "actual": 0,
+      "damage": 0.0,
+      "contact": {
+        "bullet": 2,
+        "enemy": null
+      },
+      "safe": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "top": [
+        0,
+        0,
+        0
+      ],
+      "stop": [
+        0.22683419287204742,
+        0.20252066850662231,
+        0.2131749838590622
+      ]
+    },
+    {
+      "step": 122,
+      "actual": 0,
+      "damage": 0.0,
+      "contact": {
+        "bullet": 1,
+        "enemy": null
+      },
+      "safe": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "top": [
+        0,
+        0,
+        0
+      ],
+      "stop": [
+        0.37889158725738525,
+        0.3821800947189331,
+        0.380032479763031
+      ]
+    },
+    {
+      "step": 123,
+      "actual": 0,
+      "damage": 0.5,
+      "contact": {
+        "bullet": 1,
+        "enemy": null
+      },
+      "safe": [],
+      "top": [
+        0,
+        0,
+        0
+      ],
+      "stop": [
+        0.5212733745574951,
+        0.5510522127151489,
+        0.5415058732032776
+      ]
+    },
+    {
+      "step": 124,
+      "actual": 6,
+      "damage": 0.0,
+      "contact": {
+        "bullet": 5,
+        "enemy": null
+      },
+      "safe": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "top": [
+        0,
+        0,
+        0
+      ],
+      "stop": [
+        0.26325201988220215,
+        0.26118162274360657,
+        0.2626165747642517
+      ]
+    }
+  ],
+  "adr131": [
+    {
+      "step": 86,
+      "actual": 0,
+      "damage": 0.0,
+      "contact": {
+        "bullet": 5,
+        "enemy": null
+      },
+      "safe": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "top": [
+        0,
+        0,
+        0
+      ],
+      "stop": [
+        0.27971023321151733,
+        0.2784505784511566,
+        0.2792671322822571
+      ]
+    },
+    {
+      "step": 87,
+      "actual": 0,
+      "damage": 0.0,
+      "contact": {
+        "bullet": 3,
+        "enemy": null
+      },
+      "safe": [
+        1,
+        2,
+        5,
+        6,
+        7,
+        8
+      ],
+      "top": [
+        0,
+        0,
+        0
+      ],
+      "stop": [
+        0.30296680331230164,
+        0.29820236563682556,
+        0.3029036223888397
+      ]
+    },
+    {
+      "step": 88,
+      "actual": 0,
+      "damage": 0.5,
+      "contact": {
+        "bullet": 1,
+        "enemy": null
+      },
+      "safe": [
+        2,
+        6,
+        7,
+        8
+      ],
+      "top": [
+        0,
+        0,
+        0
+      ],
+      "stop": [
+        0.455722451210022,
+        0.47690480947494507,
+        0.47498878836631775
+      ]
+    },
+    {
+      "step": 178,
+      "actual": 0,
+      "damage": 0.0,
+      "contact": {
+        "bullet": 6,
+        "enemy": null
+      },
+      "safe": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "top": [
+        0,
+        0,
+        0
+      ],
+      "stop": [
+        0.2944534718990326,
+        0.29346784949302673,
+        0.2941742241382599
+      ]
+    },
+    {
+      "step": 179,
+      "actual": 0,
+      "damage": 0.0,
+      "contact": {
+        "bullet": 4,
+        "enemy": null
+      },
+      "safe": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "top": [
+        0,
+        0,
+        0
+      ],
+      "stop": [
+        0.36926546692848206,
+        0.36846596002578735,
+        0.3708161413669586
+      ]
+    },
+    {
+      "step": 180,
+      "actual": 0,
+      "damage": 0.5,
+      "contact": {
+        "bullet": 2,
+        "enemy": null
+      },
+      "safe": [
+        3,
+        4
+      ],
+      "top": [
+        0,
+        0,
+        0
+      ],
+      "stop": [
+        0.5643046498298645,
+        0.5864682197570801,
+        0.5819135308265686
+      ]
+    }
+  ],
+  "adr132": {
+    "pair01": [
+      {
+        "step": 773,
+        "actual": 1,
+        "damage": 0.0,
+        "contact": {
+          "bullet": 3,
+          "enemy": null
+        },
+        "safe": [
+          1,
+          2,
+          5,
+          6,
+          7,
+          8
+        ],
+        "top": [
+          1,
+          1,
+          1
+        ],
+        "stop": [
+          0.17852523922920227,
+          0.15768341720104218,
+          0.16956162452697754
+        ]
+      }
+    ],
+    "pair02": [
+      {
+        "step": 378,
+        "actual": 4,
+        "damage": 0.0,
+        "contact": {
+          "bullet": 3,
+          "enemy": null
+        },
+        "safe": [
+          1,
+          2,
+          3,
+          4,
+          6,
+          7,
+          8
+        ],
+        "top": [
+          7,
+          7,
+          7
+        ],
+        "stop": [
+          0.19649343192577362,
+          0.17819127440452576,
+          0.18574833869934082
+        ]
+      },
+      {
+        "step": 577,
+        "actual": 0,
+        "damage": 0.0,
+        "contact": {
+          "bullet": 3,
+          "enemy": null
+        },
+        "safe": [
+          1,
+          2,
+          3,
+          6,
+          7,
+          8
+        ],
+        "top": [
+          7,
+          7,
+          7
+        ],
+        "stop": [
+          0.13144908845424652,
+          0.11432045698165894,
+          0.12345915287733078
+        ]
+      },
+      {
+        "step": 578,
+        "actual": 0,
+        "damage": 0.0,
+        "contact": {
+          "bullet": 2,
+          "enemy": null
+        },
+        "safe": [
+          1,
+          2,
+          3,
+          6,
+          7,
+          8
+        ],
+        "top": [
+          7,
+          7,
+          7
+        ],
+        "stop": [
+          0.24780666828155518,
+          0.23938396573066711,
+          0.24134643375873566
+        ]
+      }
+    ],
+    "pair03": [
+      {
+        "step": 45,
+        "actual": 7,
+        "damage": 0.0,
+        "contact": {
+          "bullet": 3,
+          "enemy": null
+        },
+        "safe": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "top": [
+          7,
+          7,
+          7
+        ],
+        "stop": [
+          0.150532528758049,
+          0.13831034302711487,
+          0.14122936129570007
+        ]
+      }
+    ],
+    "pair05": [
+      {
+        "step": 155,
+        "actual": 5,
+        "damage": 0.0,
+        "contact": {
+          "bullet": 3,
+          "enemy": null
+        },
+        "safe": [
+          1,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "top": [
+          5,
+          5,
+          5
+        ],
+        "stop": [
+          0.13447465002536774,
+          0.11562269926071167,
+          0.12375994771718979
+        ]
+      },
+      {
+        "step": 740,
+        "actual": 5,
+        "damage": 0.0,
+        "contact": {
+          "bullet": 3,
+          "enemy": null
+        },
+        "safe": [
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "top": [
+          5,
+          5,
+          5
+        ],
+        "stop": [
+          0.2572421729564667,
+          0.23420459032058716,
+          0.2440422624349594
+        ]
+      }
+    ],
+    "pair06": [
+      {
+        "step": 504,
+        "actual": 3,
+        "damage": 0.0,
+        "contact": {
+          "bullet": 3,
+          "enemy": null
+        },
+        "safe": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "top": [
+          4,
+          4,
+          4
+        ],
+        "stop": [
+          0.12498742341995239,
+          0.10969768464565277,
+          0.11688434332609177
+        ]
+      }
+    ],
+    "pair07": [
+      {
+        "step": 169,
+        "actual": 5,
+        "damage": 0.0,
+        "contact": {
+          "bullet": 3,
+          "enemy": null
+        },
+        "safe": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "top": [
+          7,
+          7,
+          7
+        ],
+        "stop": [
+          0.20612314343452454,
+          0.19026842713356018,
+          0.1962677240371704
+        ]
+      },
+      {
+        "step": 443,
+        "actual": 3,
+        "damage": 0.0,
+        "contact": {
+          "bullet": 3,
+          "enemy": null
+        },
+        "safe": [
+          1,
+          2,
+          3,
+          4,
+          7,
+          8
+        ],
+        "top": [
+          3,
+          3,
+          3
+        ],
+        "stop": [
+          0.24002207815647125,
+          0.21972618997097015,
+          0.2323170304298401
+        ]
+      },
+      {
+        "step": 532,
+        "actual": 5,
+        "damage": 0.0,
+        "contact": {
+          "bullet": 3,
+          "enemy": null
+        },
+        "safe": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "top": [
+          5,
+          5,
+          5
+        ],
+        "stop": [
+          0.15964724123477936,
+          0.1474376916885376,
+          0.15688787400722504
+        ]
+      }
+    ],
+    "pair08": [
+      {
+        "step": 865,
+        "actual": 2,
+        "damage": 0.0,
+        "contact": {
+          "bullet": 3,
+          "enemy": null
+        },
+        "safe": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "top": [
+          2,
+          2,
+          2
+        ],
+        "stop": [
+          0.08761671185493469,
+          0.07254502922296524,
+          0.0800899863243103
+        ]
+      }
+    ],
+    "pair09": [
+      {
+        "step": 473,
+        "actual": 8,
+        "damage": 0.0,
+        "contact": {
+          "bullet": 3,
+          "enemy": null
+        },
+        "safe": [
+          1,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "top": [
+          8,
+          8,
+          8
+        ],
+        "stop": [
+          0.18595516681671143,
+          0.1704847812652588,
+          0.17702308297157288
+        ]
+      }
+    ],
+    "pair11": [
+      {
+        "step": 745,
+        "actual": 0,
+        "damage": 0.0,
+        "contact": {
+          "bullet": 3,
+          "enemy": null
+        },
+        "safe": [
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "top": [
+          0,
+          0,
+          0
+        ],
+        "stop": [
+          0.291333943605423,
+          0.29831114411354065,
+          0.2930507957935333
+        ]
+      },
+      {
+        "step": 746,
+        "actual": 7,
+        "damage": 0.0,
+        "contact": {
+          "bullet": 2,
+          "enemy": null
+        },
+        "safe": [
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "top": [
+          7,
+          7,
+          7
+        ],
+        "stop": [
+          0.21281586587429047,
+          0.19215881824493408,
+          0.20113544166088104
+        ]
+      }
+    ],
+    "pair13": [
+      {
+        "step": 499,
+        "actual": 0,
+        "damage": 0.0,
+        "contact": {
+          "bullet": 3,
+          "enemy": null
+        },
+        "safe": [
+          1,
+          2,
+          7,
+          8
+        ],
+        "top": [
+          0,
+          0,
+          0
+        ],
+        "stop": [
+          0.3746832311153412,
+          0.35864880681037903,
+          0.3704438805580139
+        ]
+      },
+      {
+        "step": 500,
+        "actual": 0,
+        "damage": 0.0,
+        "contact": {
+          "bullet": 2,
+          "enemy": null
+        },
+        "safe": [
+          1,
+          2,
+          7,
+          8
+        ],
+        "top": [
+          0,
+          0,
+          0
+        ],
+        "stop": [
+          0.5409192442893982,
+          0.5484511256217957,
+          0.5487322211265564
+        ]
+      },
+      {
+        "step": 501,
+        "actual": 0,
+        "damage": 0.5,
+        "contact": {
+          "bullet": 1,
+          "enemy": null
+        },
+        "safe": [
+          8
+        ],
+        "top": [
+          0,
+          0,
+          0
+        ],
+        "stop": [
+          0.5583921670913696,
+          0.5746680498123169,
+          0.573810875415802
+        ]
+      }
+    ],
+    "pair15": [
+      {
+        "step": 477,
+        "actual": 3,
+        "damage": 0.0,
+        "contact": {
+          "bullet": 3,
+          "enemy": null
+        },
+        "safe": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "top": [
+          3,
+          3,
+          3
+        ],
+        "stop": [
+          0.12003215402364731,
+          0.10291175544261932,
+          0.10966449230909348
+        ]
+      },
+      {
+        "step": 575,
+        "actual": 8,
+        "damage": 0.0,
+        "contact": {
+          "bullet": 2,
+          "enemy": null
+        },
+        "safe": [
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "top": [
+          0,
+          0,
+          0
+        ],
+        "stop": [
+          0.2728201746940613,
+          0.25192922353744507,
+          0.26035603880882263
+        ]
+      }
+    ]
+  }
+}

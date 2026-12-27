@@ -1,0 +1,108 @@
+{
+  "pid": 35216,
+  "source": "b0d10fea41e643490b1fe69fd415e2ffd00c8d9cc902a545e2406dbe5e29132b",
+  "step": 1,
+  "action": 0,
+  "wire": [
+    {
+      "kind": "send",
+      "at_ns": 158010116207700,
+      "request": {
+        "seq": 1,
+        "move": 0,
+        "aim": 0,
+        "shoot": 0,
+        "roll": 0,
+        "reload": 0,
+        "interact": 0,
+        "reset": 1,
+        "client_time": 1797912088768
+      },
+      "send_ms": 0.0611,
+      "since_read_ms": null
+    },
+    {
+      "kind": "recv",
+      "at_ns": 158010210912800,
+      "requested": 1,
+      "status": "reset",
+      "gap": false,
+      "raw": {
+        "seq": 90,
+        "time": 1665.729,
+        "frame": 344026,
+        "last_action_seq": 1,
+        "last_action_latency_ms": 93.5,
+        "reset_ack_seq": 1
+      }
+    },
+    {
+      "kind": "send",
+      "at_ns": 158010287127700,
+      "request": {
+        "seq": 2,
+        "move": 0,
+        "aim": 0,
+        "shoot": 0,
+        "roll": 0,
+        "reload": 0,
+        "interact": 0,
+        "reset": 0,
+        "client_time": 1797912088939
+      },
+      "send_ms": 0.0651,
+      "since_read_ms": 76.2149
+    },
+    {
+      "kind": "recv",
+      "at_ns": 158010287318000,
+      "requested": 2,
+      "status": "old",
+      "gap": false,
+      "raw": {
+        "seq": 91,
+        "time": 1665.802,
+        "frame": 344033,
+        "last_action_seq": 1,
+        "last_action_latency_ms": 129.18,
+        "reset_ack_seq": 1
+      }
+    },
+    {
+      "kind": "recv",
+      "at_ns": 158010287390500,
+      "requested": 2,
+      "status": "old",
+      "gap": false,
+      "raw": {
+        "seq": 92,
+        "time": 1665.878,
+        "frame": 344040,
+        "last_action_seq": 1,
+        "last_action_latency_ms": 166.88,
+        "reset_ack_seq": 1
+      }
+    },
+    {
+      "kind": "recv",
+      "at_ns": 158010317762400,
+      "requested": 2,
+      "status": "match",
+      "gap": false,
+      "raw": {
+        "seq": 93,
+        "time": 1665.945,
+        "frame": 344046,
+        "last_action_seq": 2,
+        "last_action_latency_ms": 30.16,
+        "reset_ack_seq": 1
+      }
+    }
+  ],
+  "game_dt_ms": 216,
+  "wall_recv_ms": 106.8496,
+  "perf": [
+    "[Info   :    EtgGym] [arena-perf] utc=2026-12-22T04:01:28.1916008Z frame=343921 render=4349582 game=1665.5440 max_ms=6.35 focus=True train=False paused=True owned=True scale=0.00 heap=347512832 gc=55 resets=22 deaths=20 enemies=72 bullets=2 tracked=0",
+    "[Info   :    EtgGym] [arena-perf] utc=2026-12-22T04:01:33.1920873Z frame=344806 render=4357613 game=1665.9560 max_ms=82.87 focus=True train=False paused=True owned=True scale=0.00 heap=266215424 gc=56 resets=23 deaths=20 enemies=72 bullets=0 tracked=0"
+  ]
+}

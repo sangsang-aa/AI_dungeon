@@ -1,0 +1,910 @@
+{
+  "setup": {
+    "bc": "2a800a6af7735a23922325d0e3a501491d55095752f2c731ac8cff68968c3ae0",
+    "seed": 20261221,
+    "params": {
+      "learning_rate": 2.5e-05,
+      "batch_size": 128,
+      "n_epochs": 3,
+      "gamma": 1.0,
+      "gae_lambda": 0.95,
+      "clip_range": 0.1,
+      "clip_range_vf": null,
+      "normalize_advantage": true,
+      "ent_coef": 0.0,
+      "vf_coef": 0.5,
+      "max_grad_norm": 0.5,
+      "target_kl": 0.003
+    },
+    "lags": [
+      1,
+      3,
+      6
+    ],
+    "sb3": "2.9.2",
+    "episode_kl_limit": 0.003,
+    "initial_states": 7693,
+    "replayed": [
+      839,
+      829,
+      828,
+      830
+    ],
+    "initial": {
+      "bc_kl": 4.588190735895793e-21,
+      "changes": 0,
+      "near_actions": [
+        0,
+        0,
+        3,
+        7,
+        2,
+        0,
+        0,
+        0
+      ],
+      "human": {
+        "starts": 235,
+        "holds": 979,
+        "correct_starts": 34,
+        "direction_hits": 17,
+        "false_starts": 47,
+        "total_hits": 2988
+      }
+    },
+    "max_prob_error": 0.0
+  },
+  "passed": true,
+  "sha256": "a111c2155965e35ea229b06a7be41e0f87e4707b2dbfcf81e2fbfc70c5b19f46",
+  "adam_steps": 11046,
+  "retries": {
+    "train001": 2,
+    "train002": 1,
+    "train074": 1,
+    "train102": 1,
+    "stage128_det": 1,
+    "train152": 1,
+    "train182": 1,
+    "train231": 1,
+    "train247": 1,
+    "train313": 1,
+    "train325": 1,
+    "train438": 1,
+    "train467": 2
+  },
+  "max_kl": 0.0015294583281502128,
+  "max_base_kl": 0.00029656881815753877,
+  "training": {
+    "episodes": 512,
+    "full": 512,
+    "steps": 457526,
+    "damage": 108.5,
+    "long_hits": 55,
+    "max_dt": 200.0,
+    "flagged": 39,
+    "near": {
+      "steps": 735,
+      "runs": 606,
+      "moved": 553,
+      "held": 182
+    },
+    "no_damage": 366,
+    "flags": {
+      "stuck": 29,
+      "long_hits": 5,
+      "wall_peak": 12
+    },
+    "max_wall": 25,
+    "max_dominant": 0.7427293064876958,
+    "hits": 217,
+    "stop_hits": 84,
+    "long_steps": 72186,
+    "stops": 248467,
+    "changes": 121128,
+    "moves": 209059,
+    "blocked": 163,
+    "idle": 10254,
+    "blocked_hits": 6,
+    "risk": {
+      "steps": 12928,
+      "runs": 7726,
+      "held": 5261,
+      "moved": 7667
+    },
+    "late": {
+      "steps": 89170,
+      "runs": 17075,
+      "held": 72186,
+      "moved": 16984
+    }
+  },
+  "evaluations": {
+    "stage_det": {
+      "episodes": 8,
+      "full": 8,
+      "steps": 7156,
+      "damage": 2.0,
+      "long_hits": 3,
+      "max_dt": 150.0,
+      "flagged": 1,
+      "near": {
+        "steps": 28,
+        "runs": 20,
+        "moved": 17,
+        "held": 11
+      },
+      "no_damage": 5,
+      "flags": {
+        "long_hits": 1
+      },
+      "max_wall": 16,
+      "max_dominant": 0.7606263982102909,
+      "hits": 4,
+      "stop_hits": 3,
+      "long_steps": 2182,
+      "stops": 4487,
+      "changes": 1109,
+      "moves": 2669,
+      "blocked": 0,
+      "idle": 91,
+      "blocked_hits": 0,
+      "risk": {
+        "steps": 340,
+        "runs": 192,
+        "held": 151,
+        "moved": 189
+      },
+      "late": {
+        "steps": 2472,
+        "runs": 291,
+        "held": 2182,
+        "moved": 290
+      }
+    },
+    "stage_sampled": {
+      "episodes": 8,
+      "full": 8,
+      "steps": 7156,
+      "damage": 4.0,
+      "long_hits": 0,
+      "max_dt": 140.0,
+      "flagged": 1,
+      "near": {
+        "steps": 1,
+        "runs": 1,
+        "moved": 1,
+        "held": 0
+      },
+      "no_damage": 4,
+      "flags": {
+        "stuck": 1
+      },
+      "max_wall": 9,
+      "max_dominant": 0.5458612975391499,
+      "hits": 8,
+      "stop_hits": 1,
+      "long_steps": 226,
+      "stops": 2847,
+      "changes": 3718,
+      "moves": 4309,
+      "blocked": 22,
+      "idle": 348,
+      "blocked_hits": 0,
+      "risk": {
+        "steps": 24,
+        "runs": 17,
+        "held": 7,
+        "moved": 17
+      },
+      "late": {
+        "steps": 346,
+        "runs": 120,
+        "held": 226,
+        "moved": 120
+      }
+    },
+    "final_det": {
+      "episodes": 50,
+      "full": 50,
+      "steps": 44781,
+      "damage": 0.0,
+      "long_hits": 0,
+      "max_dt": 160.0,
+      "flagged": 0,
+      "near": {
+        "steps": 2,
+        "runs": 2,
+        "moved": 2,
+        "held": 0
+      },
+      "no_damage": 50,
+      "flags": {},
+      "max_wall": 2,
+      "max_dominant": 0.5078125,
+      "hits": 0,
+      "stop_hits": 0,
+      "long_steps": 4752,
+      "stops": 18253,
+      "changes": 11572,
+      "moves": 26528,
+      "blocked": 0,
+      "idle": 2,
+      "blocked_hits": 0,
+      "risk": {
+        "steps": 298,
+        "runs": 298,
+        "held": 0,
+        "moved": 298
+      },
+      "late": {
+        "steps": 5832,
+        "runs": 1083,
+        "held": 4752,
+        "moved": 1080
+      }
+    },
+    "final_sampled": {
+      "episodes": 50,
+      "full": 50,
+      "steps": 44772,
+      "damage": 8.5,
+      "long_hits": 0,
+      "max_dt": 190.0,
+      "flagged": 0,
+      "near": {
+        "steps": 0,
+        "runs": 0,
+        "moved": 0,
+        "held": 0
+      },
+      "no_damage": 36,
+      "flags": {},
+      "max_wall": 4,
+      "max_dominant": 0.3088071348940914,
+      "hits": 17,
+      "stop_hits": 2,
+      "long_steps": 10,
+      "stops": 11212,
+      "changes": 29958,
+      "moves": 33560,
+      "blocked": 2,
+      "idle": 58,
+      "blocked_hits": 0,
+      "risk": {
+        "steps": 2,
+        "runs": 2,
+        "held": 0,
+        "moved": 2
+      },
+      "late": {
+        "steps": 35,
+        "runs": 25,
+        "held": 10,
+        "moved": 25
+      }
+    }
+  },
+  "blocks": {
+    "64": {
+      "episodes": 64,
+      "full": 64,
+      "steps": 56581,
+      "damage": 26.0,
+      "long_hits": 10,
+      "max_dt": 190.0,
+      "flagged": 0,
+      "near": {
+        "steps": 64,
+        "runs": 47,
+        "moved": 37,
+        "held": 27
+      },
+      "no_damage": 29,
+      "flags": {},
+      "max_wall": 17,
+      "max_dominant": 0.6171171171171171,
+      "hits": 52,
+      "stop_hits": 19,
+      "long_steps": 8245,
+      "stops": 28223,
+      "changes": 11231,
+      "moves": 28358,
+      "blocked": 15,
+      "idle": 496,
+      "blocked_hits": 0,
+      "risk": {
+        "steps": 1077,
+        "runs": 770,
+        "held": 317,
+        "moved": 760
+      },
+      "late": {
+        "steps": 10351,
+        "runs": 2113,
+        "held": 8245,
+        "moved": 2106
+      },
+      "heldout": {
+        "exact": 2800,
+        "n": 4367,
+        "starts": {
+          "n": 235,
+          "stop": 201,
+          "exact": 16
+        },
+        "holds": {
+          "n": 979,
+          "stop": 934,
+          "exact": 934
+        },
+        "brakes": {
+          "n": 234,
+          "stop": 87,
+          "exact": 87
+        },
+        "maintain": {
+          "n": 2635,
+          "stop": 641,
+          "exact": 1727
+        },
+        "risk_starts": {
+          "n": 31,
+          "stop": 10,
+          "exact": 10,
+          "feasible": 21
+        },
+        "risk_holds": {
+          "n": 24,
+          "stop": 6,
+          "exact": 6,
+          "feasible": 18
+        }
+      }
+    },
+    "128": {
+      "episodes": 64,
+      "full": 64,
+      "steps": 57132,
+      "damage": 20.5,
+      "long_hits": 15,
+      "max_dt": 200.0,
+      "flagged": 8,
+      "near": {
+        "steps": 103,
+        "runs": 77,
+        "moved": 62,
+        "held": 41
+      },
+      "no_damage": 36,
+      "flags": {
+        "stuck": 5,
+        "long_hits": 2,
+        "wall_peak": 2
+      },
+      "max_wall": 21,
+      "max_dominant": 0.6960893854748603,
+      "hits": 41,
+      "stop_hits": 22,
+      "long_steps": 11676,
+      "stops": 36641,
+      "changes": 12464,
+      "moves": 20491,
+      "blocked": 32,
+      "idle": 1577,
+      "blocked_hits": 1,
+      "risk": {
+        "steps": 1945,
+        "runs": 1326,
+        "held": 633,
+        "moved": 1312
+      },
+      "late": {
+        "steps": 14450,
+        "runs": 2790,
+        "held": 11676,
+        "moved": 2774
+      },
+      "heldout": {
+        "exact": 2526,
+        "n": 4367,
+        "starts": {
+          "n": 235,
+          "stop": 207,
+          "exact": 13
+        },
+        "holds": {
+          "n": 979,
+          "stop": 944,
+          "exact": 944
+        },
+        "brakes": {
+          "n": 234,
+          "stop": 118,
+          "exact": 118
+        },
+        "maintain": {
+          "n": 2635,
+          "stop": 1053,
+          "exact": 1427
+        },
+        "risk_starts": {
+          "n": 31,
+          "stop": 12,
+          "exact": 9,
+          "feasible": 19
+        },
+        "risk_holds": {
+          "n": 24,
+          "stop": 9,
+          "exact": 9,
+          "feasible": 15
+        }
+      }
+    },
+    "192": {
+      "episodes": 64,
+      "full": 64,
+      "steps": 57229,
+      "damage": 26.0,
+      "long_hits": 17,
+      "max_dt": 160.0,
+      "flagged": 15,
+      "near": {
+        "steps": 237,
+        "runs": 189,
+        "moved": 173,
+        "held": 64
+      },
+      "no_damage": 33,
+      "flags": {
+        "long_hits": 3,
+        "stuck": 10,
+        "wall_peak": 8
+      },
+      "max_wall": 25,
+      "max_dominant": 0.7427293064876958,
+      "hits": 52,
+      "stop_hits": 21,
+      "long_steps": 14040,
+      "stops": 38631,
+      "changes": 11934,
+      "moves": 18598,
+      "blocked": 41,
+      "idle": 2939,
+      "blocked_hits": 2,
+      "risk": {
+        "steps": 3130,
+        "runs": 1628,
+        "held": 1520,
+        "moved": 1610
+      },
+      "late": {
+        "steps": 16944,
+        "runs": 2919,
+        "held": 14040,
+        "moved": 2904
+      },
+      "heldout": {
+        "exact": 2415,
+        "n": 4367,
+        "starts": {
+          "n": 235,
+          "stop": 209,
+          "exact": 11
+        },
+        "holds": {
+          "n": 979,
+          "stop": 946,
+          "exact": 946
+        },
+        "brakes": {
+          "n": 234,
+          "stop": 137,
+          "exact": 137
+        },
+        "maintain": {
+          "n": 2635,
+          "stop": 1234,
+          "exact": 1300
+        },
+        "risk_starts": {
+          "n": 31,
+          "stop": 13,
+          "exact": 8,
+          "feasible": 18
+        },
+        "risk_holds": {
+          "n": 24,
+          "stop": 9,
+          "exact": 9,
+          "feasible": 15
+        }
+      }
+    },
+    "256": {
+      "episodes": 64,
+      "full": 64,
+      "steps": 57246,
+      "damage": 16.0,
+      "long_hits": 8,
+      "max_dt": 170.0,
+      "flagged": 10,
+      "near": {
+        "steps": 221,
+        "runs": 196,
+        "moved": 189,
+        "held": 32
+      },
+      "no_damage": 41,
+      "flags": {
+        "stuck": 8,
+        "wall_peak": 2
+      },
+      "max_wall": 23,
+      "max_dominant": 0.7279821627647715,
+      "hits": 32,
+      "stop_hits": 12,
+      "long_steps": 14348,
+      "stops": 39024,
+      "changes": 11859,
+      "moves": 18222,
+      "blocked": 33,
+      "idle": 2691,
+      "blocked_hits": 2,
+      "risk": {
+        "steps": 3270,
+        "runs": 1666,
+        "held": 1612,
+        "moved": 1658
+      },
+      "late": {
+        "steps": 17307,
+        "runs": 2979,
+        "held": 14348,
+        "moved": 2959
+      },
+      "heldout": {
+        "exact": 2635,
+        "n": 4367,
+        "starts": {
+          "n": 235,
+          "stop": 209,
+          "exact": 12
+        },
+        "holds": {
+          "n": 979,
+          "stop": 947,
+          "exact": 947
+        },
+        "brakes": {
+          "n": 234,
+          "stop": 107,
+          "exact": 107
+        },
+        "maintain": {
+          "n": 2635,
+          "stop": 959,
+          "exact": 1548
+        },
+        "risk_starts": {
+          "n": 31,
+          "stop": 13,
+          "exact": 9,
+          "feasible": 18
+        },
+        "risk_holds": {
+          "n": 24,
+          "stop": 9,
+          "exact": 9,
+          "feasible": 15
+        }
+      }
+    },
+    "320": {
+      "episodes": 64,
+      "full": 64,
+      "steps": 57322,
+      "damage": 12.0,
+      "long_hits": 5,
+      "max_dt": 170.0,
+      "flagged": 6,
+      "near": {
+        "steps": 105,
+        "runs": 92,
+        "moved": 87,
+        "held": 18
+      },
+      "no_damage": 50,
+      "flags": {
+        "stuck": 6
+      },
+      "max_wall": 20,
+      "max_dominant": 0.6984304932735426,
+      "hits": 24,
+      "stop_hits": 9,
+      "long_steps": 12613,
+      "stops": 36644,
+      "changes": 12252,
+      "moves": 20678,
+      "blocked": 31,
+      "idle": 2088,
+      "blocked_hits": 0,
+      "risk": {
+        "steps": 2410,
+        "runs": 1409,
+        "held": 1010,
+        "moved": 1400
+      },
+      "late": {
+        "steps": 15348,
+        "runs": 2756,
+        "held": 12613,
+        "moved": 2735
+      },
+      "heldout": {
+        "exact": 2740,
+        "n": 4367,
+        "starts": {
+          "n": 235,
+          "stop": 190,
+          "exact": 21
+        },
+        "holds": {
+          "n": 979,
+          "stop": 919,
+          "exact": 919
+        },
+        "brakes": {
+          "n": 234,
+          "stop": 86,
+          "exact": 86
+        },
+        "maintain": {
+          "n": 2635,
+          "stop": 709,
+          "exact": 1671
+        },
+        "risk_starts": {
+          "n": 31,
+          "stop": 6,
+          "exact": 13,
+          "feasible": 25
+        },
+        "risk_holds": {
+          "n": 24,
+          "stop": 3,
+          "exact": 3,
+          "feasible": 21
+        }
+      }
+    },
+    "384": {
+      "episodes": 64,
+      "full": 64,
+      "steps": 57361,
+      "damage": 3.5,
+      "long_hits": 0,
+      "max_dt": 200.0,
+      "flagged": 0,
+      "near": {
+        "steps": 4,
+        "runs": 4,
+        "moved": 4,
+        "held": 0
+      },
+      "no_damage": 58,
+      "flags": {},
+      "max_wall": 17,
+      "max_dominant": 0.6216517857142857,
+      "hits": 7,
+      "stop_hits": 1,
+      "long_steps": 7973,
+      "stops": 30578,
+      "changes": 14195,
+      "moves": 26783,
+      "blocked": 11,
+      "idle": 425,
+      "blocked_hits": 1,
+      "risk": {
+        "steps": 856,
+        "runs": 700,
+        "held": 156,
+        "moved": 700
+      },
+      "late": {
+        "steps": 10078,
+        "runs": 2114,
+        "held": 7973,
+        "moved": 2105
+      },
+      "heldout": {
+        "exact": 2601,
+        "n": 4367,
+        "starts": {
+          "n": 235,
+          "stop": 151,
+          "exact": 34
+        },
+        "holds": {
+          "n": 979,
+          "stop": 800,
+          "exact": 800
+        },
+        "brakes": {
+          "n": 234,
+          "stop": 62,
+          "exact": 62
+        },
+        "maintain": {
+          "n": 2635,
+          "stop": 510,
+          "exact": 1644
+        },
+        "risk_starts": {
+          "n": 31,
+          "stop": 0,
+          "exact": 16,
+          "feasible": 31
+        },
+        "risk_holds": {
+          "n": 24,
+          "stop": 1,
+          "exact": 1,
+          "feasible": 23
+        }
+      }
+    },
+    "448": {
+      "episodes": 64,
+      "full": 64,
+      "steps": 57360,
+      "damage": 3.5,
+      "long_hits": 0,
+      "max_dt": 200.0,
+      "flagged": 0,
+      "near": {
+        "steps": 1,
+        "runs": 1,
+        "moved": 1,
+        "held": 0
+      },
+      "no_damage": 57,
+      "flags": {},
+      "max_wall": 7,
+      "max_dominant": 0.5128491620111731,
+      "hits": 7,
+      "stop_hits": 0,
+      "long_steps": 2436,
+      "stops": 21007,
+      "changes": 20289,
+      "moves": 36353,
+      "blocked": 0,
+      "idle": 38,
+      "blocked_hits": 0,
+      "risk": {
+        "steps": 153,
+        "runs": 145,
+        "held": 8,
+        "moved": 145
+      },
+      "late": {
+        "steps": 3414,
+        "runs": 978,
+        "held": 2436,
+        "moved": 978
+      },
+      "heldout": {
+        "exact": 2270,
+        "n": 4367,
+        "starts": {
+          "n": 235,
+          "stop": 89,
+          "exact": 50
+        },
+        "holds": {
+          "n": 979,
+          "stop": 549,
+          "exact": 549
+        },
+        "brakes": {
+          "n": 234,
+          "stop": 53,
+          "exact": 53
+        },
+        "maintain": {
+          "n": 2635,
+          "stop": 456,
+          "exact": 1538
+        },
+        "risk_starts": {
+          "n": 31,
+          "stop": 0,
+          "exact": 15,
+          "feasible": 31
+        },
+        "risk_holds": {
+          "n": 24,
+          "stop": 1,
+          "exact": 1,
+          "feasible": 23
+        }
+      }
+    },
+    "512": {
+      "episodes": 64,
+      "full": 64,
+      "steps": 57295,
+      "damage": 1.0,
+      "long_hits": 0,
+      "max_dt": 180.0,
+      "flagged": 0,
+      "near": {
+        "steps": 0,
+        "runs": 0,
+        "moved": 0,
+        "held": 0
+      },
+      "no_damage": 62,
+      "flags": {},
+      "max_wall": 0,
+      "max_dominant": 0.394413407821229,
+      "hits": 2,
+      "stop_hits": 0,
+      "long_steps": 855,
+      "stops": 17719,
+      "changes": 26904,
+      "moves": 39576,
+      "blocked": 0,
+      "idle": 0,
+      "blocked_hits": 0,
+      "risk": {
+        "steps": 87,
+        "runs": 82,
+        "held": 5,
+        "moved": 82
+      },
+      "late": {
+        "steps": 1278,
+        "runs": 426,
+        "held": 855,
+        "moved": 423
+      },
+      "heldout": {
+        "exact": 2162,
+        "n": 4367,
+        "starts": {
+          "n": 235,
+          "stop": 76,
+          "exact": 57
+        },
+        "holds": {
+          "n": 979,
+          "stop": 483,
+          "exact": 483
+        },
+        "brakes": {
+          "n": 234,
+          "stop": 55,
+          "exact": 55
+        },
+        "maintain": {
+          "n": 2635,
+          "stop": 466,
+          "exact": 1482
+        },
+        "risk_starts": {
+          "n": 31,
+          "stop": 0,
+          "exact": 15,
+          "feasible": 31
+        },
+        "risk_holds": {
+          "n": 24,
+          "stop": 1,
+          "exact": 1,
+          "feasible": 23
+        }
+      }
+    }
+  }
+}

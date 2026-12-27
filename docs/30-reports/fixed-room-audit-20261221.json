@@ -1,0 +1,201 @@
+{
+  "human": {
+    "episodes": 15,
+    "median_dt": 0.067,
+    "effective_fraction": 0.77751,
+    "switches_per_s": 3.0547,
+    "steps": 12976,
+    "pairs": 12961,
+    "switches": 2747,
+    "time_saturated": 12961,
+    "velocity_same": 12440,
+    "velocity_next": 9856,
+    "velocity_next_on_switch": 52,
+    "eta_alerts": 5936,
+    "alert_without_intersection": 4274,
+    "missed_intersection": 6
+  },
+  "rule": {
+    "episodes": 20,
+    "median_dt": 0.081,
+    "effective_fraction": 0.3115,
+    "switches_per_s": 8.7342,
+    "steps": 14352,
+    "pairs": 14332,
+    "switches": 10473,
+    "time_saturated": 14332,
+    "same_match": 3859,
+    "next_match": 14332,
+    "eta_alerts": 11378,
+    "alert_without_intersection": 9390,
+    "missed_intersection": 3
+  },
+  "ppo": {
+    "det": {
+      "median_s": 17.455,
+      "deaths": 9,
+      "pairs": 45,
+      "reward_inversions": 6,
+      "largest_gap": [
+        [
+          5,
+          13.13,
+          -4.2247,
+          2.5
+        ],
+        [
+          13,
+          15.47,
+          -4.5772,
+          2.5
+        ]
+      ]
+    },
+    "sampled": {
+      "median_s": 21.235,
+      "deaths": 10,
+      "pairs": 45,
+      "reward_inversions": 7,
+      "largest_gap": [
+        [
+          6,
+          19.17,
+          -2.1524,
+          2.5
+        ],
+        [
+          18,
+          20.49,
+          -2.4314,
+          2.5
+        ]
+      ]
+    }
+  },
+  "adr081_threat_obs_v4": {
+    "det": {
+      "median_s": 37.4195,
+      "deaths": 10,
+      "pairs": 45,
+      "reward_inversions": 4,
+      "largest_gap": [
+        [
+          13,
+          36.329,
+          6.1878,
+          2.5
+        ],
+        [
+          7,
+          38.011,
+          5.4951,
+          2.5
+        ]
+      ]
+    },
+    "sampled": {
+      "median_s": 25.0355,
+      "deaths": 10,
+      "pairs": 45,
+      "reward_inversions": 2,
+      "largest_gap": [
+        [
+          10,
+          24.213,
+          -0.3302,
+          2.5
+        ],
+        [
+          12,
+          25.858,
+          -0.9909,
+          2.5
+        ]
+      ]
+    },
+    "bot_steps": 14352,
+    "relabeled": 13574
+  },
+  "adr082_enemy_threat_obs_v41": {
+    "det": {
+      "median_s": 35.561,
+      "deaths": 10,
+      "pairs": 45,
+      "reward_inversions": 3,
+      "largest_gap": [
+        [
+          13,
+          27.246,
+          -0.4873,
+          2.5
+        ],
+        [
+          15,
+          29.091,
+          -0.5516,
+          2.5
+        ]
+      ]
+    },
+    "sampled": {
+      "median_s": 30.1025,
+      "deaths": 10,
+      "pairs": 45,
+      "reward_inversions": 4,
+      "largest_gap": [
+        [
+          2,
+          29.791,
+          0.6019,
+          2.5
+        ],
+        [
+          10,
+          31.54,
+          0.1206,
+          2.5
+        ]
+      ]
+    },
+    "bot_steps": 14352,
+    "relabeled": 13574
+  },
+  "policies": {
+    "adr081_threat_obs_v4": {
+      "human": {
+        "pairs": 12856,
+        "same_match": 524,
+        "next_match": 626,
+        "changes": 2728,
+        "repeat_on_change": 83,
+        "next_on_change": 185
+      },
+      "rule": {
+        "pairs": 14192,
+        "same_match": 9775,
+        "next_match": 3639,
+        "changes": 10404,
+        "repeat_on_change": 6941,
+        "next_on_change": 805
+      }
+    },
+    "adr082_enemy_threat_obs_v41": {
+      "human": {
+        "pairs": 12856,
+        "same_match": 469,
+        "next_match": 542,
+        "changes": 2728,
+        "repeat_on_change": 71,
+        "next_on_change": 144
+      },
+      "rule": {
+        "pairs": 14192,
+        "same_match": 10099,
+        "next_match": 3687,
+        "changes": 10404,
+        "repeat_on_change": 7174,
+        "next_on_change": 762
+      }
+    }
+  }
+}

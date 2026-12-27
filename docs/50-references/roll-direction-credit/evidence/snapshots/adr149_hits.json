@@ -1,0 +1,542 @@
+{
+  "due": {
+    "train01": [
+      {
+        "i": 30,
+        "delta": 8,
+        "start": 22,
+        "id": 2,
+        "vulnerable": true,
+        "threats": 0,
+        "crossed": false,
+        "matched": false,
+        "contact": false
+      },
+      {
+        "i": 367,
+        "delta": 8,
+        "start": 359,
+        "id": 22,
+        "vulnerable": true,
+        "threats": 0,
+        "crossed": false,
+        "matched": false,
+        "contact": false
+      },
+      {
+        "i": 801,
+        "delta": 6,
+        "start": 795,
+        "id": 43,
+        "vulnerable": true,
+        "threats": 0,
+        "crossed": false,
+        "matched": false,
+        "contact": false
+      }
+    ],
+    "train02": [
+      {
+        "i": 610,
+        "delta": 8,
+        "start": 602,
+        "id": 31,
+        "vulnerable": true,
+        "threats": 1,
+        "crossed": false,
+        "matched": false,
+        "contact": false
+      },
+      {
+        "i": 1383,
+        "delta": 5,
+        "start": 1378,
+        "id": 65,
+        "vulnerable": true,
+        "threats": 0,
+        "crossed": false,
+        "matched": false,
+        "contact": true
+      },
+      {
+        "i": 1875,
+        "delta": 7,
+        "start": 1868,
+        "id": 83,
+        "vulnerable": true,
+        "threats": 0,
+        "crossed": false,
+        "matched": false,
+        "contact": false
+      },
+      {
+        "i": 2221,
+        "delta": 5,
+        "start": 2216,
+        "id": 97,
+        "vulnerable": true,
+        "threats": 1,
+        "crossed": false,
+        "matched": false,
+        "contact": false
+      }
+    ],
+    "train03": [
+      {
+        "i": 544,
+        "delta": 5,
+        "start": 539,
+        "id": 30,
+        "vulnerable": true,
+        "threats": 0,
+        "crossed": false,
+        "matched": false,
+        "contact": false
+      },
+      {
+        "i": 1763,
+        "delta": 6,
+        "start": 1757,
+        "id": 103,
+        "vulnerable": true,
+        "threats": 0,
+        "crossed": true,
+        "matched": false,
+        "contact": false
+      },
+      {
+        "i": 2634,
+        "delta": 5,
+        "start": 2629,
+        "id": 147,
+        "vulnerable": true,
+        "threats": 0,
+        "crossed": false,
+        "matched": false,
+        "contact": true
+      }
+    ],
+    "train04": [
+      {
+        "i": 339,
+        "delta": 9,
+        "start": 330,
+        "id": 19,
+        "vulnerable": true,
+        "threats": 1,
+        "crossed": false,
+        "matched": false,
+        "contact": false
+      },
+      {
+        "i": 1588,
+        "delta": 0,
+        "start": 1588,
+        "id": 83,
+        "vulnerable": false,
+        "threats": 2,
+        "crossed": false,
+        "matched": false,
+        "contact": false
+      },
+      {
+        "i": 1791,
+        "delta": 9,
+        "start": 1782,
+        "id": 90,
+        "vulnerable": true,
+        "threats": 0,
+        "crossed": false,
+        "matched": false,
+        "contact": false
+      }
+    ],
+    "train05": [
+      {
+        "i": 710,
+        "delta": 6,
+        "start": 704,
+        "id": 41,
+        "vulnerable": true,
+        "threats": 0,
+        "crossed": false,
+        "matched": false,
+        "contact": false
+      },
+      {
+        "i": 1646,
+        "delta": 9,
+        "start": 1637,
+        "id": 89,
+        "vulnerable": true,
+        "threats": 0,
+        "crossed": false,
+        "matched": false,
+        "contact": false
+      },
+      {
+        "i": 1697,
+        "delta": 9,
+        "start": 1688,
+        "id": 93,
+        "vulnerable": true,
+        "threats": 1,
+        "crossed": true,
+        "matched": true,
+        "contact": false
+      }
+    ],
+    "train06": [
+      {
+        "i": 252,
+        "delta": 7,
+        "start": 245,
+        "id": 14,
+        "vulnerable": true,
+        "threats": 0,
+        "crossed": false,
+        "matched": false,
+        "contact": true
+      },
+      {
+        "i": 873,
+        "delta": 6,
+        "start": 867,
+        "id": 53,
+        "vulnerable": true,
+        "threats": 5,
+        "crossed": true,
+        "matched": false,
+        "contact": false
+      }
+    ],
+    "det1": [],
+    "sample1": [
+      {
+        "i": 996,
+        "delta": 6,
+        "start": 990,
+        "id": 65,
+        "vulnerable": true,
+        "threats": 1,
+        "crossed": false,
+        "matched": false,
+        "contact": false
+      },
+      {
+        "i": 2096,
+        "delta": 9,
+        "start": 2087,
+        "id": 131,
+        "vulnerable": true,
+        "threats": 0,
+        "crossed": false,
+        "matched": false,
+        "contact": false
+      }
+    ]
+  },
+  "launch": {
+    "train01": [
+      {
+        "i": 30,
+        "delta": 8,
+        "start": 22,
+        "id": 2,
+        "vulnerable": true,
+        "threats": 0,
+        "crossed": false,
+        "matched": false,
+        "contact": false
+      },
+      {
+        "i": 880,
+        "delta": 10,
+        "start": 870,
+        "id": 47,
+        "vulnerable": true,
+        "threats": 1,
+        "crossed": false,
+        "matched": false,
+        "contact": false
+      }
+    ],
+    "train02": [
+      {
+        "i": 2308,
+        "delta": 8,
+        "start": 2300,
+        "id": 101,
+        "vulnerable": true,
+        "threats": 0,
+        "crossed": false,
+        "matched": false,
+        "contact": false
+      },
+      {
+        "i": 2537,
+        "delta": 8,
+        "start": 2529,
+        "id": 115,
+        "vulnerable": true,
+        "threats": 0,
+        "crossed": false,
+        "matched": false,
+        "contact": false
+      }
+    ],
+    "train03": [
+      {
+        "i": 1211,
+        "delta": 5,
+        "start": 1206,
+        "id": 63,
+        "vulnerable": true,
+        "threats": 0,
+        "crossed": false,
+        "matched": false,
+        "contact": true
+      },
+      {
+        "i": 1799,
+        "delta": 7,
+        "start": 1792,
+        "id": 94,
+        "vulnerable": true,
+        "threats": 0,
+        "crossed": false,
+        "matched": false,
+        "contact": false
+      },
+      {
+        "i": 2410,
+        "delta": 6,
+        "start": 2404,
+        "id": 122,
+        "vulnerable": true,
+        "threats": 0,
+        "crossed": true,
+        "matched": false,
+        "contact": false
+      }
+    ],
+    "train04": [
+      {
+        "i": 634,
+        "delta": 9,
+        "start": 625,
+        "id": 38,
+        "vulnerable": true,
+        "threats": 0,
+        "crossed": false,
+        "matched": false,
+        "contact": false
+      },
+      {
+        "i": 1029,
+        "delta": 5,
+        "start": 1024,
+        "id": 63,
+        "vulnerable": true,
+        "threats": 0,
+        "crossed": false,
+        "matched": false,
+        "contact": false
+      },
+      {
+        "i": 1605,
+        "delta": 9,
+        "start": 1596,
+        "id": 90,
+        "vulnerable": true,
+        "threats": 0,
+        "crossed": false,
+        "matched": false,
+        "contact": true
+      },
+      {
+        "i": 2427,
+        "delta": 9,
+        "start": 2418,
+        "id": 127,
+        "vulnerable": true,
+        "threats": 0,
+        "crossed": false,
+        "matched": false,
+        "contact": false
+      }
+    ],
+    "train05": [
+      {
+        "i": 825,
+        "delta": 9,
+        "start": 816,
+        "id": 46,
+        "vulnerable": true,
+        "threats": 1,
+        "crossed": true,
+        "matched": false,
+        "contact": false
+      },
+      {
+        "i": 860,
+        "delta": 9,
+        "start": 851,
+        "id": 49,
+        "vulnerable": true,
+        "threats": 2,
+        "crossed": false,
+        "matched": false,
+        "contact": false
+      },
+      {
+        "i": 985,
+        "delta": 7,
+        "start": 978,
+        "id": 57,
+        "vulnerable": true,
+        "threats": 0,
+        "crossed": false,
+        "matched": false,
+        "contact": false
+      }
+    ],
+    "train06": [
+      {
+        "i": 248,
+        "delta": 9,
+        "start": 239,
+        "id": 15,
+        "vulnerable": true,
+        "threats": 0,
+        "crossed": false,
+        "matched": false,
+        "contact": false
+      },
+      {
+        "i": 285,
+        "delta": 6,
+        "start": 279,
+        "id": 18,
+        "vulnerable": true,
+        "threats": 6,
+        "crossed": true,
+        "matched": true,
+        "contact": false
+      },
+      {
+        "i": 879,
+        "delta": 8,
+        "start": 871,
+        "id": 54,
+        "vulnerable": true,
+        "threats": 0,
+        "crossed": false,
+        "matched": false,
+        "contact": false
+      },
+      {
+        "i": 898,
+        "delta": 10,
+        "start": 888,
+        "id": 55,
+        "vulnerable": false,
+        "threats": 0,
+        "crossed": false,
+        "matched": false,
+        "contact": false
+      },
+      {
+        "i": 1008,
+        "delta": 10,
+        "start": 998,
+        "id": 61,
+        "vulnerable": true,
+        "threats": 0,
+        "crossed": false,
+        "matched": false,
+        "contact": false
+      },
+      {
+        "i": 1534,
+        "delta": 5,
+        "start": 1529,
+        "id": 83,
+        "vulnerable": true,
+        "threats": 0,
+        "crossed": true,
+        "matched": false,
+        "contact": true
+      }
+    ],
+    "det1": [],
+    "sample1": [
+      {
+        "i": 89,
+        "delta": 5,
+        "start": 84,
+        "id": 6,
+        "vulnerable": true,
+        "threats": 1,
+        "crossed": false,
+        "matched": false,
+        "contact": true
+      },
+      {
+        "i": 151,
+        "delta": 6,
+        "start": 145,
+        "id": 10,
+        "vulnerable": true,
+        "threats": 0,
+        "crossed": true,
+        "matched": false,
+        "contact": false
+      },
+      {
+        "i": 174,
+        "delta": 7,
+        "start": 167,
+        "id": 12,
+        "vulnerable": true,
+        "threats": 0,
+        "crossed": false,
+        "matched": false,
+        "contact": false
+      },
+      {
+        "i": 615,
+        "delta": 7,
+        "start": 608,
+        "id": 41,
+        "vulnerable": true,
+        "threats": 0,
+        "crossed": false,
+        "matched": false,
+        "contact": false
+      },
+      {
+        "i": 767,
+        "delta": 0,
+        "start": 767,
+        "id": 50,
+        "vulnerable": false,
+        "threats": 3,
+        "crossed": false,
+        "matched": false,
+        "contact": false
+      },
+      {
+        "i": 908,
+        "delta": 9,
+        "start": 899,
+        "id": 59,
+        "vulnerable": true,
+        "threats": 0,
+        "crossed": false,
+        "matched": false,
+        "contact": false
+      }
+    ]
+  }
+}

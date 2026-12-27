@@ -1,0 +1,2922 @@
+{
+  "training": {
+    "frames": {
+      "n": 39,
+      "immediate": 10,
+      "unique_hits_six": 10,
+      "delayed": 2,
+      "held_six": 27,
+      "stationary_six": 10,
+      "first_steps_differ": 29,
+      "three": {
+        "hit_before_start": 26,
+        "held_unhurt": 3,
+        "started_unhurt": 9,
+        "hit_after_start": 1
+      },
+      "six": {
+        "hit_before_start": 27,
+        "held_unhurt": 2,
+        "started_unhurt": 9,
+        "hit_after_start": 1
+      }
+    },
+    "initial_holds": {
+      "n": 29,
+      "immediate": 0,
+      "unique_hits_six": 9,
+      "delayed": 2,
+      "held_six": 27,
+      "stationary_six": 10,
+      "first_steps_differ": 29,
+      "three": {
+        "hit_before_start": 26,
+        "held_unhurt": 3
+      },
+      "six": {
+        "hit_before_start": 27,
+        "held_unhurt": 2
+      }
+    },
+    "opening": {
+      "n": 27,
+      "immediate": 1,
+      "unique_hits_six": 8,
+      "delayed": 0,
+      "held_six": 26,
+      "stationary_six": 10,
+      "first_steps_differ": 26,
+      "three": {
+        "hit_before_start": 23,
+        "held_unhurt": 3,
+        "started_unhurt": 1
+      },
+      "six": {
+        "hit_before_start": 24,
+        "held_unhurt": 2,
+        "started_unhurt": 1
+      }
+    },
+    "active": {
+      "n": 12,
+      "immediate": 9,
+      "unique_hits_six": 2,
+      "delayed": 2,
+      "held_six": 1,
+      "stationary_six": 0,
+      "first_steps_differ": 3,
+      "three": {
+        "hit_before_start": 3,
+        "started_unhurt": 8,
+        "hit_after_start": 1
+      },
+      "six": {
+        "hit_before_start": 3,
+        "started_unhurt": 8,
+        "hit_after_start": 1
+      }
+    },
+    "runs": {
+      "n": 12,
+      "immediate": 9,
+      "unique_hits_six": 4,
+      "delayed": 0,
+      "held_six": 3,
+      "stationary_six": 0,
+      "first_steps_differ": 3,
+      "three": {
+        "hit_before_start": 3,
+        "started_unhurt": 8,
+        "hit_after_start": 1
+      },
+      "six": {
+        "hit_before_start": 3,
+        "started_unhurt": 8,
+        "hit_after_start": 1
+      }
+    },
+    "windows": {
+      "n": 20,
+      "immediate": 10,
+      "unique_hits_six": 10,
+      "delayed": 0,
+      "held_six": 10,
+      "stationary_six": 5,
+      "first_steps_differ": 10,
+      "three": {
+        "hit_before_start": 9,
+        "held_unhurt": 1,
+        "started_unhurt": 9,
+        "hit_after_start": 1
+      },
+      "six": {
+        "hit_before_start": 9,
+        "held_unhurt": 1,
+        "started_unhurt": 9,
+        "hit_after_start": 1
+      }
+    }
+  },
+  "heldout": {
+    "frames": {
+      "n": 2,
+      "immediate": 2,
+      "unique_hits_six": 2,
+      "delayed": 0,
+      "held_six": 0,
+      "stationary_six": 0,
+      "first_steps_differ": 0,
+      "three": {
+        "hit_after_start": 2
+      },
+      "six": {
+        "hit_after_start": 2
+      }
+    },
+    "initial_holds": {
+      "n": 0,
+      "immediate": 0,
+      "unique_hits_six": 0,
+      "delayed": 0,
+      "held_six": 0,
+      "stationary_six": 0,
+      "first_steps_differ": 0,
+      "three": {},
+      "six": {}
+    },
+    "opening": {
+      "n": 0,
+      "immediate": 0,
+      "unique_hits_six": 0,
+      "delayed": 0,
+      "held_six": 0,
+      "stationary_six": 0,
+      "first_steps_differ": 0,
+      "three": {},
+      "six": {}
+    },
+    "active": {
+      "n": 2,
+      "immediate": 2,
+      "unique_hits_six": 2,
+      "delayed": 0,
+      "held_six": 0,
+      "stationary_six": 0,
+      "first_steps_differ": 0,
+      "three": {
+        "hit_after_start": 2
+      },
+      "six": {
+        "hit_after_start": 2
+      }
+    },
+    "runs": {
+      "n": 2,
+      "immediate": 2,
+      "unique_hits_six": 2,
+      "delayed": 0,
+      "held_six": 0,
+      "stationary_six": 0,
+      "first_steps_differ": 0,
+      "three": {
+        "hit_after_start": 2
+      },
+      "six": {
+        "hit_after_start": 2
+      }
+    },
+    "windows": {
+      "n": 2,
+      "immediate": 2,
+      "unique_hits_six": 2,
+      "delayed": 0,
+      "held_six": 0,
+      "stationary_six": 0,
+      "first_steps_differ": 0,
+      "three": {
+        "hit_after_start": 2
+      },
+      "six": {
+        "hit_after_start": 2
+      }
+    }
+  },
+  "batches": [
+    {
+      "session": "20261218_095755_602130",
+      "games": [
+        {
+          "episode": 1,
+          "pairs": 856,
+          "prior_six": 131,
+          "initial_stops": 84,
+          "first_input_ms": 5845,
+          "initial_loss": 1.5,
+          "hits": 4,
+          "alerts": [
+            {
+              "seq": 885,
+              "prior": 22,
+              "start": 864,
+              "opening": true,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                2,
+                3,
+                4,
+                5,
+                6,
+                7
+              ],
+              "command": 63,
+              "displacement": 6,
+              "hit": 3,
+              "command_ms": 4390,
+              "displacement_ms": 423,
+              "hit_ms": 212,
+              "trace": [
+                {
+                  "ms": 73,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 145,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 212,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.5
+                },
+                {
+                  "ms": 283,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 350,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 423,
+                  "move": 0,
+                  "distance": 0.062,
+                  "loss": 0.0
+                }
+              ],
+              "first_in_run": true,
+              "first_in_window": true
+            },
+            {
+              "seq": 886,
+              "prior": 23,
+              "start": 864,
+              "opening": true,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                2,
+                3,
+                4,
+                5,
+                6
+              ],
+              "command": 62,
+              "displacement": 5,
+              "hit": 2,
+              "command_ms": 4317,
+              "displacement_ms": 350,
+              "hit_ms": 139,
+              "trace": [
+                {
+                  "ms": 72,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 139,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.5
+                },
+                {
+                  "ms": 210,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 277,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 350,
+                  "move": 0,
+                  "distance": 0.062,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 417,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                }
+              ],
+              "first_in_run": false,
+              "first_in_window": false
+            },
+            {
+              "seq": 887,
+              "prior": 24,
+              "start": 864,
+              "opening": true,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                3,
+                4,
+                5
+              ],
+              "command": 61,
+              "displacement": 4,
+              "hit": 1,
+              "command_ms": 4245,
+              "displacement_ms": 278,
+              "hit_ms": 67,
+              "trace": [
+                {
+                  "ms": 67,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.5
+                },
+                {
+                  "ms": 138,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 205,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 278,
+                  "move": 0,
+                  "distance": 0.062,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 345,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 411,
+                  "move": 0,
+                  "distance": 0.063,
+                  "loss": 0.0
+                }
+              ],
+              "first_in_run": false,
+              "first_in_window": false
+            },
+            {
+              "seq": 902,
+              "prior": 39,
+              "start": 864,
+              "opening": true,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                3,
+                4,
+                5,
+                6,
+                7,
+                8
+              ],
+              "command": 46,
+              "displacement": 9,
+              "hit": 8,
+              "command_ms": 3201,
+              "displacement_ms": 623,
+              "hit_ms": 551,
+              "trace": [
+                {
+                  "ms": 67,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 134,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 206,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 272,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 345,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 417,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                }
+              ],
+              "first_in_run": false,
+              "first_in_window": true
+            },
+            {
+              "seq": 903,
+              "prior": 40,
+              "start": 864,
+              "opening": true,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                4,
+                5,
+                6,
+                7,
+                8
+              ],
+              "command": 45,
+              "displacement": 8,
+              "hit": 7,
+              "command_ms": 3134,
+              "displacement_ms": 556,
+              "hit_ms": 484,
+              "trace": [
+                {
+                  "ms": 67,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 139,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 205,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 278,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 350,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 417,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                }
+              ],
+              "first_in_run": false,
+              "first_in_window": false
+            },
+            {
+              "seq": 904,
+              "prior": 41,
+              "start": 864,
+              "opening": true,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                6,
+                7,
+                8
+              ],
+              "command": 44,
+              "displacement": 7,
+              "hit": 6,
+              "command_ms": 3067,
+              "displacement_ms": 489,
+              "hit_ms": 417,
+              "trace": [
+                {
+                  "ms": 72,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 138,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 211,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 283,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 350,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 417,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.5
+                }
+              ],
+              "first_in_run": false,
+              "first_in_window": false
+            },
+            {
+              "seq": 907,
+              "prior": 44,
+              "start": 864,
+              "opening": true,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                3,
+                4,
+                5,
+                6,
+                7,
+                8
+              ],
+              "command": 41,
+              "displacement": 4,
+              "hit": 3,
+              "command_ms": 2856,
+              "displacement_ms": 278,
+              "hit_ms": 206,
+              "trace": [
+                {
+                  "ms": 72,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 139,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 206,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.5
+                },
+                {
+                  "ms": 278,
+                  "move": 0,
+                  "distance": 0.063,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 350,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 422,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                }
+              ],
+              "first_in_run": false,
+              "first_in_window": true
+            },
+            {
+              "seq": 908,
+              "prior": 45,
+              "start": 864,
+              "opening": true,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                3,
+                4,
+                5,
+                6,
+                7,
+                8
+              ],
+              "command": 40,
+              "displacement": 3,
+              "hit": 2,
+              "command_ms": 2784,
+              "displacement_ms": 206,
+              "hit_ms": 134,
+              "trace": [
+                {
+                  "ms": 67,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 134,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.5
+                },
+                {
+                  "ms": 206,
+                  "move": 0,
+                  "distance": 0.063,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 278,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 350,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 417,
+                  "move": 0,
+                  "distance": 0.063,
+                  "loss": 0.0
+                }
+              ],
+              "first_in_run": false,
+              "first_in_window": false
+            },
+            {
+              "seq": 909,
+              "prior": 46,
+              "start": 864,
+              "opening": true,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                4,
+                5,
+                6,
+                7
+              ],
+              "command": 39,
+              "displacement": 2,
+              "hit": 1,
+              "command_ms": 2717,
+              "displacement_ms": 139,
+              "hit_ms": 67,
+              "trace": [
+                {
+                  "ms": 67,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.5
+                },
+                {
+                  "ms": 139,
+                  "move": 0,
+                  "distance": 0.063,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 211,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 283,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 350,
+                  "move": 0,
+                  "distance": 0.063,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 417,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                }
+              ],
+              "first_in_run": false,
+              "first_in_window": false
+            },
+            {
+              "seq": 929,
+              "prior": 66,
+              "start": 864,
+              "opening": true,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                3,
+                4,
+                5,
+                6,
+                7,
+                8
+              ],
+              "command": 19,
+              "displacement": 7,
+              "hit": 3,
+              "command_ms": 1328,
+              "displacement_ms": 489,
+              "hit_ms": 206,
+              "trace": [
+                {
+                  "ms": 67,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 138,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 206,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.5
+                },
+                {
+                  "ms": 278,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 350,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 422,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                }
+              ],
+              "first_in_run": false,
+              "first_in_window": true
+            },
+            {
+              "seq": 930,
+              "prior": 67,
+              "start": 864,
+              "opening": true,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                3,
+                4,
+                5,
+                6,
+                7,
+                8
+              ],
+              "command": 18,
+              "displacement": 6,
+              "hit": 2,
+              "command_ms": 1261,
+              "displacement_ms": 422,
+              "hit_ms": 139,
+              "trace": [
+                {
+                  "ms": 71,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 139,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.5
+                },
+                {
+                  "ms": 211,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 283,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 355,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 422,
+                  "move": 0,
+                  "distance": 0.062,
+                  "loss": 0.0
+                }
+              ],
+              "first_in_run": false,
+              "first_in_window": false
+            },
+            {
+              "seq": 931,
+              "prior": 68,
+              "start": 864,
+              "opening": true,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                3,
+                4,
+                5,
+                6,
+                7
+              ],
+              "command": 17,
+              "displacement": 5,
+              "hit": 1,
+              "command_ms": 1190,
+              "displacement_ms": 351,
+              "hit_ms": 68,
+              "trace": [
+                {
+                  "ms": 68,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.5
+                },
+                {
+                  "ms": 140,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 212,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 284,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 351,
+                  "move": 0,
+                  "distance": 0.062,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 423,
+                  "move": 0,
+                  "distance": 0.062,
+                  "loss": 0.0
+                }
+              ],
+              "first_in_run": false,
+              "first_in_window": false
+            },
+            {
+              "seq": 947,
+              "prior": 84,
+              "start": 864,
+              "opening": true,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                3,
+                4,
+                5,
+                6,
+                7,
+                8
+              ],
+              "command": 1,
+              "displacement": 1,
+              "hit": null,
+              "command_ms": 67,
+              "displacement_ms": 67,
+              "hit_ms": null,
+              "trace": [
+                {
+                  "ms": 67,
+                  "move": 5,
+                  "distance": 0.188,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 134,
+                  "move": 5,
+                  "distance": 0.5,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 206,
+                  "move": 5,
+                  "distance": 0.5,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 278,
+                  "move": 5,
+                  "distance": 0.5,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 350,
+                  "move": 5,
+                  "distance": 0.5,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 417,
+                  "move": 4,
+                  "distance": 0.41904,
+                  "loss": 0.0
+                }
+              ],
+              "first_in_run": false,
+              "first_in_window": true
+            },
+            {
+              "seq": 1369,
+              "prior": 7,
+              "start": 1363,
+              "opening": false,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                3,
+                4,
+                5,
+                6,
+                7,
+                8
+              ],
+              "command": 7,
+              "displacement": 5,
+              "hit": 3,
+              "command_ms": 489,
+              "displacement_ms": 350,
+              "hit_ms": 206,
+              "trace": [
+                {
+                  "ms": 67,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 139,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 206,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.5
+                },
+                {
+                  "ms": 278,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 350,
+                  "move": 0,
+                  "distance": 0.062,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 422,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                }
+              ],
+              "first_in_run": true,
+              "first_in_window": true
+            },
+            {
+              "seq": 1370,
+              "prior": 8,
+              "start": 1363,
+              "opening": false,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                4,
+                5,
+                6,
+                7
+              ],
+              "command": 6,
+              "displacement": 4,
+              "hit": 2,
+              "command_ms": 422,
+              "displacement_ms": 283,
+              "hit_ms": 139,
+              "trace": [
+                {
+                  "ms": 72,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 139,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.5
+                },
+                {
+                  "ms": 211,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 283,
+                  "move": 0,
+                  "distance": 0.062,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 355,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 422,
+                  "move": 3,
+                  "distance": 0.438,
+                  "loss": 0.0
+                }
+              ],
+              "first_in_run": false,
+              "first_in_window": false
+            },
+            {
+              "seq": 1371,
+              "prior": 9,
+              "start": 1363,
+              "opening": false,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                5,
+                6
+              ],
+              "command": 5,
+              "displacement": 3,
+              "hit": 1,
+              "command_ms": 350,
+              "displacement_ms": 211,
+              "hit_ms": 67,
+              "trace": [
+                {
+                  "ms": 67,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.5
+                },
+                {
+                  "ms": 139,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 211,
+                  "move": 0,
+                  "distance": 0.062,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 283,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 350,
+                  "move": 3,
+                  "distance": 0.438,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 423,
+                  "move": 3,
+                  "distance": 0.5,
+                  "loss": 0.0
+                }
+              ],
+              "first_in_run": false,
+              "first_in_window": false
+            },
+            {
+              "seq": 1651,
+              "prior": 7,
+              "start": 1645,
+              "opening": false,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8
+              ],
+              "command": 1,
+              "displacement": 1,
+              "hit": null,
+              "command_ms": 67,
+              "displacement_ms": 67,
+              "hit_ms": null,
+              "trace": [
+                {
+                  "ms": 67,
+                  "move": 3,
+                  "distance": 0.25,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 138,
+                  "move": 3,
+                  "distance": 0.5,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 211,
+                  "move": 3,
+                  "distance": 0.5,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 278,
+                  "move": 3,
+                  "distance": 0.5,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 350,
+                  "move": 0,
+                  "distance": 0.5,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 416,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                }
+              ],
+              "first_in_run": true,
+              "first_in_window": true
+            }
+          ]
+        },
+        {
+          "episode": 2,
+          "pairs": 856,
+          "prior_six": 135,
+          "initial_stops": 0,
+          "first_input_ms": 0,
+          "initial_loss": 0.0,
+          "hits": 1,
+          "alerts": [
+            {
+              "seq": 2012,
+              "prior": 11,
+              "start": 2002,
+              "opening": false,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                1,
+                2,
+                3,
+                4,
+                7,
+                8
+              ],
+              "command": 1,
+              "displacement": 1,
+              "hit": 2,
+              "command_ms": 72,
+              "displacement_ms": 72,
+              "hit_ms": 139,
+              "trace": [
+                {
+                  "ms": 72,
+                  "move": 3,
+                  "distance": 0.062,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 139,
+                  "move": 4,
+                  "distance": 0.40059,
+                  "loss": 0.5
+                },
+                {
+                  "ms": 211,
+                  "move": 4,
+                  "distance": 0.48846,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 283,
+                  "move": 4,
+                  "distance": 0.53033,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 355,
+                  "move": 4,
+                  "distance": 0.48782,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 422,
+                  "move": 4,
+                  "distance": 0.48782,
+                  "loss": 0.0
+                }
+              ],
+              "first_in_run": true,
+              "first_in_window": true
+            }
+          ]
+        },
+        {
+          "episode": 3,
+          "pairs": 857,
+          "prior_six": 99,
+          "initial_stops": 0,
+          "first_input_ms": 0,
+          "initial_loss": 0.0,
+          "hits": 1,
+          "alerts": [
+            {
+              "seq": 2869,
+              "prior": 6,
+              "start": 2864,
+              "opening": false,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8
+              ],
+              "command": 1,
+              "displacement": 1,
+              "hit": null,
+              "command_ms": 73,
+              "displacement_ms": 73,
+              "hit_ms": null,
+              "trace": [
+                {
+                  "ms": 73,
+                  "move": 4,
+                  "distance": 0.48846,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 140,
+                  "move": 3,
+                  "distance": 0.39528,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 206,
+                  "move": 3,
+                  "distance": 0.5,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 278,
+                  "move": 0,
+                  "distance": 0.437,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 345,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 417,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                }
+              ],
+              "first_in_run": true,
+              "first_in_window": true
+            }
+          ]
+        },
+        {
+          "episode": 4,
+          "pairs": 856,
+          "prior_six": 143,
+          "initial_stops": 0,
+          "first_input_ms": 0,
+          "initial_loss": 0.0,
+          "hits": 2,
+          "alerts": [
+            {
+              "seq": 3816,
+              "prior": 6,
+              "start": 3811,
+              "opening": false,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                2,
+                3,
+                4,
+                5,
+                6,
+                7
+              ],
+              "command": 1,
+              "displacement": 1,
+              "hit": null,
+              "command_ms": 72,
+              "displacement_ms": 72,
+              "hit_ms": null,
+              "trace": [
+                {
+                  "ms": 72,
+                  "move": 7,
+                  "distance": 0.313,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 139,
+                  "move": 7,
+                  "distance": 0.5,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 206,
+                  "move": 7,
+                  "distance": 0.437,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 272,
+                  "move": 7,
+                  "distance": 0.5,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 339,
+                  "move": 7,
+                  "distance": 0.438,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 411,
+                  "move": 7,
+                  "distance": 0.5,
+                  "loss": 0.0
+                }
+              ],
+              "first_in_run": true,
+              "first_in_window": true
+            }
+          ]
+        },
+        {
+          "episode": 5,
+          "pairs": 856,
+          "prior_six": 62,
+          "initial_stops": 0,
+          "first_input_ms": 0,
+          "initial_loss": 0.0,
+          "hits": 1,
+          "alerts": [
+            {
+              "seq": 4318,
+              "prior": 11,
+              "start": 4308,
+              "opening": false,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                2,
+                3,
+                4,
+                5,
+                6,
+                7
+              ],
+              "command": 1,
+              "displacement": 1,
+              "hit": null,
+              "command_ms": 73,
+              "displacement_ms": 73,
+              "hit_ms": null,
+              "trace": [
+                {
+                  "ms": 73,
+                  "move": 7,
+                  "distance": 0.125,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 145,
+                  "move": 7,
+                  "distance": 0.5,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 217,
+                  "move": 7,
+                  "distance": 0.5,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 284,
+                  "move": 7,
+                  "distance": 0.438,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 356,
+                  "move": 7,
+                  "distance": 0.5,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 428,
+                  "move": 0,
+                  "distance": 0.187,
+                  "loss": 0.0
+                }
+              ],
+              "first_in_run": true,
+              "first_in_window": true
+            },
+            {
+              "seq": 4341,
+              "prior": 9,
+              "start": 4333,
+              "opening": false,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                2,
+                3,
+                4,
+                5,
+                6,
+                7
+              ],
+              "command": 1,
+              "displacement": 1,
+              "hit": null,
+              "command_ms": 67,
+              "displacement_ms": 67,
+              "hit_ms": null,
+              "trace": [
+                {
+                  "ms": 67,
+                  "move": 6,
+                  "distance": 0.187,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 139,
+                  "move": 6,
+                  "distance": 0.53033,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 205,
+                  "move": 7,
+                  "distance": 0.41949,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 278,
+                  "move": 0,
+                  "distance": 0.25,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 344,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 417,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                }
+              ],
+              "first_in_run": true,
+              "first_in_window": true
+            },
+            {
+              "seq": 4545,
+              "prior": 6,
+              "start": 4540,
+              "opening": false,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                1,
+                4,
+                5,
+                6,
+                7,
+                8
+              ],
+              "command": 1,
+              "displacement": 1,
+              "hit": null,
+              "command_ms": 67,
+              "displacement_ms": 67,
+              "hit_ms": null,
+              "trace": [
+                {
+                  "ms": 67,
+                  "move": 7,
+                  "distance": 0.188,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 139,
+                  "move": 7,
+                  "distance": 0.5,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 206,
+                  "move": 7,
+                  "distance": 0.437,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 273,
+                  "move": 7,
+                  "distance": 0.5,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 345,
+                  "move": 0,
+                  "distance": 0.188,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 412,
+                  "move": 3,
+                  "distance": 0.125,
+                  "loss": 0.0
+                }
+              ],
+              "first_in_run": true,
+              "first_in_window": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "session": "20261218_101011_602747",
+      "games": [
+        {
+          "episode": 1,
+          "pairs": 862,
+          "prior_six": 150,
+          "initial_stops": 124,
+          "first_input_ms": 8602,
+          "initial_loss": 2.5,
+          "hits": 5,
+          "alerts": [
+            {
+              "seq": 5179,
+              "prior": 22,
+              "start": 5158,
+              "opening": true,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                2,
+                3,
+                4,
+                5,
+                6,
+                7
+              ],
+              "command": 103,
+              "displacement": 6,
+              "hit": 3,
+              "command_ms": 7135,
+              "displacement_ms": 417,
+              "hit_ms": 206,
+              "trace": [
+                {
+                  "ms": 67,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 139,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 206,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.5
+                },
+                {
+                  "ms": 278,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 345,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 417,
+                  "move": 0,
+                  "distance": 0.062,
+                  "loss": 0.0
+                }
+              ],
+              "first_in_run": true,
+              "first_in_window": true
+            },
+            {
+              "seq": 5180,
+              "prior": 23,
+              "start": 5158,
+              "opening": true,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                2,
+                3,
+                4,
+                5,
+                6,
+                7
+              ],
+              "command": 102,
+              "displacement": 5,
+              "hit": 2,
+              "command_ms": 7068,
+              "displacement_ms": 350,
+              "hit_ms": 139,
+              "trace": [
+                {
+                  "ms": 72,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 139,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.5
+                },
+                {
+                  "ms": 211,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 278,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 350,
+                  "move": 0,
+                  "distance": 0.062,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 417,
+                  "move": 0,
+                  "distance": 0.063,
+                  "loss": 0.0
+                }
+              ],
+              "first_in_run": false,
+              "first_in_window": false
+            },
+            {
+              "seq": 5181,
+              "prior": 24,
+              "start": 5158,
+              "opening": true,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                5
+              ],
+              "command": 101,
+              "displacement": 4,
+              "hit": 1,
+              "command_ms": 6996,
+              "displacement_ms": 278,
+              "hit_ms": 67,
+              "trace": [
+                {
+                  "ms": 67,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.5
+                },
+                {
+                  "ms": 139,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 206,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 278,
+                  "move": 0,
+                  "distance": 0.062,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 345,
+                  "move": 0,
+                  "distance": 0.063,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 412,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                }
+              ],
+              "first_in_run": false,
+              "first_in_window": false
+            },
+            {
+              "seq": 5200,
+              "prior": 43,
+              "start": 5158,
+              "opening": true,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                3,
+                4,
+                5,
+                6,
+                7,
+                8
+              ],
+              "command": 82,
+              "displacement": 4,
+              "hit": 3,
+              "command_ms": 5690,
+              "displacement_ms": 284,
+              "hit_ms": 212,
+              "trace": [
+                {
+                  "ms": 72,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 145,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 212,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.5
+                },
+                {
+                  "ms": 284,
+                  "move": 0,
+                  "distance": 0.063,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 356,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 423,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                }
+              ],
+              "first_in_run": false,
+              "first_in_window": true
+            },
+            {
+              "seq": 5201,
+              "prior": 44,
+              "start": 5158,
+              "opening": true,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                3,
+                4,
+                5,
+                6,
+                7
+              ],
+              "command": 81,
+              "displacement": 3,
+              "hit": 2,
+              "command_ms": 5618,
+              "displacement_ms": 212,
+              "hit_ms": 140,
+              "trace": [
+                {
+                  "ms": 73,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 140,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.5
+                },
+                {
+                  "ms": 212,
+                  "move": 0,
+                  "distance": 0.063,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 284,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 351,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 423,
+                  "move": 0,
+                  "distance": 0.063,
+                  "loss": 0.0
+                }
+              ],
+              "first_in_run": false,
+              "first_in_window": false
+            },
+            {
+              "seq": 5202,
+              "prior": 45,
+              "start": 5158,
+              "opening": true,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                5
+              ],
+              "command": 80,
+              "displacement": 2,
+              "hit": 1,
+              "command_ms": 5545,
+              "displacement_ms": 139,
+              "hit_ms": 67,
+              "trace": [
+                {
+                  "ms": 67,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.5
+                },
+                {
+                  "ms": 139,
+                  "move": 0,
+                  "distance": 0.063,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 211,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 278,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 350,
+                  "move": 0,
+                  "distance": 0.063,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 417,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                }
+              ],
+              "first_in_run": false,
+              "first_in_window": false
+            },
+            {
+              "seq": 5221,
+              "prior": 64,
+              "start": 5158,
+              "opening": true,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                3,
+                4,
+                5
+              ],
+              "command": 61,
+              "displacement": 7,
+              "hit": 2,
+              "command_ms": 4217,
+              "displacement_ms": 483,
+              "hit_ms": 139,
+              "trace": [
+                {
+                  "ms": 67,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 139,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.5
+                },
+                {
+                  "ms": 206,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 277,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 344,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 411,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                }
+              ],
+              "first_in_run": false,
+              "first_in_window": true
+            },
+            {
+              "seq": 5222,
+              "prior": 65,
+              "start": 5158,
+              "opening": true,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                4,
+                5,
+                8
+              ],
+              "command": 60,
+              "displacement": 6,
+              "hit": 1,
+              "command_ms": 4150,
+              "displacement_ms": 416,
+              "hit_ms": 72,
+              "trace": [
+                {
+                  "ms": 72,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.5
+                },
+                {
+                  "ms": 139,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 210,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 277,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 344,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 416,
+                  "move": 0,
+                  "distance": 0.062,
+                  "loss": 0.0
+                }
+              ],
+              "first_in_run": false,
+              "first_in_window": false
+            },
+            {
+              "seq": 5243,
+              "prior": 86,
+              "start": 5158,
+              "opening": true,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                3,
+                4,
+                5,
+                6,
+                7,
+                8
+              ],
+              "command": 39,
+              "displacement": 9,
+              "hit": 3,
+              "command_ms": 2690,
+              "displacement_ms": 628,
+              "hit_ms": 212,
+              "trace": [
+                {
+                  "ms": 73,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 140,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 212,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.5
+                },
+                {
+                  "ms": 283,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 350,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 422,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                }
+              ],
+              "first_in_run": false,
+              "first_in_window": true
+            },
+            {
+              "seq": 5244,
+              "prior": 87,
+              "start": 5158,
+              "opening": true,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                3,
+                4,
+                5,
+                6,
+                7
+              ],
+              "command": 38,
+              "displacement": 8,
+              "hit": 2,
+              "command_ms": 2617,
+              "displacement_ms": 555,
+              "hit_ms": 139,
+              "trace": [
+                {
+                  "ms": 67,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 139,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.5
+                },
+                {
+                  "ms": 210,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 277,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 349,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 416,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                }
+              ],
+              "first_in_run": false,
+              "first_in_window": false
+            },
+            {
+              "seq": 5245,
+              "prior": 88,
+              "start": 5158,
+              "opening": true,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                4,
+                5,
+                6,
+                7
+              ],
+              "command": 37,
+              "displacement": 7,
+              "hit": 1,
+              "command_ms": 2550,
+              "displacement_ms": 488,
+              "hit_ms": 72,
+              "trace": [
+                {
+                  "ms": 72,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.5
+                },
+                {
+                  "ms": 143,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 210,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 282,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 349,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 421,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                }
+              ],
+              "first_in_run": false,
+              "first_in_window": false
+            },
+            {
+              "seq": 5266,
+              "prior": 109,
+              "start": 5158,
+              "opening": true,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                2,
+                3,
+                4,
+                5,
+                6,
+                7
+              ],
+              "command": 16,
+              "displacement": 8,
+              "hit": 3,
+              "command_ms": 1106,
+              "displacement_ms": 555,
+              "hit_ms": 206,
+              "trace": [
+                {
+                  "ms": 66,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 138,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 206,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.5
+                },
+                {
+                  "ms": 272,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 344,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 411,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                }
+              ],
+              "first_in_run": false,
+              "first_in_window": true
+            },
+            {
+              "seq": 5267,
+              "prior": 110,
+              "start": 5158,
+              "opening": true,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                2,
+                3,
+                4,
+                5,
+                6,
+                7
+              ],
+              "command": 15,
+              "displacement": 7,
+              "hit": 2,
+              "command_ms": 1040,
+              "displacement_ms": 489,
+              "hit_ms": 140,
+              "trace": [
+                {
+                  "ms": 72,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 140,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.5
+                },
+                {
+                  "ms": 206,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 278,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 345,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 417,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                }
+              ],
+              "first_in_run": false,
+              "first_in_window": false
+            },
+            {
+              "seq": 5268,
+              "prior": 111,
+              "start": 5158,
+              "opening": true,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                3,
+                4
+              ],
+              "command": 14,
+              "displacement": 6,
+              "hit": 1,
+              "command_ms": 968,
+              "displacement_ms": 417,
+              "hit_ms": 68,
+              "trace": [
+                {
+                  "ms": 68,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.5
+                },
+                {
+                  "ms": 134,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 206,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 273,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 345,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 417,
+                  "move": 0,
+                  "distance": 0.062,
+                  "loss": 0.0
+                }
+              ],
+              "first_in_run": false,
+              "first_in_window": false
+            }
+          ]
+        },
+        {
+          "episode": 2,
+          "pairs": 862,
+          "prior_six": 14,
+          "initial_stops": 0,
+          "first_input_ms": 0,
+          "initial_loss": 0.0,
+          "hits": 1,
+          "alerts": []
+        },
+        {
+          "episode": 3,
+          "pairs": 862,
+          "prior_six": 14,
+          "initial_stops": 0,
+          "first_input_ms": 0,
+          "initial_loss": 0.0,
+          "hits": 2,
+          "alerts": [
+            {
+              "seq": 7586,
+              "prior": 7,
+              "start": 7580,
+              "opening": false,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                1,
+                2,
+                3,
+                6,
+                7,
+                8
+              ],
+              "command": 1,
+              "displacement": 1,
+              "hit": null,
+              "command_ms": 72,
+              "displacement_ms": 72,
+              "hit_ms": null,
+              "trace": [
+                {
+                  "ms": 72,
+                  "move": 1,
+                  "distance": 0.375,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 139,
+                  "move": 1,
+                  "distance": 0.437,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 206,
+                  "move": 2,
+                  "distance": 0.45069,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 278,
+                  "move": 3,
+                  "distance": 0.50346,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 345,
+                  "move": 3,
+                  "distance": 0.438,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 417,
+                  "move": 3,
+                  "distance": 0.5,
+                  "loss": 0.0
+                }
+              ],
+              "first_in_run": true,
+              "first_in_window": true
+            },
+            {
+              "seq": 7608,
+              "prior": 7,
+              "start": 7602,
+              "opening": false,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                1,
+                2,
+                3,
+                6,
+                7,
+                8
+              ],
+              "command": 1,
+              "displacement": 1,
+              "hit": null,
+              "command_ms": 66,
+              "displacement_ms": 66,
+              "hit_ms": null,
+              "trace": [
+                {
+                  "ms": 66,
+                  "move": 2,
+                  "distance": 0.36461,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 139,
+                  "move": 2,
+                  "distance": 0.48782,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 211,
+                  "move": 2,
+                  "distance": 0.53033,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 277,
+                  "move": 2,
+                  "distance": 0.44265,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 350,
+                  "move": 3,
+                  "distance": 0.50383,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 422,
+                  "move": 0,
+                  "distance": 0.437,
+                  "loss": 0.0
+                }
+              ],
+              "first_in_run": true,
+              "first_in_window": true
+            }
+          ]
+        },
+        {
+          "episode": 4,
+          "pairs": 863,
+          "prior_six": 19,
+          "initial_stops": 1,
+          "first_input_ms": 67,
+          "initial_loss": 0.0,
+          "hits": 3,
+          "alerts": []
+        },
+        {
+          "episode": 5,
+          "pairs": 864,
+          "prior_six": 15,
+          "initial_stops": 3,
+          "first_input_ms": 211,
+          "initial_loss": 0.0,
+          "hits": 0,
+          "alerts": []
+        }
+      ]
+    },
+    {
+      "session": "20261218_105403_973645",
+      "games": [
+        {
+          "episode": 1,
+          "pairs": 873,
+          "prior_six": 61,
+          "initial_stops": 0,
+          "first_input_ms": 0,
+          "initial_loss": 0.0,
+          "hits": 3,
+          "alerts": []
+        },
+        {
+          "episode": 2,
+          "pairs": 875,
+          "prior_six": 155,
+          "initial_stops": 8,
+          "first_input_ms": 549,
+          "initial_loss": 0.0,
+          "hits": 3,
+          "alerts": [
+            {
+              "seq": 19304,
+              "prior": 12,
+              "start": 19293,
+              "opening": false,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                3,
+                4,
+                5,
+                6,
+                7
+              ],
+              "command": 1,
+              "displacement": 1,
+              "hit": 2,
+              "command_ms": 66,
+              "displacement_ms": 66,
+              "hit_ms": 133,
+              "trace": [
+                {
+                  "ms": 66,
+                  "move": 1,
+                  "distance": 0.375,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 133,
+                  "move": 1,
+                  "distance": 0.437,
+                  "loss": 0.5
+                },
+                {
+                  "ms": 205,
+                  "move": 1,
+                  "distance": 0.438,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 272,
+                  "move": 1,
+                  "distance": 0.5,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 339,
+                  "move": 1,
+                  "distance": 0.437,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 406,
+                  "move": 1,
+                  "distance": 0.5,
+                  "loss": 0.0
+                }
+              ],
+              "first_in_run": true,
+              "first_in_window": true
+            }
+          ]
+        },
+        {
+          "episode": 3,
+          "pairs": 875,
+          "prior_six": 57,
+          "initial_stops": 0,
+          "first_input_ms": 0,
+          "initial_loss": 0.0,
+          "hits": 3,
+          "alerts": [
+            {
+              "seq": 20067,
+              "prior": 7,
+              "start": 20061,
+              "opening": false,
+              "sources": [
+                "bullet"
+              ],
+              "safe_moves": [
+                2,
+                3,
+                4,
+                5,
+                6
+              ],
+              "command": 1,
+              "displacement": 1,
+              "hit": 2,
+              "command_ms": 72,
+              "displacement_ms": 72,
+              "hit_ms": 143,
+              "trace": [
+                {
+                  "ms": 72,
+                  "move": 7,
+                  "distance": 0.312,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 143,
+                  "move": 7,
+                  "distance": 0.438,
+                  "loss": 0.5
+                },
+                {
+                  "ms": 216,
+                  "move": 7,
+                  "distance": 0.5,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 282,
+                  "move": 0,
+                  "distance": 0.437,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 349,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                },
+                {
+                  "ms": 421,
+                  "move": 0,
+                  "distance": 0.0,
+                  "loss": 0.0
+                }
+              ],
+              "first_in_run": true,
+              "first_in_window": true
+            }
+          ]
+        },
+        {
+          "episode": 4,
+          "pairs": 873,
+          "prior_six": 62,
+          "initial_stops": 0,
+          "first_input_ms": 0,
+          "initial_loss": 0.0,
+          "hits": 0,
+          "alerts": []
+        },
+        {
+          "episode": 5,
+          "pairs": 871,
+          "prior_six": 19,
+          "initial_stops": 0,
+          "first_input_ms": 0,
+          "initial_loss": 0.0,
+          "hits": 1,
+          "alerts": []
+        }
+      ]
+    }
+  ]
+}

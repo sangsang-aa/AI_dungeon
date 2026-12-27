@@ -1,0 +1,158 @@
+{
+  "model": "b0d10fea41e643490b1fe69fd415e2ffd00c8d9cc902a545e2406dbe5e29132b",
+  "complete": true,
+  "coverage_pass": false,
+  "boundaries": {
+    "episode_order": ["pair1_t100", "pair1_t55", "pair2_t55", "pair2_t100", "pair3_t100", "pair3_t55", "pair4_t55", "pair4_t100"],
+    "constant_death_count_per_episode": [20, 20, 21, 21, 22, 22, 22, 22],
+    "excluded_between_episodes": [96, 113, 106, 108, 113, 118, 115],
+    "death_guard_after_episode": [2, 4, 8],
+    "last_episode_end_frame": 649973,
+    "disconnect_frame": 650808,
+    "death_count_after_disconnect": 23
+  },
+  "groups": {
+    "1.0": {
+      "episodes": 4,
+      "steps": 3299,
+      "near": 0,
+      "near_per_1000": 0.0,
+      "covered_games": 0,
+      "near_runs": 0,
+      "moved": 0,
+      "held": 0,
+      "near_hits": 0,
+      "long_hits": 0,
+      "hits": 8,
+      "long_share": 0.009699909063352531,
+      "mean_damage": 1.0,
+      "switches_s": 5.7125,
+      "mean_entropy": 2.006580802161758,
+      "pinned": 0.022127917550772962
+    },
+    "0.55": {
+      "episodes": 4,
+      "steps": 3301,
+      "near": 2,
+      "near_per_1000": 0.6058770069675856,
+      "covered_games": 2,
+      "near_runs": 2,
+      "moved": 2,
+      "held": 0,
+      "near_hits": 0,
+      "long_hits": 0,
+      "hits": 2,
+      "long_share": 0.10996667676461679,
+      "mean_damage": 0.25,
+      "switches_s": 2.8958333333333335,
+      "mean_entropy": 1.760115787626828,
+      "pinned": 0.004241139048773099
+    }
+  },
+  "timings": {
+    "pair1_t100": {
+      "first_ms": {
+        "reset": 2.883,
+        "record": 0.0194,
+        "decision": 0.7881,
+        "command": 0.1054
+      },
+      "total_ms": 3.7959,
+      "max_dt_ms": 170,
+      "complete": true,
+      "valid_steps": 823,
+      "extra": 0
+    },
+    "pair1_t55": {
+      "first_ms": {
+        "reset": 1.5367,
+        "record": 0.0061,
+        "decision": 0.5498,
+        "command": 0.0382
+      },
+      "total_ms": 2.1308,
+      "max_dt_ms": 104,
+      "complete": true,
+      "valid_steps": 826,
+      "extra": 0
+    },
+    "pair2_t100": {
+      "first_ms": {
+        "reset": 2.0551,
+        "record": 0.0095,
+        "decision": 1.206,
+        "command": 0.045
+      },
+      "total_ms": 3.3156,
+      "max_dt_ms": 97,
+      "complete": true,
+      "valid_steps": 823,
+      "extra": 0
+    },
+    "pair2_t55": {
+      "first_ms": {
+        "reset": 1.5863,
+        "record": 0.0073,
+        "decision": 0.9793,
+        "command": 0.0742
+      },
+      "total_ms": 2.6471,
+      "max_dt_ms": 94,
+      "complete": true,
+      "valid_steps": 822,
+      "extra": 0
+    },
+    "pair3_t100": {
+      "first_ms": {
+        "reset": 2.2432,
+        "record": 0.0099,
+        "decision": 0.765,
+        "command": 0.0533
+      },
+      "total_ms": 3.0714,
+      "max_dt_ms": 86,
+      "complete": true,
+      "valid_steps": 825,
+      "extra": 0
+    },
+    "pair3_t55": {
+      "first_ms": {
+        "reset": 3.5894,
+        "record": 0.008,
+        "decision": 0.5785,
+        "command": 0.0403
+      },
+      "total_ms": 4.2162,
+      "max_dt_ms": 125,
+      "complete": true,
+      "valid_steps": 824,
+      "extra": 0
+    },
+    "pair4_t100": {
+      "first_ms": {
+        "reset": 3.1183,
+        "record": 0.0134,
+        "decision": 1.3935,
+        "command": 0.0436
+      },
+      "total_ms": 4.5688,
+      "max_dt_ms": 99,
+      "complete": true,
+      "valid_steps": 828,
+      "extra": 0
+    },
+    "pair4_t55": {
+      "first_ms": {
+        "reset": 1.914,
+        "record": 0.0082,
+        "decision": 0.7857,
+        "command": 0.0528
+      },
+      "total_ms": 2.7607,
+      "max_dt_ms": 83,
+      "complete": true,
+      "valid_steps": 829,
+      "extra": 0
+    }
+  }
+}

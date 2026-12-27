@@ -1,0 +1,91 @@
+{
+  "seed": 20261221,
+  "sha256": "2a800a6af7735a23922325d0e3a501491d55095752f2c731ac8cff68968c3ae0",
+  "games": [
+    {
+      "passed": true,
+      "seconds": 60.0,
+      "steps": 839,
+      "damage": 0.0,
+      "hits": 0,
+      "stop_hits": 0,
+      "long_hits": 0,
+      "longest_s": 1.554,
+      "starts": 43,
+      "moved": 43,
+      "max_dt_ms": 119.0,
+      "near": {
+        "steps": 0,
+        "runs": 0,
+        "moved": 0,
+        "held": 0,
+        "hit_held": 0
+      },
+      "failed": []
+    },
+    {
+      "passed": true,
+      "seconds": 60.0,
+      "steps": 829,
+      "damage": 0.5,
+      "hits": 1,
+      "stop_hits": 1,
+      "long_hits": 1,
+      "longest_s": 1.556,
+      "starts": 43,
+      "moved": 43,
+      "max_dt_ms": 189.0,
+      "near": {
+        "steps": 1,
+        "runs": 1,
+        "moved": 0,
+        "held": 1,
+        "hit_held": 1
+      },
+      "failed": []
+    },
+    {
+      "passed": true,
+      "seconds": 60.0,
+      "steps": 828,
+      "damage": 0.0,
+      "hits": 0,
+      "stop_hits": 0,
+      "long_hits": 0,
+      "longest_s": 1.899,
+      "starts": 43,
+      "moved": 43,
+      "max_dt_ms": 80.0,
+      "near": {
+        "steps": 4,
+        "runs": 3,
+        "moved": 3,
+        "held": 1,
+        "hit_held": 0
+      },
+      "failed": []
+    },
+    {
+      "passed": true,
+      "seconds": 60.0,
+      "steps": 830,
+      "damage": 0.5,
+      "hits": 1,
+      "stop_hits": 1,
+      "long_hits": 1,
+      "longest_s": 1.477,
+      "starts": 43,
+      "moved": 43,
+      "max_dt_ms": 132.0,
+      "near": {
+        "steps": 3,
+        "runs": 1,
+        "moved": 0,
+        "held": 3,
+        "hit_held": 1
+      },
+      "failed": []
+    }
+  ],
+  "passed": true
+}

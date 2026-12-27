@@ -1,0 +1,315 @@
+{
+  "live": {
+    "probe": {
+      "steps": 96,
+      "reason": "running",
+      "damage": 1.5,
+      "dt_mean": 0.07510416666667652,
+      "bullet_steps": 69,
+      "bullet_effect": 44,
+      "enemy_effect": 57,
+      "initial_invuln_steps": 0,
+      "reset_invuln": false,
+      "entropy_nats": 2.022808529414703,
+      "dominant": 0.3333333333333333,
+      "changes": 31,
+      "pinned": 0.0,
+      "seconds": 7.210000000000946,
+      "score": 3.0309080471378214,
+      "candidate": 5.69660454023663,
+      "min_onset": 0.3535533845424652,
+      "current_error": 0.07451763570873488,
+      "previous_error": 0.44852021073929643
+    },
+    "idle": {
+      "steps": 133,
+      "reason": "death",
+      "damage": 2.5,
+      "dt_mean": 0.07526315789473849,
+      "bullet_steps": 109,
+      "bullet_effect": 91,
+      "enemy_effect": 24,
+      "initial_invuln_steps": 0,
+      "reset_invuln": false,
+      "entropy_nats": -0.0,
+      "dominant": 1.0,
+      "changes": 0,
+      "pinned": 0.0,
+      "seconds": 10.010000000000218,
+      "score": -11.076500000000033,
+      "candidate": -2.5329324999997826
+    },
+    "det": {
+      "steps": 353,
+      "reason": "death",
+      "damage": 2.5,
+      "dt_mean": 0.07518413597733958,
+      "bullet_steps": 313,
+      "bullet_effect": 205,
+      "enemy_effect": 35,
+      "initial_invuln_steps": 0,
+      "reset_invuln": false,
+      "entropy_nats": 1.4462112759480954,
+      "dominant": 0.603399433427762,
+      "changes": 20,
+      "pinned": 0.0,
+      "seconds": 26.540000000000873,
+      "score": 1.1538876349545664,
+      "candidate": 13.975569438175643,
+      "longest_stop": {
+        "first": 61,
+        "last": 160,
+        "steps": 100,
+        "seconds": 7.52,
+        "damage": 2.0,
+        "death": false,
+        "hits": [
+          {
+            "step": 70,
+            "stop_cost": 1.0,
+            "best_move_cost": 0.9737535119056702
+          },
+          {
+            "step": 94,
+            "stop_cost": 1.0,
+            "best_move_cost": 0.8917127251625061
+          },
+          {
+            "step": 114,
+            "stop_cost": 1.0,
+            "best_move_cost": 0.43817830085754395
+          },
+          {
+            "step": 138,
+            "stop_cost": 1.0,
+            "best_move_cost": 0.8933164477348328
+          }
+        ]
+      },
+      "changed_without_risk": 19
+    },
+    "sampled": {
+      "steps": 797,
+      "reason": "timeout",
+      "damage": 1.5,
+      "dt_mean": 0.07528230865746549,
+      "bullet_steps": 742,
+      "bullet_effect": 570,
+      "enemy_effect": 97,
+      "initial_invuln_steps": 0,
+      "reset_invuln": false,
+      "entropy_nats": 2.051079539864529,
+      "dominant": 0.30112923462986196,
+      "changes": 349,
+      "pinned": 0.005018820577164366,
+      "seconds": 60.0,
+      "score": 44.79208137404382,
+      "candidate": 58.43146040687022,
+      "longest_stop": {
+        "first": 434,
+        "last": 449,
+        "steps": 16,
+        "seconds": 1.19,
+        "damage": 0.5,
+        "death": false,
+        "hits": [
+          {
+            "step": 436,
+            "stop_cost": 1.0,
+            "best_move_cost": 1.0
+          }
+        ]
+      },
+      "argmax_agreement": 0.5834378920953576,
+      "changed_without_risk": 79
+    },
+    "corner": {
+      "steps": 207,
+      "reason": "death",
+      "damage": 2.5,
+      "dt_mean": 0.07512077294685639,
+      "bullet_steps": 153,
+      "bullet_effect": 132,
+      "enemy_effect": 1,
+      "initial_invuln_steps": 0,
+      "reset_invuln": false,
+      "entropy_nats": -0.0,
+      "dominant": 1.0,
+      "changes": 0,
+      "pinned": 0.8647342995169082,
+      "seconds": 15.549999999999272,
+      "score": -8.206241077461875,
+      "candidate": 2.9937187946119668
+    },
+    "reversing": {
+      "steps": 133,
+      "reason": "death",
+      "damage": 2.5,
+      "dt_mean": 0.07451127819550131,
+      "bullet_steps": 113,
+      "bullet_effect": 58,
+      "enemy_effect": 87,
+      "initial_invuln_steps": 0,
+      "reset_invuln": false,
+      "entropy_nats": 0.6931189141395071,
+      "dominant": 0.5037593984962406,
+      "changes": 132,
+      "pinned": 0.0,
+      "seconds": 9.910000000001673,
+      "score": -10.560839292499146,
+      "candidate": -2.6298541964608315
+    },
+    "square": {
+      "steps": 255,
+      "reason": "death",
+      "damage": 2.5,
+      "dt_mean": 0.07525490196077918,
+      "bullet_steps": 225,
+      "bullet_effect": 109,
+      "enemy_effect": 183,
+      "initial_invuln_steps": 0,
+      "reset_invuln": false,
+      "entropy_nats": 1.3833859145761727,
+      "dominant": 0.2823529411764706,
+      "changes": 21,
+      "pinned": 0.0,
+      "seconds": 19.18999999999869,
+      "score": 6.685136457124607,
+      "candidate": 6.68997568228432
+    }
+  },
+  "gamma": 0.99,
+  "gates": {
+    "boundaries": false,
+    "risk": true,
+    "reset_consistent": true,
+    "blind_checked": true,
+    "diversity": true,
+    "ranking": false
+  },
+  "allow_training": false,
+  "legacy": [
+    {
+      "case": "healthy",
+      "before_hp": 3.0,
+      "before_invuln": false,
+      "first_vulnerable_step": 0,
+      "wait": 0.0,
+      "first_dt": 0.08,
+      "seq": 119452,
+      "ack": 3
+    },
+    {
+      "case": "hit",
+      "before_hp": 2.5,
+      "before_invuln": true,
+      "first_vulnerable_step": 12,
+      "wait": 0.0,
+      "first_dt": 0.07,
+      "seq": 119477,
+      "ack": 28
+    },
+    {
+      "case": "hit",
+      "before_hp": 2.5,
+      "before_invuln": true,
+      "first_vulnerable_step": 13,
+      "wait": 0.0,
+      "first_dt": 0.07,
+      "seq": 119502,
+      "ack": 53
+    },
+    {
+      "case": "hit",
+      "before_hp": 2.5,
+      "before_invuln": true,
+      "first_vulnerable_step": 13,
+      "wait": 0.0,
+      "first_dt": 0.08,
+      "seq": 119527,
+      "ack": 78
+    },
+    {
+      "case": "death",
+      "before_hp": 3.0,
+      "before_invuln": false,
+      "first_vulnerable_step": 0,
+      "wait": 0.0,
+      "first_dt": 0.07,
+      "seq": 119684,
+      "ack": 235
+    },
+    {
+      "case": "timeout",
+      "before_hp": 0.5,
+      "before_invuln": false,
+      "first_vulnerable_step": 0,
+      "wait": 0.0,
+      "first_dt": 0.07,
+      "seq": 120484,
+      "ack": 1035
+    }
+  ],
+  "checked": [
+    {
+      "case": "healthy",
+      "before_hp": 3.0,
+      "before_invuln": false,
+      "first_vulnerable_step": 0,
+      "wait": 0.0,
+      "first_dt": 0.07,
+      "seq": 121431,
+      "ack": 4
+    },
+    {
+      "case": "hit",
+      "before_hp": 2.5,
+      "before_invuln": true,
+      "first_vulnerable_step": 0,
+      "wait": 0.97,
+      "first_dt": 0.08,
+      "seq": 121470,
+      "ack": 30
+    },
+    {
+      "case": "hit",
+      "before_hp": 2.5,
+      "before_invuln": true,
+      "first_vulnerable_step": 0,
+      "wait": 0.97,
+      "first_dt": 0.08,
+      "seq": 121509,
+      "ack": 56
+    },
+    {
+      "case": "hit",
+      "before_hp": 2.5,
+      "before_invuln": true,
+      "first_vulnerable_step": 0,
+      "wait": 0.98,
+      "first_dt": 0.08,
+      "seq": 121548,
+      "ack": 82
+    },
+    {
+      "case": "death",
+      "before_hp": 3.0,
+      "before_invuln": false,
+      "first_vulnerable_step": 0,
+      "wait": 0.0,
+      "first_dt": 0.08,
+      "seq": 121705,
+      "ack": 239
+    },
+    {
+      "case": "timeout",
+      "before_hp": 2.0,
+      "before_invuln": false,
+      "first_vulnerable_step": 0,
+      "wait": 0.0,
+      "first_dt": 0.07,
+      "seq": 122506,
+      "ack": 1040
+    }
+  ]
+}

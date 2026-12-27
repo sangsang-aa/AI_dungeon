@@ -1,0 +1,451 @@
+{
+  "data": {
+    "sessions": [
+      "20261218_095755_602130",
+      "20261218_101011_602747",
+      "20261218_105403_973645"
+    ],
+    "files": {
+      "20261218_095755_602130/episode_0001.jsonl": "4391016587e6f4355d52f653a3aeead41c29e982aa17e13a0f0ecb2a46c4d8b2",
+      "20261218_095755_602130/episode_0002.jsonl": "6b15be5ef9829c64bbcddf442e6c8c73ba051a747877d67ee91948e3145862ac",
+      "20261218_095755_602130/episode_0003.jsonl": "f33682884afce87e6c2e9fee07a95c384fb70f16e6ccce6202267f56ff103dd2",
+      "20261218_095755_602130/episode_0004.jsonl": "bf107af439ac731449ce3a5fe90513bf1b9b624cbf44ff335b505ebd8d0319aa",
+      "20261218_095755_602130/episode_0005.jsonl": "56590d37bb5cf89f48697e323f3a900ca9e7fb436a10230755efd8d455232358",
+      "20261218_101011_602747/episode_0001.jsonl": "ab0bb8de96aa08364bbd8f617305fabcf1314287bfd870d2e84289682876888d",
+      "20261218_101011_602747/episode_0002.jsonl": "14199e387e83062f84e31afc8593ac749d9f5bce419ad85d1fe41bf1f4c664fe",
+      "20261218_101011_602747/episode_0003.jsonl": "a064f7b4cc739d921b151c287124247cf7138e7ef8be195d1c849c2f3013d375",
+      "20261218_101011_602747/episode_0004.jsonl": "835114f5f395cb0931bdeec4c2b5f15a07c3e6c3121ae67617323093f56c064f",
+      "20261218_101011_602747/episode_0005.jsonl": "83e89a0782d0600a8f99ac5ae12cec57606fc8691dab77b0ca7fae378b82a37e",
+      "20261218_105403_973645/episode_0001.jsonl": "79bfb3e598ee54a03a8eff7d19d58dcbb392db0ec825b6cb72a4fe036903be29",
+      "20261218_105403_973645/episode_0002.jsonl": "2af14823296f83e4444874b50fef70b7e45378172e8a9d2903e2dad0941d4f89",
+      "20261218_105403_973645/episode_0003.jsonl": "c5e536ff66ec58fadaed99fdf9095b4d97ab708b66dc8571a6b657b0b5ea74da",
+      "20261218_105403_973645/episode_0004.jsonl": "0afb2ac981e2c1c28bb689407184ba84a2e9a993d2c529fa05ae22eb7b704b45",
+      "20261218_105403_973645/episode_0005.jsonl": "14bca151b255ddf3e3a09abf46903066c095991e6002bfbd18d4ed0c51a41123"
+    },
+    "removed": [
+      {
+        "batch": 1,
+        "episode": 1,
+        "pairs": 83,
+        "first_seq": 864,
+        "last_seq": 946,
+        "retained_seq": 947,
+        "target": 5
+      },
+      {
+        "batch": 2,
+        "episode": 1,
+        "pairs": 123,
+        "first_seq": 5158,
+        "last_seq": 5280,
+        "retained_seq": 5281,
+        "target": 5
+      }
+    ],
+    "train_before": 8594,
+    "train_after": 8388,
+    "heldout": 4367,
+    "near_before": 39,
+    "near_after": 13,
+    "target_counts": [
+      2893,
+      701,
+      292,
+      1442,
+      271,
+      684,
+      359,
+      1467,
+      279
+    ],
+    "train_sha256": "79e0f8f929be8db59151371397f0f950006b9595a1dcc9e03aacfae6a3079adc"
+  },
+  "results": {
+    "seed": 20261221,
+    "train_sha256": "79e0f8f929be8db59151371397f0f950006b9595a1dcc9e03aacfae6a3079adc",
+    "original_sha256": "ce169bce3cdd2d8bfc60292996765b42dee4e86c5eea4a22449b69afdd27c2b0",
+    "clean_sha256": "ae1878a7ea1a2a665ab8378675fee515a66908125a0996dd3b6ce5ca0303b54b",
+    "before": {
+      "heldout": {
+        "steps": 4367,
+        "changes": 753,
+        "hits": 3003,
+        "change_hits": 113,
+        "held_hits": 2890,
+        "predicted_switches": 960
+      },
+      "restart": {
+        "starts": 235,
+        "holds": 979,
+        "correct_starts": 22,
+        "direction_hits": 11,
+        "false_starts": 25,
+        "total_hits": 3003
+      },
+      "masked": {
+        "steps": 4367,
+        "changes": 753,
+        "hits": 2925,
+        "change_hits": 83,
+        "held_hits": 2842,
+        "predicted_switches": 988
+      },
+      "changed_actions": 668,
+      "resets": {
+        "distinct_inputs": 1,
+        "actions": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "p_stop": [
+          0.6340889930725098,
+          0.6340889930725098,
+          0.6340889930725098,
+          0.6340889930725098,
+          0.6340889930725098,
+          0.6340889930725098,
+          0.6340889930725098,
+          0.6340889930725098,
+          0.6340889930725098,
+          0.6340889930725098,
+          0.6340889930725098,
+          0.6340889930725098,
+          0.6340889930725098
+        ]
+      },
+      "move_steps": [
+        332
+      ],
+      "det_near_moves": 0,
+      "near_safe_moves": 1,
+      "events": [
+        {
+          "name": "det",
+          "step": 332,
+          "near": false,
+          "action": 1,
+          "avoidable": null,
+          "p_stop": 0.37101441621780396,
+          "margin": -0.0887824296951294
+        },
+        {
+          "name": "det",
+          "step": 354,
+          "near": false,
+          "action": 0,
+          "avoidable": null,
+          "p_stop": 0.2981449067592621,
+          "margin": 0.5444371700286865
+        },
+        {
+          "name": "det",
+          "step": 356,
+          "near": true,
+          "action": 0,
+          "avoidable": false,
+          "p_stop": 0.33731234073638916,
+          "margin": 0.5155253410339355
+        },
+        {
+          "name": "det",
+          "step": 357,
+          "near": true,
+          "action": 0,
+          "avoidable": false,
+          "p_stop": 0.41570520401000977,
+          "margin": 0.8189786672592163
+        },
+        {
+          "name": "det",
+          "step": 358,
+          "near": true,
+          "action": 0,
+          "avoidable": false,
+          "p_stop": 0.6911485195159912,
+          "margin": 2.3089444637298584
+        },
+        {
+          "name": "det",
+          "step": 380,
+          "near": true,
+          "action": 0,
+          "avoidable": false,
+          "p_stop": 0.33806681632995605,
+          "margin": 0.5402051210403442
+        },
+        {
+          "name": "det",
+          "step": 381,
+          "near": true,
+          "action": 0,
+          "avoidable": false,
+          "p_stop": 0.4986763298511505,
+          "margin": 1.2083696126937866
+        },
+        {
+          "name": "det",
+          "step": 382,
+          "near": true,
+          "action": 0,
+          "avoidable": false,
+          "p_stop": 0.6994397640228271,
+          "margin": 2.4154534339904785
+        },
+        {
+          "name": "pair2_t55",
+          "step": 607,
+          "near": true,
+          "action": 8,
+          "avoidable": true,
+          "p_stop": 0.23501010239124298,
+          "margin": -0.641880989074707
+        },
+        {
+          "name": "pair3_t55",
+          "step": 824,
+          "near": true,
+          "action": 0,
+          "avoidable": false,
+          "p_stop": 0.32017096877098083,
+          "margin": 0.49689364433288574
+        }
+      ]
+    },
+    "after": {
+      "heldout": {
+        "steps": 4367,
+        "changes": 753,
+        "hits": 2735,
+        "change_hits": 142,
+        "held_hits": 2593,
+        "predicted_switches": 1324
+      },
+      "restart": {
+        "starts": 235,
+        "holds": 979,
+        "correct_starts": 36,
+        "direction_hits": 16,
+        "false_starts": 49,
+        "total_hits": 2735
+      },
+      "masked": {
+        "steps": 4367,
+        "changes": 753,
+        "hits": 2440,
+        "change_hits": 133,
+        "held_hits": 2307,
+        "predicted_switches": 1605
+      },
+      "changed_actions": 715,
+      "resets": {
+        "distinct_inputs": 1,
+        "actions": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "p_stop": [
+          0.621783435344696,
+          0.621783435344696,
+          0.621783435344696,
+          0.621783435344696,
+          0.621783435344696,
+          0.621783435344696,
+          0.621783435344696,
+          0.621783435344696,
+          0.621783435344696,
+          0.621783435344696,
+          0.621783435344696,
+          0.621783435344696,
+          0.621783435344696
+        ]
+      },
+      "move_steps": [
+        355,
+        356,
+        357,
+        359,
+        360,
+        361,
+        369,
+        370,
+        371,
+        378,
+        379,
+        380,
+        381
+      ],
+      "det_near_moves": 4,
+      "near_safe_moves": 6,
+      "events": [
+        {
+          "name": "det",
+          "step": 332,
+          "near": false,
+          "action": 0,
+          "avoidable": null,
+          "p_stop": 0.5208874940872192,
+          "margin": 0.6564383506774902
+        },
+        {
+          "name": "det",
+          "step": 354,
+          "near": false,
+          "action": 0,
+          "avoidable": null,
+          "p_stop": 0.23168878257274628,
+          "margin": 0.0640491247177124
+        },
+        {
+          "name": "det",
+          "step": 356,
+          "near": true,
+          "action": 6,
+          "avoidable": true,
+          "p_stop": 0.16406747698783875,
+          "margin": -0.5527760982513428
+        },
+        {
+          "name": "det",
+          "step": 357,
+          "near": true,
+          "action": 6,
+          "avoidable": true,
+          "p_stop": 0.15001918375492096,
+          "margin": -0.4128216505050659
+        },
+        {
+          "name": "det",
+          "step": 358,
+          "near": true,
+          "action": 0,
+          "avoidable": false,
+          "p_stop": 0.39899879693984985,
+          "margin": 1.065786600112915
+        },
+        {
+          "name": "det",
+          "step": 380,
+          "near": true,
+          "action": 6,
+          "avoidable": true,
+          "p_stop": 0.1570722460746765,
+          "margin": -0.5568468570709229
+        },
+        {
+          "name": "det",
+          "step": 381,
+          "near": true,
+          "action": 2,
+          "avoidable": true,
+          "p_stop": 0.2051907628774643,
+          "margin": -0.136857271194458
+        },
+        {
+          "name": "det",
+          "step": 382,
+          "near": true,
+          "action": 0,
+          "avoidable": false,
+          "p_stop": 0.44072893261909485,
+          "margin": 1.3240373134613037
+        },
+        {
+          "name": "pair2_t55",
+          "step": 607,
+          "near": true,
+          "action": 8,
+          "avoidable": true,
+          "p_stop": 0.13053879141807556,
+          "margin": -1.4298758506774902
+        },
+        {
+          "name": "pair3_t55",
+          "step": 824,
+          "near": true,
+          "action": 6,
+          "avoidable": true,
+          "p_stop": 0.14658977091312408,
+          "margin": -0.6107428073883057
+        }
+      ]
+    }
+  },
+  "heldout_groups": {
+    "before": {
+      "hold_move": {
+        "n": 2635,
+        "correct": 1936,
+        "predicted_stop": 396
+      },
+      "hold_stop": {
+        "n": 979,
+        "correct": 954,
+        "predicted_stop": 954
+      },
+      "stop_to_move": {
+        "n": 235,
+        "correct": 11,
+        "predicted_stop": 213
+      },
+      "move_to_stop": {
+        "n": 234,
+        "correct": 60,
+        "predicted_stop": 60
+      },
+      "move_to_other": {
+        "n": 284,
+        "correct": 42,
+        "predicted_stop": 85
+      }
+    },
+    "after": {
+      "hold_move": {
+        "n": 2635,
+        "correct": 1663,
+        "predicted_stop": 836
+      },
+      "hold_stop": {
+        "n": 979,
+        "correct": 930,
+        "predicted_stop": 930
+      },
+      "stop_to_move": {
+        "n": 235,
+        "correct": 16,
+        "predicted_stop": 199
+      },
+      "move_to_stop": {
+        "n": 234,
+        "correct": 103,
+        "predicted_stop": 103
+      },
+      "move_to_other": {
+        "n": 284,
+        "correct": 23,
+        "predicted_stop": 123
+      }
+    }
+  }
+}

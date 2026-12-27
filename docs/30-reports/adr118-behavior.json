@@ -1,0 +1,319 @@
+{
+  "sampled": {
+    "counts": {
+      "tapes": 64,
+      "steps": 52284,
+      "hits": 129,
+      "stops": 17666,
+      "stop_hits": 34,
+      "risk": 119,
+      "near": 13,
+      "long_steps": 575,
+      "long_hits": 0
+    },
+    "groups": {
+      "observe": {
+        "steps": 16482,
+        "hits": 0,
+        "stops": 16482,
+        "stop_hits": 0
+      },
+      "other_move": {
+        "steps": 28396,
+        "hits": 3,
+        "stops": 0,
+        "stop_hits": 0
+      },
+      "exposed_stop": {
+        "steps": 738,
+        "hits": 26,
+        "stops": 738,
+        "stop_hits": 26
+      },
+      "escape": {
+        "steps": 4548,
+        "hits": 3,
+        "stops": 0,
+        "stop_hits": 0
+      },
+      "redirect": {
+        "steps": 83,
+        "hits": 1,
+        "stops": 0,
+        "stop_hits": 0
+      },
+      "exposed_move": {
+        "steps": 175,
+        "hits": 70,
+        "stops": 0,
+        "stop_hits": 0
+      },
+      "invulnerable": {
+        "steps": 1745,
+        "hits": 0,
+        "stops": 358,
+        "stop_hits": 0
+      },
+      "brake": {
+        "steps": 79,
+        "hits": 0,
+        "stops": 79,
+        "stop_hits": 0
+      },
+      "no_clear_move": {
+        "steps": 38,
+        "hits": 26,
+        "stops": 9,
+        "stop_hits": 8
+      }
+    },
+    "risk_sources": {
+      "bullet": 5416
+    },
+    "risk_actions": {
+      "exposed_stop": {
+        "steps": 738,
+        "hits": 26
+      },
+      "escape": {
+        "steps": 4548,
+        "hits": 3
+      },
+      "exposed_move": {
+        "steps": 130,
+        "hits": 59
+      }
+    },
+    "enemy_diagnostics": {
+      "present": 52284,
+      "enemy_moving": 27342,
+      "enemy_at_stop": 0,
+      "enemy_on_path": 28
+    },
+    "observation_to_risk": {
+      "immediate": 522,
+      "displaced": 734,
+      "delayed": 212,
+      "held": 12
+    },
+    "examples": {
+      "ep014": [
+        {
+          "step": 148,
+          "prior": 6,
+          "action": 0,
+          "label": "exposed_stop",
+          "source": "bullet",
+          "risk": true,
+          "urgent": true,
+          "hit": false,
+          "enemies": 3,
+          "enemy_moving": true,
+          "enemy_at_stop": false,
+          "enemy_on_path": false,
+          "displacement": 0.0
+        },
+        {
+          "step": 149,
+          "prior": 7,
+          "action": 0,
+          "label": "exposed_stop",
+          "source": "bullet",
+          "risk": true,
+          "urgent": true,
+          "hit": false,
+          "enemies": 3,
+          "enemy_moving": true,
+          "enemy_at_stop": false,
+          "enemy_on_path": false,
+          "displacement": 0.0
+        },
+        {
+          "step": 150,
+          "prior": 8,
+          "action": 7,
+          "label": "exposed_move",
+          "source": "bullet",
+          "risk": true,
+          "urgent": true,
+          "hit": true,
+          "enemies": 3,
+          "enemy_moving": true,
+          "enemy_at_stop": false,
+          "enemy_on_path": false,
+          "displacement": 0.375
+        }
+      ]
+    }
+  },
+  "deterministic_prefix": {
+    "counts": {
+      "tapes": 1,
+      "steps": 596,
+      "hits": 2,
+      "stops": 382,
+      "stop_hits": 2,
+      "risk": 21,
+      "near": 5,
+      "long_steps": 220,
+      "long_hits": 2
+    },
+    "groups": {
+      "observe": {
+        "steps": 357,
+        "hits": 0,
+        "stops": 357,
+        "stop_hits": 0
+      },
+      "escape": {
+        "steps": 43,
+        "hits": 0,
+        "stops": 0,
+        "stop_hits": 0
+      },
+      "other_move": {
+        "steps": 171,
+        "hits": 0,
+        "stops": 0,
+        "stop_hits": 0
+      },
+      "exposed_stop": {
+        "steps": 10,
+        "hits": 1,
+        "stops": 10,
+        "stop_hits": 1
+      },
+      "invulnerable": {
+        "steps": 14,
+        "hits": 0,
+        "stops": 14,
+        "stop_hits": 0
+      },
+      "no_clear_move": {
+        "steps": 1,
+        "hits": 1,
+        "stops": 1,
+        "stop_hits": 1
+      }
+    },
+    "risk_sources": {
+      "bullet": 53
+    },
+    "risk_actions": {
+      "escape": {
+        "steps": 43,
+        "hits": 0
+      },
+      "exposed_stop": {
+        "steps": 10,
+        "hits": 1
+      }
+    },
+    "enemy_diagnostics": {
+      "present": 596,
+      "enemy_moving": 147,
+      "enemy_at_stop": 0,
+      "enemy_on_path": 0
+    },
+    "observation_to_risk": {
+      "immediate": 15,
+      "displaced": 15,
+      "held": 2
+    },
+    "examples": {
+      "det01": [
+        {
+          "step": 141,
+          "prior": 24,
+          "action": 0,
+          "label": "exposed_stop",
+          "source": "bullet",
+          "risk": true,
+          "urgent": true,
+          "hit": false,
+          "enemies": 3,
+          "enemy_moving": false,
+          "enemy_at_stop": false,
+          "enemy_on_path": false,
+          "displacement": 0.0
+        },
+        {
+          "step": 142,
+          "prior": 25,
+          "action": 0,
+          "label": "exposed_stop",
+          "source": "bullet",
+          "risk": true,
+          "urgent": true,
+          "hit": false,
+          "enemies": 3,
+          "enemy_moving": false,
+          "enemy_at_stop": false,
+          "enemy_on_path": false,
+          "displacement": 0.0
+        },
+        {
+          "step": 143,
+          "prior": 26,
+          "action": 0,
+          "label": "exposed_stop",
+          "source": "bullet",
+          "risk": true,
+          "urgent": true,
+          "hit": true,
+          "enemies": 3,
+          "enemy_moving": false,
+          "enemy_at_stop": false,
+          "enemy_on_path": false,
+          "displacement": 0.0
+        },
+        {
+          "step": 594,
+          "prior": 6,
+          "action": 0,
+          "label": "exposed_stop",
+          "source": "bullet",
+          "risk": true,
+          "urgent": true,
+          "hit": false,
+          "enemies": 3,
+          "enemy_moving": false,
+          "enemy_at_stop": false,
+          "enemy_on_path": false,
+          "displacement": 0.0
+        },
+        {
+          "step": 595,
+          "prior": 7,
+          "action": 0,
+          "label": "exposed_stop",
+          "source": "bullet",
+          "risk": true,
+          "urgent": true,
+          "hit": false,
+          "enemies": 3,
+          "enemy_moving": false,
+          "enemy_at_stop": false,
+          "enemy_on_path": false,
+          "displacement": 0.0
+        },
+        {
+          "step": 596,
+          "prior": 8,
+          "action": 0,
+          "label": "no_clear_move",
+          "source": "bullet",
+          "risk": false,
+          "urgent": false,
+          "hit": true,
+          "enemies": 3,
+          "enemy_moving": false,
+          "enemy_at_stop": false,
+          "enemy_on_path": false,
+          "displacement": 0.0
+        }
+      ]
+    }
+  },
+  "det_sha256": "e59e09a06c41294fe6fe68de5781f2518e1f14c42cdc8f1489eba04f5edbc93b"
+}

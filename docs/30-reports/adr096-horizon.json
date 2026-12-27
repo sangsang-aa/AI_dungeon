@@ -1,0 +1,178 @@
+{
+  "replay": {
+    "probe": {
+      "steps": 96,
+      "score": -0.779,
+      "damage": 1.5,
+      "reason": "running",
+      "remaining_s": 52.79
+    },
+    "idle": {
+      "steps": 133,
+      "score": -4.999,
+      "damage": 3.0,
+      "reason": "death",
+      "remaining_s": 49.99
+    },
+    "det": {
+      "steps": 353,
+      "score": -3.346,
+      "damage": 3.0,
+      "reason": "death",
+      "remaining_s": 33.46
+    },
+    "sampled": {
+      "steps": 797,
+      "score": 4.5,
+      "damage": 1.5,
+      "reason": "timeout",
+      "remaining_s": 0.0
+    },
+    "corner": {
+      "steps": 207,
+      "score": -4.445,
+      "damage": 3.0,
+      "reason": "death",
+      "remaining_s": 44.45
+    },
+    "reversing": {
+      "steps": 133,
+      "score": -5.009,
+      "damage": 3.0,
+      "reason": "death",
+      "remaining_s": 50.09
+    },
+    "square": {
+      "steps": 255,
+      "score": -4.081,
+      "damage": 3.0,
+      "reason": "death",
+      "remaining_s": 40.81
+    }
+  },
+  "buffers": {
+    "det": [
+      {
+        "offset": 0,
+        "size": 512,
+        "terminal_steps": [
+          353
+        ],
+        "tail_value": 0.14909711480140686,
+        "last_return": 0.15709713101387024,
+        "max_error": 7.511916071401004e-07
+      }
+    ],
+    "sampled": [
+      {
+        "offset": 0,
+        "size": 512,
+        "terminal_steps": [],
+        "tail_value": -0.11960300803184509,
+        "last_return": -0.1126030683517456,
+        "max_error": 1.0170233590844902e-06
+      },
+      {
+        "offset": 512,
+        "size": 512,
+        "terminal_steps": [
+          797
+        ],
+        "tail_value": 0.1289721131324768,
+        "last_return": 0.1369720995426178,
+        "max_error": 1.1501117671564032e-06
+      }
+    ]
+  },
+  "allow_training": false,
+  "live": {
+    "adr096_repeat": [
+      {
+        "mode": "idle",
+        "steps": 152,
+        "reason": "death",
+        "seconds": 11.18,
+        "score": -4.882,
+        "damage": 3.0,
+        "final_dt": 0.06999999999970896,
+        "credited_dt": 0.06999999999970896,
+        "reset_wait_s": 0.0
+      },
+      {
+        "mode": "sampled",
+        "steps": 811,
+        "reason": "timeout",
+        "seconds": 60.0,
+        "score": 5.0,
+        "damage": 1.0,
+        "final_dt": 0.06999999999970896,
+        "credited_dt": 0.010000000002037268,
+        "reset_wait_s": 0.0,
+        "buffers": [
+          {
+            "offset": 0,
+            "size": 512,
+            "terminal_steps": [],
+            "tail_value": 2.4373364448547363,
+            "last_return": 2.44533634185791,
+            "max_error": 7.646215345324947e-07
+          },
+          {
+            "offset": 512,
+            "size": 512,
+            "terminal_steps": [
+              811
+            ],
+            "tail_value": 0.5000312328338623,
+            "last_return": 0.5080312490463257,
+            "max_error": 8.659370296371094e-07
+          }
+        ]
+      }
+    ],
+    "adr096_confirm": [
+      {
+        "mode": "idle",
+        "steps": 136,
+        "reason": "death",
+        "seconds": 10.02,
+        "score": -4.998,
+        "damage": 3.0,
+        "final_dt": 0.06999999999970896,
+        "credited_dt": 0.06999999999970896,
+        "reset_wait_s": 0.5799999999981083
+      },
+      {
+        "mode": "sampled",
+        "steps": 811,
+        "reason": "timeout",
+        "seconds": 60.0,
+        "score": 3.5,
+        "damage": 2.5,
+        "final_dt": 0.06999999999970896,
+        "credited_dt": 0.039999999997235136,
+        "reset_wait_s": 0.0,
+        "buffers": [
+          {
+            "offset": 0,
+            "size": 512,
+            "terminal_steps": [],
+            "tail_value": 3.230417251586914,
+            "last_return": 3.237417221069336,
+            "max_error": 1.1095036995811824e-06
+          },
+          {
+            "offset": 512,
+            "size": 512,
+            "terminal_steps": [
+              811
+            ],
+            "tail_value": 1.9284672737121582,
+            "last_return": 1.93546724319458,
+            "max_error": 5.738868416038656e-07
+          }
+        ]
+      }
+    ]
+  }
+}
