@@ -52,7 +52,7 @@
 3. **离线重放。** 用同一权重、种子、动作约束和采样模式，让 `Wire` 按原顺序返回回执。逐步核对原始帧、特征、动作、价值、logp、奖励、终止和剩余通信事件。按真实局长构造缓冲区，独立核算回报与 GAE，不补帧、不跨局。
 4. **仅训练局更新。** 完整有效的新轨迹通过核验后才更新。混合采样时使用实际联合分布计算 logp、熵与 PPO 比率，分别报告原分布和混合分布 KL。检查数值、参数变化、Adam 步数和保存后重载结果。离线重演历史更新只用于比对已存权重和优化器状态。
 
-参考实现按调用顺序查 [collect](../../scripts/adr100_episodes.py)、[capture / replay / optimize](../../scripts/adr135_ppo.py)、[分组、重试与存档](../../scripts/adr135_short.py)。背景见[整局更新时序验收](../30-reports/adr100-episodes.md)。
+参考实现按调用顺序查 [collect](../../scripts/adr100_episodes.py)、[capture / replay / optimize](../../scripts/adr135_ppo.py)、[分组、重试与存档](../../scripts/adr135_short.py)。背景见[整局更新时序验收](https://github.com/sangsang-aa/AI_dungeon/blob/6901133a0557a7c73aebfd0fb01a89148ae5538d/docs/30-reports/adr100-episodes.md)。
 
 ### 保存哪些证据
 
@@ -69,7 +69,7 @@
 
 ### 如何复核已有实验
 
-在项目根目录按 [RUNBOOK 的翻滚观测复验](RUNBOOK.md#adr-135-翻滚观测复验)先设置当前会话的 `PYTHONPATH`，再运行第九轮的 `adr135_short.py` 命令。使用原目录、不加 `--live`，完成时应看到 `Verified 24 episodes`。缺少原始轨迹或权重时标明只能核对汇总。下表区分三种常见检查的证明范围。
+在项目根目录按 [RUNBOOK 的翻滚观测复验](https://github.com/sangsang-aa/AI_dungeon/blob/6901133a0557a7c73aebfd0fb01a89148ae5538d/docs/40-ops/RUNBOOK.md#adr-135-翻滚观测复验)先设置当前会话的 `PYTHONPATH`，再运行第九轮的 `adr135_short.py` 命令。使用原目录、不加 `--live`，完成时应看到 `Verified 24 episodes`。缺少原始轨迹或权重时标明只能核对汇总。下表区分三种常见检查的证明范围。
 
 | 检查 | 能确认什么 |
 |---|---|
@@ -87,7 +87,7 @@
 | 正常死亡、贴墙、长停受伤、滚中撞敌 | 保留原局并计入行为统计。按事先写好的停止条件执行，不能重采替换差成绩 |
 | 满时但目标行为没出现 | 分别报告生存和目标行为。核对机会数、动作概率、请求、执行、事件匹配和付分次数，再决定下一轮改什么 |
 
-**实际案例。** [第九轮](../30-reports/adr135-landing.md) 的 `artifacts/adr135_short/20261224_pair8/obs68/train04/0/failure.json` 记录了请求 522，观测序号从 63662 跳到 63664。间隔约 166 ms，虽在时间上限内仍缺一帧。首次尝试保留在 `0/`，原种子重采在 `1/`。检查时间和检查序号缺一不可。
+**实际案例。** [第九轮](https://github.com/sangsang-aa/AI_dungeon/blob/6901133a0557a7c73aebfd0fb01a89148ae5538d/docs/30-reports/adr135-landing.md) 的 `artifacts/adr135_short/20261224_pair8/obs68/train04/0/failure.json` 记录了请求 522，观测序号从 63662 跳到 63664。间隔约 166 ms，虽在时间上限内仍缺一帧。首次尝试保留在 `0/`，原种子重采在 `1/`。检查时间和检查序号缺一不可。
 
 ## 5. 判断能否进入下一阶段
 
