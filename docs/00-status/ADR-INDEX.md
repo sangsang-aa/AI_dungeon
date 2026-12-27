@@ -6,6 +6,7 @@
 
 | 问题 | 直接阅读 |
 |---|---|
+| 移动和翻滚还剩哪些问题 | [ADR-198 完美性收口清单](../20-tasks/adr198-polish.md) |
 | 怎样判断该不该重新做实验 | [重查条件](../20-tasks/adr177-curriculum.md#开工前先查这张表) · [历史故障](../30-reports/known-issues.md) |
 | 固定房与控制台怎么验收 | [固定房](../20-tasks/S3-fixed-arena.md) · [P4](../20-tasks/S2.5-console.md) |
 | 为什么旧生存成绩作废 | [卡门与逃房](../30-reports/S3-failure.md) |
@@ -19,7 +20,7 @@
 原文有 ADR-029b、029c。ADR-126 只有上表中的报告，没有独立决策标题。
 
 <details>
-<summary>ADR-175 – ADR-197　资产、机会审计、固定房课程与泛化实测</summary>
+<summary>ADR-175 – ADR-198　资产、机会审计、固定房课程与泛化实测</summary>
 
 | 编号 | 决策标题 |
 |---|---|
@@ -46,6 +47,7 @@
 | ADR-195 | [三种初始化离线对照](../20-tasks/adr177-curriculum.md#adr-195-三种初始化离线对照) |
 | ADR-196 | [攻击观测四向 PPO](../20-tasks/adr177-curriculum.md#adr-196-攻击观测四向-ppo) |
 | ADR-197 | [三种敌人与四向陷阱泛化](../20-tasks/adr177-curriculum.md#adr-197-三种敌人与四向陷阱泛化) |
+| ADR-198 | [移动与翻滚阶段收口和遗留问题](../20-tasks/adr198-polish.md) |
 
 </details>
 
