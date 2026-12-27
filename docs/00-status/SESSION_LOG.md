@@ -2468,3 +2468,7 @@ codex/adr175-action-modules，基于 6d8fe32，延续未提交工作区。用户
 ## 2026-12-27 封存 ADR-196
 
 用户确认阶段收口并提交。冻结候选、报告、清单和配置摘要在 [本地封存目录](../../artifacts/frozen/adr196-update32/manifest.json)，权重核对与严格重载通过。下一阶段为普通子弹兵、红霰、蓝霰各一只加四向陷阱的冻结测试。
+
+## 2026-12-27 ADR-197 混合泛化完成
+
+封存提交 aa3ae8f，分支 codex/adr175-action-modules。用户批准正常关闭和部署并自行启动游戏。备份插件 C9958ADD…6129，部署 B0BCACE1…E04F。新增显式混合重置、独立冻结入口、测试及回放，不改 ADR-196 训练源码摘要所列 Python 文件。[51 项相关测试](../../artifacts/adr197_mixed/tests.log)、[C# 测试](../../artifacts/adr197_mixed/csharp_final.log)、Release 构建及[完整离线复验](../../artifacts/adr197_mixed/replay.log)均通过，未跑历史全量。[10 局实测](../20-tasks/adr177-curriculum.md#蓝霰混合阵容实测)全部满时，无重采，3 局无伤，模型原件和封存副本未变。进程 27900 最后 seq 8267 默认双红暂停。未训练或推送。

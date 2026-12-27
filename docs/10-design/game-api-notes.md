@@ -217,7 +217,7 @@ public class EnemyDatabase : AssetBundleDatabase<AIActor, EnemyDatabaseEntry>
 
 ### ADR-135 红色霰弹枪敌怪（2026-12-24 更正）
 
-> 2026-12-24 用户更正：此前误记为蓝色 `BulletShotgunMan_Blue`，目标应为**红色霰弹枪敌怪**。本机资源包中没有 `BulletShotgunMan_Red.prefab`；红色（基础）霰弹枪敌怪即下表基础预制体 `BulletShotgunMan`。蓝色 `_Blue` 作废，不再使用。
+> 2026-12-24 用户更正，训练目标为**红色霰弹枪敌怪**。本机资源包中没有 `BulletShotgunMan_Red.prefab`，红色基础预制体为 `BulletShotgunMan`。2026-12-27 用户指定蓝霰仅用于 ADR-197 冻结泛化测试。
 
 本机 `EtG_Data/StreamingAssets/Assets` 下只读解析 `enemies_base_001` 中的 EnemyDatabase 和预制体（2026-12-23 首次查证，2026-12-24 复核红色目标），以现有 BulletMan 校准字段，核对路径、AIActor 所属 GameObject 名、同一对象上的 EnemyGuid 及图鉴名称键。
 
@@ -225,7 +225,7 @@ public class EnemyDatabase : AssetBundleDatabase<AIActor, EnemyDatabaseEntry>
 |---|---|---|---|
 | BulletMan | `01972dee89fc4404a5c408d50007dad5` | `#BULLETGUNDEAD_ENCNAME` | 现有三敌 |
 | **BulletShotgunMan** | `128db2f0781141bcb505d8f00f9e4d47` | `#SHOTGUNMAN_ENCNAME` | **红色霰弹枪敌怪（基础预制体，无 `_Red` 后缀）**；相关基础攻击脚本为 `BulletShotgunManRedBasicAttack1`，预制体数据中的显示名为 "Shotgun Man" |
-| BulletShotgunMan_Blue | `b54d89f9e802455cbb2b8a96a31e8259` | `#SHOTGUNMANBLUE_ENCNAME` | 蓝色变体，**已弃用/不使用**（此前误记为目标） |
+| BulletShotgunMan_Blue | `b54d89f9e802455cbb2b8a96a31e8259` | `#SHOTGUNMANBLUE_ENCNAME` | ADR-197 冻结测试，按 GUID 生成，首局[日志](../../artifacts/adr197_mixed/run01/mixed/00/0/plugin.log)核对蓝霰实例及其弹源 |
 
 目标路径为 `Assets/Data/Enemies/BulletShotgunMan.prefab`。用途更正（用户 2026-12-24）：加入红色霰弹枪敌怪是为了以必须执行翻滚才能应对的敌人提高翻滚探索与使用率；原“仅训练成功后做独立四敌测试”的安排作废。生成时用 `EnemyDatabase.GetOrLoadByGuid("128db2f0781141bcb505d8f00f9e4d47")`（或 `GetOrLoadByName("BulletShotgunMan")`），再核对预制体和生成实例的 `EnemyGuid`。阶段 1 实机（2026-12-24）首次生成验证：`AIActor.Spawn` 后 `EnemyGuid` 一致，初始 HP **30**（Bullet Kin 为 15）；在偏移 `(0,6)` 时实际落点 local `(11.25,17.91)`；约每 3.6 游戏秒发射一次 **5 弹扇形齐射**（Bullet Kin 为单发）；软重置后每次由 `ClearSpawned` 清除并重新生成。尚未参与训练。
 

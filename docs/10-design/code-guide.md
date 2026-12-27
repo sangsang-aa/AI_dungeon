@@ -18,6 +18,7 @@
 | 枪口与候选动作 | [新版观测与适配器](../../python/etg_gym/attack_obs.py) · [停步对照](../../scripts/adr194_obs.py) · [测试](../../tests/test_adr194_obs.py) |
 | PPO 初始化比较 | [三种初始化和采样概率](../../scripts/adr195_init.py) · [分布、阈值和几何测试](../../tests/test_adr195_init.py) |
 | 四向攻击观测 PPO | [训练与续跑](../../scripts/adr196_ppo.py) · [更新重演与同帧对照](../../scripts/adr196_report.py) · [近敌及奖励复算](../../scripts/adr196_near.py) · [测试](../../tests/test_adr196_ppo.py) |
+| 三种敌人与四向陷阱 | [混合重置与弹源](../../python/etg_gym/mixed_eval.py) · [冻结评估](../../scripts/adr197_mixed.py) · [测试](../../tests/test_adr197_mixed.py) |
 | 课程弹幕 | [插件](../../game/EtgGym/ProjectileCourse.cs) · [客户端](../../python/etg_gym/course_ipc.py) · [单弹](../../scripts/adr179_single_shot.py) · [布局](../../scripts/adr180_wall.py) · [整排验证](../../scripts/adr181_wall_probe.py) · [走滚对照](../../scripts/adr182_routes.py) |
 
 > 下方各节是 2026-12-24 的 ADR-134/135 代码快照。章节内的“当前”指当时的版本。9×65 对应步行，9×68 对应早期走滚，旧脚本仅供复验。

@@ -19,7 +19,7 @@
 原文有 ADR-029b、029c。ADR-126 只有上表中的报告，没有独立决策标题。
 
 <details>
-<summary>ADR-175 – ADR-196　资产、机会审计、固定房课程与红霰实测</summary>
+<summary>ADR-175 – ADR-197　资产、机会审计、固定房课程与泛化实测</summary>
 
 | 编号 | 决策标题 |
 |---|---|
@@ -45,6 +45,7 @@
 | ADR-194 | [攻击观测与停步复算](../20-tasks/adr177-curriculum.md#攻击观测与停步复算) |
 | ADR-195 | [三种初始化离线对照](../20-tasks/adr177-curriculum.md#adr-195-三种初始化离线对照) |
 | ADR-196 | [攻击观测四向 PPO](../20-tasks/adr177-curriculum.md#adr-196-攻击观测四向-ppo) |
+| ADR-197 | [三种敌人与四向陷阱泛化](../20-tasks/adr177-curriculum.md#adr-197-三种敌人与四向陷阱泛化) |
 
 </details>
 

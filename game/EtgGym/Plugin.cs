@@ -1776,7 +1776,8 @@ namespace EtgGym
                     _lastResetSeq = action.Seq;
                     ProjectileCourse.End();
                     bool course = action.SingleShot || action.Wall;
-                    bool resetOk = ArenaController.IsInDungeon() && ArenaController.SoftReset(player, course, action.RedLayout);
+                    bool resetOk = ArenaController.IsInDungeon() &&
+                        ArenaController.SoftReset(player, course, action.RedLayout, action.MixedEval);
                     if (resetOk && course) resetOk = ProjectileCourse.Begin(player, action.Seq, action.Wall);
                     if (resetOk && action.RedTrap)
                         resetOk = ProjectileCourse.BeginTimed(player, action.Seq, Time.time, action.TrapSides);

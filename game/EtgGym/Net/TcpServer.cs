@@ -38,6 +38,7 @@ namespace EtgGym.Net
         public bool RedTrap;
         public int TrapSides;
         public bool AttackProbe;
+        public bool MixedEval;
         public bool ShotProbe;
         public bool ShotVelocityV1;
         public int Seq;
@@ -172,6 +173,8 @@ namespace EtgGym.Net
             action.Seq = JsonInt(line, "seq", 0);
             action.RedTrap = line.IndexOf("\"red_trap\"", StringComparison.Ordinal) >= 0;
             action.AttackProbe = line.IndexOf("\"attack_probe\"", StringComparison.Ordinal) >= 0;
+            action.MixedEval = line.IndexOf("\"mixed_eval\"", StringComparison.Ordinal) >= 0;
+            if (action.MixedEval && (!action.AttackProbe || !action.RedTrap)) return;
             if (action.AttackProbe && line.IndexOf("\"red_layout\"", StringComparison.Ordinal) < 0) return;
             if (action.RedTrap && JsonInt(line, "red_layout", 0) < 10000) return;
             if (action.RedTrap)
@@ -256,6 +259,10 @@ namespace EtgGym.Net
                         break;
                     case "\"attack_probe\"":
                         if (!layout || value != "1") return false;
+                        break;
+                    case "\"mixed_eval\"":
+                        if (!layout || value != "1" || action.TrapSides == 0 ||
+                            action.RedLayout < 10000 || !action.AttackProbe) return false;
                         break;
                     case "\"red_shotgun\"":
                         if (!layout || value != "3") return false;

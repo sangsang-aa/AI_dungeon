@@ -18,6 +18,7 @@ namespace EtgGym.Arena
         // ADR-136: red Shotgun Kin is the base BulletShotgunMan prefab (no _Red prefab).
         public const string RedShotgunPrefab = "BulletShotgunMan";
         public const string RedShotgunGuid = "128db2f0781141bcb505d8f00f9e4d47";
+        public const string BlueShotgunGuid = "b54d89f9e802455cbb2b8a96a31e8259";
         public const int FixedRunSeed = 20261108;
 
         // Fixed offsets from the player's teleport spot. Room-local is logged as well.
@@ -463,7 +464,8 @@ namespace EtgGym.Arena
         /// Teleports the player to the entrance room's centered clear spot and spawns 3 Bullet Kin.
         /// Safe to call repeatedly; previous tracked enemies are cleared first.
         /// </summary>
-        public static bool Setup(PlayerController player, bool emptyCourse = false, int redLayout = 0)
+        public static bool Setup(PlayerController player, bool emptyCourse = false, int redLayout = 0,
+                                 bool mixedEval = false)
         {
             ProjectileCourse.End();
             GameManager gm = GameManager.Instance;
@@ -600,6 +602,7 @@ namespace EtgGym.Arena
 
             LogRoomInfo("setup");
 
+            if (mixedEval && (emptyCourse || redLayout < 10000)) return false;
             if (emptyCourse) return fixedRoomOk && !TestMode;
             if (redLayout != 0 && (!fixedRoomOk || TestMode || RosterMode != 3)) return false;
             AIActor prefab = EnemyDatabase.GetOrLoadByName(BulletKinPrefab);
@@ -647,6 +650,29 @@ namespace EtgGym.Arena
                 }
                 Vector2[] offsets = RedOffsets(redLayout);
                 if (offsets == null) return false;
+                if (mixedEval)
+                {
+                    if (offsets.Length != 3 || withKin) return false;
+                    // ADR-197. Site order assigns Kin, red, blue only on this explicit reset.
+                    string[] guids = { BulletKinGuid, RedShotgunGuid, BlueShotgunGuid };
+                    AIActor[] actors = { prefab, twoRedPrefab, EnemyDatabase.GetOrLoadByGuid(BlueShotgunGuid) };
+                    for (int j = 0; j < actors.Length; j++)
+                        if (actors[j] == null || actors[j].EnemyGuid != guids[j])
+                        {
+                            Log("[mixed-eval] missing or mismatched prefab " + guids[j]);
+                            return false;
+                        }
+                    for (int j = 0; j < actors.Length; j++)
+                    {
+                        AIActor spawned = AIActor.Spawn(actors[j], origin + offsets[j], room, true,
+                            AIActor.AwakenAnimationType.Awaken, true);
+                        if (spawned != null) Spawned.Add(spawned);
+                        if (spawned == null || spawned.EnemyGuid != guids[j]) return false;
+                        Log("[mixed-eval] layout=" + redLayout + " index=" + j + " guid=" + spawned.EnemyGuid);
+                    }
+                    LogCounts(player, "after-spawn");
+                    return true;
+                }
                 if (redLayout != 0) Log("[red-layout] sites=" + redLayout);
                 for (int i = 0; i < offsets.Length; i++)
                 {
@@ -860,8 +886,10 @@ namespace EtgGym.Arena
         /// Soft reset: clear all room enemies + all projectiles, heal player, then run Setup.
         /// Never uses QuickRestart.
         /// </summary>
-        public static bool SoftReset(PlayerController player, bool emptyCourse = false, int redLayout = 0)
+        public static bool SoftReset(PlayerController player, bool emptyCourse = false, int redLayout = 0,
+                                     bool mixedEval = false)
         {
+            if (mixedEval && redLayout < 10000) return false;
             if (redLayout != 0 && (emptyCourse || RosterMode != 3 || RedOffsets(redLayout) == null)) return false;
             ProjectileCourse.End();
             if (player == null || !IsPilot(player))
@@ -890,7 +918,7 @@ namespace EtgGym.Arena
                 player.healthHaver.ForceSetCurrentHealth(player.healthHaver.GetMaxHealth());
             }
 
-            bool ok = Setup(player, emptyCourse, redLayout);
+            bool ok = Setup(player, emptyCourse, redLayout, mixedEval);
             if (ok) SoftResetCount++;
             if (player.healthHaver != null)
             {

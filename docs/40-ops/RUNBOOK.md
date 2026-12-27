@@ -5,6 +5,19 @@
 
 ---
 
+## ADR-197 蓝霰泛化复验
+
+以下命令离线核对封存哈希、10 局回执、清场、三类弹源、策略动作、双红恢复与报告。依赖本地只读副本和实机记录。提交 aa3ae8f 和本地标签 adr196-update32 固定原训练代码，Git 不含模型。
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path python).Path
+$py = ".\.venv\Scripts\python.exe"
+& $py -B -m unittest tests.test_adr197_mixed tests.test_adr196_ppo
+& $py -B -m scripts.adr197_mixed artifacts/adr197_mixed/run01
+```
+
+若另获实机要求，使用新空目录，将 --live 加在最后。启动前检查部署 SHA256、配置、8765 独占、固定房和连续时钟。只在重置包附加 mixed_eval=1，按点位顺序放子弹兵、红霰和蓝霰。首局核对 GUID 和发弹，十局报告中检查 exposure_ok 与 passed。正常死亡计入结果，技术故障保留原始尝试并在核查后以原目录续跑。最后核对 restore 回执、插件持有暂停和模型摘要。
+
 ## ADR-196 四向攻击观测 PPO 复验
 
 已有 run01 先按下列方式离线复算，不连接游戏。report 从已校验的逐步特征重演所有更新，重查模型、优化器、逐局事件和留出动作。near 用实际回执核对每拍奖励和近距分布。

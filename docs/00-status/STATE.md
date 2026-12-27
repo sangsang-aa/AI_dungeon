@@ -2,12 +2,13 @@
 
 2026-12-27 · [待办与验收](NEXT.md) · [决策索引](ADR-INDEX.md)
 
-**ADR-196 已完成 128 局四向 PPO 和 23 局冻结验收。** 四向 10 局总失血 19.5 → 9，近枪口停步未解决。保留 [update32 候选](../../artifacts/adr196_ppo/run01/train/update32.pt)，正式基线 ADR-189，插件 ADR-193。已恢复默认双红并断开暂停，无训练运行。
+**ADR-197 蓝霰混合泛化通过。** 普通子弹兵、红霰、蓝霰各一只加四向陷阱，冻结 [update32](../../artifacts/frozen/adr196-update32/update32.pt) 后 10/10 满时，3 局无伤。正式基线 ADR-189，当前插件 ADR-197。已恢复满血双红并断开暂停，无训练运行。
 
 上轮断开后曾出现[窗口无响应](../../artifacts/adr182_routes/live04/post_check.log)。12 月 27 日只读检查时 Windows 显示已恢复响应，复发原因未知。
 
 | 证据 | 结论与边界 |
 |---|---|
+| [ADR-197 冻结实测](../20-tasks/adr177-curriculum.md#蓝霰混合阵容实测) · [报告](../../artifacts/adr197_mixed/run01/report.json) | 蓝霰每局有发弹，四边均有陷阱。混合组穿过 44 排，其中 40 排无伤落地。总失血比同权重三红多 2.5 心。 |
 | [ADR-196 结果](../20-tasks/adr177-curriculum.md#四向-ppo-训练完成与归因) · [近敌](../../artifacts/adr196_ppo/run01/near128.json) · [完整复算](../../artifacts/adr196_ppo/run01/audit32.json) | 32 批独立复算通过。105168 步无躲避加分，敌人中心 2 格内占时 2.26%，覆盖 40.21% 受伤。近前摇枪口 402 次决策去除枪械分支后最大分动作全相同。 |
 | [ADR-195 对照](../20-tasks/adr177-curriculum.md#三种初始化的实测回放结果) · [逐局与逐种子](../../artifacts/adr195_init/results.json) | 13 局 9518 次自由决策。分数减半时近枪口原选停组非停概率 0.59% → 9.37%，无伤窗口停步 97.68% → 85.14%。最大分动作不变。 |
 | [ADR-194 结果](../20-tasks/adr177-curriculum.md#攻击观测与停步复算) · [逐拍报告](../../artifacts/adr194_obs/audit.json) | 2427 次初始输出一致。枪口不足 2 格且有前摇时 48 次中 45 次选停。唯一受伤前的 4 次停步概率均超过 99.98%。 |

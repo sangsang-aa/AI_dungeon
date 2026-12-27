@@ -169,8 +169,18 @@ namespace EtgGym
             foreach (string bad in new[] { "12345", "123455", "112233", "123412.0", "1234123", "0123412" })
                 tcp.OnActionLine(timed.Replace("red_trap\":1","red_trap\":"+bad));
             Check(!tcp.TryGetAction(out action), "invalid trap configuration");
+            string mixed = attack.Replace("10203","10203,\"red_trap\":123412,\"mixed_eval\":1");
+            foreach (string bad in new[] {mixed.Replace("123412","1"), mixed.Replace("10203","102"),
+                    mixed.Replace("\"attack_probe\":1","\"move\":0"), mixed.Replace("mixed_eval\":1","mixed_eval\":2"),
+                    mixed.Replace("mixed_eval\":1","mixed_eval\":1,\"mixed_eval\":1"),
+                    mixed.Replace("\"red_trap\":123412,","")})
+                tcp.OnActionLine(bad);
+            Check(!tcp.TryGetAction(out action), "unqualified mixed roster");
+            tcp.OnActionLine(mixed);
+            Check(tcp.TryGetAction(out action) && action.MixedEval && action.AttackProbe
+                && action.TrapSides==123412 && action.RedLayout==10203, "mixed evaluation");
             tcp.OnActionLine(attack);
-            Check(tcp.TryGetAction(out action) && action.AttackProbe && !action.RedTrap, "attack probe");
+            Check(tcp.TryGetAction(out action) && action.AttackProbe && !action.RedTrap && !action.MixedEval, "attack probe");
             tcp.OnActionLine(timed.Replace("red_trap\":1","red_trap\":123412"));
             Check(tcp.TryGetAction(out action) && action.RedTrap && action.TrapSides==123412,"four sides parser");
             tcp.OnActionLine(timed);
