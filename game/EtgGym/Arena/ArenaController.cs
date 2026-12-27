@@ -47,6 +47,33 @@ namespace EtgGym.Arena
             new Vector2(3f, 6f)
         };
 
+        // ADR-190: ordered, one-based indices, two decimal digits per site.
+        // The zero command preserves the historical roster and spawn offsets.
+        private static readonly Vector2[] RedSites = new Vector2[]
+        {
+            new Vector2(-3,6), new Vector2(3,6), new Vector2(0,-7),
+            new Vector2(-6,3), new Vector2(-6,0), new Vector2(-6,-3),
+            new Vector2(-3,-6), new Vector2(3,-6), new Vector2(6,-3),
+            new Vector2(6,0), new Vector2(6,3), new Vector2(0,6)
+        };
+
+        private static Vector2[] RedOffsets(int layout)
+        {
+            if (layout == 0) return TwoRedOffsets;
+            if (layout < 100 || layout > 121212) return null;
+            var offsets = new Vector2[layout < 10000 ? 2 : 3];
+            int mask = 0;
+            for (int i = offsets.Length - 1; i >= 0; --i)
+            {
+                int site = layout % 100;
+                if (site < 1 || site > RedSites.Length || (mask & (1 << site)) != 0) return null;
+                mask |= 1 << site;
+                offsets[i] = RedSites[site - 1];
+                layout /= 100;
+            }
+            return offsets;
+        }
+
         private static readonly List<AIActor> Spawned = new List<AIActor>();
 
         /// <summary>Debug-only: keeps the player alive during 20x arena consistency tests.</summary>
@@ -436,8 +463,9 @@ namespace EtgGym.Arena
         /// Teleports the player to the entrance room's centered clear spot and spawns 3 Bullet Kin.
         /// Safe to call repeatedly; previous tracked enemies are cleared first.
         /// </summary>
-        public static bool Setup(PlayerController player)
+        public static bool Setup(PlayerController player, bool emptyCourse = false, int redLayout = 0)
         {
+            ProjectileCourse.End();
             GameManager gm = GameManager.Instance;
             if (player == null || gm == null)
             {
@@ -572,6 +600,8 @@ namespace EtgGym.Arena
 
             LogRoomInfo("setup");
 
+            if (emptyCourse) return fixedRoomOk && !TestMode;
+            if (redLayout != 0 && (!fixedRoomOk || TestMode || RosterMode != 3)) return false;
             AIActor prefab = EnemyDatabase.GetOrLoadByName(BulletKinPrefab);
             if (prefab == null)
             {
@@ -615,9 +645,12 @@ namespace EtgGym.Arena
                     Log("[S1-A] roster RED prefab not found guid=" + RedShotgunGuid);
                     return false;
                 }
-                for (int i = 0; i < TwoRedOffsets.Length; i++)
+                Vector2[] offsets = RedOffsets(redLayout);
+                if (offsets == null) return false;
+                if (redLayout != 0) Log("[red-layout] sites=" + redLayout);
+                for (int i = 0; i < offsets.Length; i++)
                 {
-                    Vector2 redDesired = origin + TwoRedOffsets[i];
+                    Vector2 redDesired = origin + offsets[i];
                     AIActor redActor = AIActor.Spawn(twoRedPrefab, redDesired, room, true,
                         AIActor.AwakenAnimationType.Awaken, true);
                     if (redActor == null)
@@ -827,8 +860,10 @@ namespace EtgGym.Arena
         /// Soft reset: clear all room enemies + all projectiles, heal player, then run Setup.
         /// Never uses QuickRestart.
         /// </summary>
-        public static bool SoftReset(PlayerController player)
+        public static bool SoftReset(PlayerController player, bool emptyCourse = false, int redLayout = 0)
         {
+            if (redLayout != 0 && (emptyCourse || RosterMode != 3 || RedOffsets(redLayout) == null)) return false;
+            ProjectileCourse.End();
             if (player == null || !IsPilot(player))
             {
                 Log("[S1-B] soft reset refused: player null or not Pilot");
@@ -855,7 +890,7 @@ namespace EtgGym.Arena
                 player.healthHaver.ForceSetCurrentHealth(player.healthHaver.GetMaxHealth());
             }
 
-            bool ok = Setup(player);
+            bool ok = Setup(player, emptyCourse, redLayout);
             if (ok) SoftResetCount++;
             if (player.healthHaver != null)
             {

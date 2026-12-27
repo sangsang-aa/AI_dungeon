@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>一道移动弹幕 · 离线路线对照</title>
+<style>
+*{box-sizing:border-box}body{margin:28px auto;padding:0 18px;max-width:1150px;background:#0c1521;color:#e9f3ff;font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif}
+small,p,footer{color:#a9bed3}h1{font-size:26px;margin:5px 0}p{margin:0 0 16px}
+nav,header{display:flex;align-items:center;gap:12px}nav{position:sticky;top:0;background:#0c1521;padding:10px 0;z-index:1}
+input{flex:1;min-width:50px;accent-color:#66e0d1}button{cursor:pointer;color:inherit;font:inherit;border:1px solid #38526b;border-radius:7px;background:#20344a;padding:5px 12px}button:hover{background:#365271}
+main{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin:10px 0 18px}article{background:#142233;padding:14px;border-radius:10px}header{justify-content:space-between}
+em{font-style:normal;color:#74decb}.hurt{color:#ff9f8b}output{font-variant-numeric:tabular-nums}svg{display:block;width:100%;margin:12px 0}article button{padding:2px 8px;font-size:13px}
+@media(max-width:720px){main{grid-template-columns:1fr}header{flex-wrap:wrap}body{padding:0 12px}}
+</style>
+<small>ADR-180　/　固定房局部坐标　/　离线推演</small>
+<h1>同一个目的地，六条路线</h1>
+<p>弹排从上方 6 格迎面移来。拖动时间轴，或点每张图的「跨线」看弹心与角色等高的瞬间。</p>
+<nav><button id="play">播放</button><input id="clock" type="range" min="0" max="2600" step="1" value="500" aria-label="游戏时间"><output></output></nav>
+<main></main>
+<footer>虚线为计划路线，蓝框为角色，金框为翻滚，红点为弹，绿圈为目标。显示的是房间纵向局部范围。伤后轨迹仅延续原计划，未模拟击退。无伤需落地后在圈内停稳 0.2 秒。翻滚使用第二轮单弹轨迹，未运行模型。</footer>
+<script>
+const cases=/*CASES*/[], root=document.querySelector("main"), clock=document.querySelector("#clock"), play=document.querySelector("#play");
+const names={solid:"连续排",short:"短排",gaps:"留缝排"}, results={arrived_hurt:"预计受伤",clean_bypass:"步行无伤",roll_cross:"穿弹无伤"};
+const X=x=>x*30,Y=y=>225-y*30;
+let timer=null;
+function stop(){clearInterval(timer);timer=null;play.textContent="播放"}
+function jump(ms){stop();clock.value=Math.round(ms);draw()}
+for(const c of cases){
+ const a=document.createElement("article"), hurt=c.end==="arrived_hurt";
+ a.innerHTML='<header><b>'+names[c.kind]+' · '+c.move+'</b><em class="'+(hurt?'hurt':'')+'">'+results[c.end]+'</em></header>'+
+ '<svg viewBox="0 0 600 270" aria-label="路线及弹排"></svg><header><button>跨线 '+c.crossing[0].toFixed(3)+' s</button><small>'+
+ (c.launch===null?'':'起滚 '+c.launch.toFixed(2)+' s　落地 '+c.landing.toFixed(2)+' s　')+'停稳 '+c.time.toFixed(2)+' s</small></header>';
+ a.querySelector("button").onclick=()=>jump(c.crossing[0]*1000);
+ c.svg=a.querySelector("svg");root.append(a);
+}
+function draw(){
+ const t=Number(clock.value)/1000;
+ document.querySelector("output").textContent=t.toFixed(3)+" s";
+ for(const c of cases){
+  const v=Math.min(c.time,t), path=c.track;
+  let i=1;while(i<path.length-1 && path[i][0]<v)i++;
+  const a=path[i-1],b=path[i],u=(v-a[0])/(b[0]-a[0]),px=X(a[1]+u*(b[1]-a[1])),py=Y(a[2]+u*(b[2]-a[2]));
+  const color=c.launch!==null&&v>=c.launch&&v<c.landing?"#ffd57c":"#8bc9ff";
+  const dots=c.xs.map(x=>'<circle cx="'+X(x)+'" cy="'+Y(c.lead-c.speed*v)+'" r="5.625" fill="#ff856e"/>').join("");
+  c.svg.innerHTML='<defs><pattern id="grid'+cases.indexOf(c)+'" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M30 0H0V30" stroke="#24394f" fill="none"/></pattern></defs>'+
+  '<rect width="600" height="270" fill="#0e1a28"/><rect width="600" height="270" fill="url(#grid'+cases.indexOf(c)+')"/>'+
+  '<circle cx="'+X(path[0][1])+'" cy="'+Y(c.goal)+'" r="22.5" fill="#174940" stroke="#69e8b9" stroke-width="2"/>'+
+  '<polyline points="'+path.map(p=>X(p[1])+","+Y(p[2])).join(" ")+'" stroke="#95acc2" stroke-width="2" stroke-dasharray="5 4" fill="none"/>'+dots+
+  '<rect x="'+(px-7.5)+'" y="'+(py-9.375)+'" width="15" height="18.75" fill="'+color+'" fill-opacity=".5" stroke="'+color+'" stroke-width="2"/>';
+ }
+}
+clock.oninput=()=>{stop();draw()};
+play.onclick=()=>{if(timer!==null){stop();return}if(+clock.value>=2600)clock.value=0;play.textContent="暂停";
+ timer=setInterval(()=>{clock.value=+clock.value+10;draw();if(+clock.value>=2600)stop()},25)};
+draw()
+</script></html>

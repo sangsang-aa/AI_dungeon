@@ -5,6 +5,247 @@
 
 ---
 
+## ADR-196 四向攻击观测 PPO 复验
+
+已有 run01 先按下列方式离线复算，不连接游戏。report 从已校验的逐步特征重演所有更新，重查模型、优化器、逐局事件和留出动作。near 用实际回执核对每拍奖励和近距分布。
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path python).Path
+$py = ".\.venv\Scripts\python.exe"
+$root = "artifacts/adr196_ppo/run01"
+& $py -B -m unittest tests.test_adr196_ppo tests.test_adr195_init tests.test_adr194_obs tests.test_adr193_attack tests.test_adr192_sides tests.test_adr191_trap tests.test_adr190_red tests.test_adr189_survival
+& $py -B -m scripts.adr196_report $root
+& $py -B -m scripts.adr196_near $root 128
+```
+
+如需从原始通信重新执行整条离线链，运行 `& $py -B -m scripts.adr196_ppo $root`。日程和源码摘要必须匹配。实机另用新目录，仅在用户要求实机时给该命令加 --live。入口按冻结一局、128 局训练、四向 10 局、普通 10 局、探针 3 局、双红恢复执行。每局回放核实后才接纳，每 4 局保存检查点并重载。旧模型加载走 initial()，新模型另需 load_state_dict 加载检查点 net，不能交给 ADR-190 的普通 network。
+
+若因时钟异常退出，先看 failure.txt、wire 末尾及断开暂停，确认原进程退出。失焦先切回游戏并核对两次稳定日志。技术失败按原日程、同目录及相同源码恢复，已通过的批次只重载并核对摘要。完成后核对 restore 的 wire 末帧、零弹、满血、默认双红、无探针及插件持有暂停。
+
+## ADR-195 初始化离线复验
+
+使用 ADR-190 update04 和 ADR-193、ADR-192 两组实测原始回执。仅复放，不启动游戏或优化器。结果存在时逐字段核对，包含逐局、逐种子、整体结果及缩放边界。
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path python).Path
+$py = ".\.venv\Scripts\python.exe"
+& $py -B -m unittest tests.test_adr195_init tests.test_adr194_obs tests.test_adr193_attack tests.test_adr192_sides tests.test_adr191_trap tests.test_adr190_red tests.test_adr189_survival
+& $py -B -m scripts.adr195_init artifacts/adr195_init/results.json
+```
+
+预期 3 局普通三红、10 局四向，9518 次自由决策。near_stop 的 stop 是原本选停那 45 拍继续停步的平均概率。reset_min 与 reset_max 是各列独立极值，不能当作同一个种子的表现。
+
+## ADR-194 攻击观测离线复验
+
+从项目根目录运行。仅重放 ADR-193 录制和计算梯度，无优化步骤。已有报告将逐字段核对。
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path python).Path
+$py = ".\.venv\Scripts\python.exe"
+& $py -B -m unittest tests.test_adr194_obs tests.test_adr193_attack tests.test_adr192_sides tests.test_adr191_trap tests.test_adr190_red tests.test_adr189_survival
+& $py -B -m scripts.adr194_obs artifacts/adr194_obs/audit.json
+```
+
+预期 2427 次自由决策，48 次近枪口前摇，其中 45 次选停。4 个失血窗口对应同一次事件。首版 report.json 缺概率与梯度信息，以 audit.json 为准。
+
+## ADR-193 攻击观测复验
+
+以下仅读实测轨迹。旧轨迹脚本需要全新的输出名，后续复放和统计会核对现有文件。
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path python).Path
+$py = ".\.venv\Scripts\python.exe"
+$dir = "artifacts/adr193_attack/run01"
+$model = "artifacts/adr190_red/run01/train/update04.pt"
+& $py -B -m unittest tests.test_adr193_attack tests.test_adr190_red
+& $py -B -m scripts.adr193_legacy "artifacts/adr193_attack/legacy-$([guid]::NewGuid()).json"
+& $py -B -m scripts.adr190_red $dir attack --model $model
+& $py -B -m scripts.adr190_red $dir probe
+& $py -B -m scripts.adr193_attack $dir
+```
+
+预期 148 波，前摇覆盖 148，492 个有效预警拍。新实测须另用空目录，核对插件、权重、固定房、运行时钟和 TCP 独占。仅获实机确认后按顺序为 attack 和 probe 两条命令追加 --live，核对每条退出码。probe 最后恢复双红，检查日志暂停、无残弹和 attack_version 缺席。再去掉 --live 复验。不可用训练入口替代冻结验证。
+
+## ADR-192 四向弹排复验
+
+以下不连接游戏，使用已收齐的实测记录。距离及时长输出需用新文件。
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path python).Path
+$py = ".\.venv\Scripts\python.exe"
+& $py -B -m scripts.adr192_distance artifacts/adr192_sides/recount.json
+& $py -B -m unittest tests.test_adr192_sides tests.test_adr191_trap tests.test_adr190_red
+$dir = "artifacts/adr192_sides/run01"
+& $py -B -m scripts.adr190_red $dir sides --model artifacts/adr190_red/run01/train/update04.pt
+& $py -B -m scripts.adr190_audit $dir sides
+& $py -B -m scripts.adr190_timing $dir sides
+& $py -B -m scripts.adr190_red $dir probe
+& $py -B -m scripts.adr192_horizon "$dir/recount.json" artifacts/adr190_red/run01/train artifacts/adr190_red/run01/after artifacts/adr191_trap/run01/trap "$dir/sides"
+```
+
+新实测使用新目录。确认四向 DLL 已加载，固定房已就绪且没有游戏菜单暂停，再给 sides 采集命令增加 `--live`。实测后执行 `& $py -B -m scripts.adr190_red $dir probe --live` 恢复并核对双红暂停。检查 by_source 各边的实际曝光和跳过。没有发射的边不能判通过。上方组仍用 trap。
+
+## ADR-191 三红弹排复验
+
+实测需要加载支持 red_trap 的插件。沿用 ADR-190 最终权重与 after 的十个布局，录制用新目录。trap 与 probe 首次录制时加 `--live`，后者最后一次恢复默认双红。下面只读已有回执，缺少完整记录会停止。
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path python).Path
+$py = ".\.venv\Scripts\python.exe"
+$dir = "artifacts/adr191_trap/run01"
+& $py -B -m unittest tests.test_adr191_trap
+& $py -B -m scripts.adr190_red $dir trap --model artifacts/adr190_red/run01/train/update04.pt
+& $py -B -m scripts.adr190_audit $dir trap
+& $py -B -m scripts.adr190_timing $dir trap
+& $py -B -m scripts.adr190_red $dir probe
+```
+
+检查每排 27 个不同实例、向下速度 5、清理剩余 0。每个 Unity 帧检查发射时间，两个回执之间可能仍保持前一条指令，发射时的动作编号须属于这两个回执之一。按波次统计命中、保护穿弹和穿弹到落地后 0.2 秒无伤且未撞敌。同拍扣血只能说明时间重合。
+
+若回执恰逢生成帧而整排尚未进入可见列表，检查 waves 中的 visible_seq 必须等于 seq + 1，下一拍须完整看到同一批弹。timing 的 walk_restored 指首次 C 帧仅去除可见陷阱弹便恢复步行解的段数，restored_clean 仅计该拍选滚并无伤穿过同一排的段数。
+
+## ADR-190 随机红霰
+
+以下默认离线，要求本机已有对应组完整记录。probe 复算全部出生点和双红恢复。triples 为固定三红与随机三红，pair 为随机双红。before 与 after 用相同 10 个布局。训练重放对照所有采样动作、价值、logp、特征、回报、优化器和每批权重。
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path python).Path
+$py = ".\.venv\Scripts\python.exe"
+$dir = "artifacts/adr190_red/run01"
+& $py -B -m unittest tests.test_adr190_red tests.test_adr189_survival
+& $py -B -m scripts.adr190_red $dir probe
+& $py -B -m scripts.adr190_red $dir triples
+& $py -B -m scripts.adr190_red $dir before
+& $py -B -m scripts.adr190_train $dir
+& $py -B -m scripts.adr190_red $dir after --model "$dir/train/update04.pt"
+& $py -B -m scripts.adr190_red $dir pair
+& $py -B -m scripts.adr190_audit $dir
+& $py -B -m scripts.adr190_timing $dir
+& $py -B -m scripts.adr190_wall_check "$dir/fixed"
+& $py -B -m scripts.adr190_wall_check "$dir/random"
+```
+
+实机先核对[部署哈希](../../artifacts/adr190_red/deploy01/after.json)、Pilot 固定房和独占连接。使用新目录，仅 red 和 train 两个入口加 `--live`。每局最后断开暂停，下一局重连。相同目录断点续跑会核对已验收局，核查失败原因后只补时钟或通信中断局。训练从头核对已存更新。末尾单独执行 `-m scripts.adr190_red $dir restore --live` 恢复旧双红。每次需要重新恢复时应另选新的目录。若出现证据缺失、动作不符或重放错误，先保留现场，不得用新局覆盖。
+
+## ADR-186 至 ADR-189 训练与复验
+
+在仓库根目录执行。下面只复验现有记录，无需开游戏。pressure 脚本只适用这组满血且零滚的记录，核对每局回执、动作、历史 C 类样本及原始记录哈希。
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path python).Path
+.\.venv\Scripts\python.exe -B -m unittest tests.test_adr186_cost tests.test_adr187_row tests.test_adr188_mixed tests.test_adr189_survival
+.\.venv\Scripts\python.exe -B -m scripts.adr184_live artifacts/adr188_mixed/train01/best.pt artifacts/adr188_mixed/live01
+.\.venv\Scripts\python.exe -B -m scripts.adr189_live artifacts/adr189_survival/train02/best.pt artifacts/adr189_survival/live02
+.\.venv\Scripts\python.exe -B -m scripts.adr189_pressure artifacts/adr189_survival/live02 --model artifacts/adr189_survival/train02/best.pt
+```
+
+如需重新训练，下面每条命令都使用全新输出目录。adr186_compare 固定读取原 train01 和 ADR-184 train02。双红训练固定读取已选的 ADR-188 train01/best.pt 和 ADR-173 的 24 局，未自动替换为重训产物。第一版双红对照去掉 --travel-cost。
+
+```powershell
+$py = ".\.venv\Scripts\python.exe"
+& $py -B -m scripts.adr184_train artifacts/adr186_cost/retrain01 --actual-cost --updates 120
+& $py -B -m scripts.adr186_compare artifacts/adr186_cost/recheck01
+& $py -B -m scripts.adr187_row artifacts/adr187_row/retrain01
+& $py -B -m scripts.adr188_mixed artifacts/adr188_mixed/retrain01 --seed 18427
+& $py -B -m scripts.adr188_mixed artifacts/adr188_mixed/retrain02 --seed 18827
+& $py -B -m scripts.adr188_eval artifacts/adr188_mixed/train01/best.pt artifacts/adr188_mixed/recheck01 --holdout
+& $py -B -m scripts.adr189_survival artifacts/adr189_survival/retrain02 --travel-cost .02
+```
+
+实机只在确认独占游戏后给对应 live 入口更换全新目录并加 `--live`。双红实机共 3 局，最后一次软重置恢复双红，检查断开暂停。若游戏时钟间隔超过 200 ms 则保留中断批次，核对焦点与响应，勿改上限。回放时去掉 `--live`。课程另用 `-m scripts.adr188_audit artifacts/adr188_mixed/live01` 复算独立证据，其中 peak 是沿目标方向相对目标中心的有符号最大偏移。
+
+## ADR-185 迁移复验
+
+按下一节重放原实机记录。以下只读冻结模型与报告，输出目录须全新。
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path python).Path
+.\.venv\Scripts\python.exe -B -m unittest tests.test_adr185_transfer
+.\.venv\Scripts\python.exe -B -m scripts.adr185_transfer artifacts/adr185_transfer/check03
+```
+
+## ADR-184 穿弹策略复验
+
+下列命令只读权重、重放 TCP 并复核碰撞。重新模拟训练使用 `-m scripts.adr184_train` 加新输出目录和 `--updates 120`。仅在准备好独占游戏时为 live 入口另换全新目录并追加 `--live`。
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path python).Path
+.\.venv\Scripts\python.exe -B -m scripts.adr184_live artifacts/adr184_ppo/train02/best.pt artifacts/adr184_ppo/live02
+.\.venv\Scripts\python.exe -B -m scripts.adr184_audit
+```
+
+## ADR-183 课程观测复验
+
+仓库根目录执行。需要 ADR-181、182 本地收发和 ADR-173 双红原记录。输出目录须全新。预期 214 帧，6 次受伤、3 次无伤，另排除 2 次。只把 frames.jsonl 内层 observation 用作观测，外层字段仅供定位。
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path python).Path
+.\.venv\Scripts\python.exe -B -m unittest tests.test_adr177_curriculum tests.test_adr180_wall tests.test_adr181_wall_probe tests.test_adr182_routes tests.test_adr183_course_obs
+.\.venv\Scripts\python.exe -B -m scripts.adr183_course_obs artifacts/adr183_course_obs/check03
+```
+
+## ADR-182 走滚复验
+
+以下只读四段实机收发和 ADR-181 校准记录。live04 已包含前三段原始副本。依次校验哈希、重放动作、再独立统计失血和停稳。新实机另行确认，用新目录，旧中断记录只适用本次复验。
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path python).Path
+.\.venv\Scripts\python.exe -B -m unittest tests.test_adr182_routes
+.\.venv\Scripts\python.exe -B -m scripts.adr182_routes artifacts/adr182_routes/live04
+.\.venv\Scripts\python.exe -B artifacts/adr182_routes/live04/audit.py
+```
+
+## ADR-181 整排复验
+
+仓库根目录运行。下列命令均为离线，live01 为实机记录，改成 check01 可复算合成数据。两组 C# 测试各用独立进程，避免模拟类型重名。
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path python).Path
+dotnet build game/EtgGym/EtgGym.csproj -c Release --no-restore
+powershell.exe -NoProfile -Command '$ErrorActionPreference="Stop"; Add-Type -Path tests/ProjectileCourseTests.cs,game/EtgGym/ProjectileCourse.cs,game/EtgGym/Net/TcpServer.cs; [EtgGym.ProjectileCourseTests]::Run()'
+powershell.exe -NoProfile -Command '$ErrorActionPreference="Stop"; Add-Type -Path tests/ShotVelocityTests.cs,game/EtgGym/ShotVelocity.cs; [EtgGym.ShotVelocityTests]::Run()'
+.\.venv\Scripts\python.exe -B -m unittest tests.test_adr181_wall_probe
+.\.venv\Scripts\python.exe -B -m scripts.adr181_wall_probe artifacts/adr181_wall/live01
+```
+
+实机另获许可后先核对[部署哈希](../../artifacts/adr181_wall/deploy01/after.json)、启动日志和配置。版本一致时沿用当前插件。确认 Pilot 固定房、游戏响应、无手动暂停且 8765 无其他客户端。将末行目录改为全新目录并加 `--live`。脚本会主动断开，等插件暂停再重连，最后恢复双红并断开。保留两份 wire 文件和同期日志，检查两条 `[wall] cleanup` 及最终 `train=False paused=True owned=True`。去掉 `--live` 同目录复算。异常看 failure.txt 并确认现场阵容，停止后续试验。
+
+## ADR-179 单弹复验
+
+在仓库根目录执行。默认离线，比对收发记录与摘要，不连接游戏。
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path python).Path
+.\.venv\Scripts\python.exe -B -m unittest tests.test_adr179_single_shot
+.\.venv\Scripts\python.exe -B scripts/adr179_single_shot.py artifacts/adr179_single_shot/check02
+```
+
+另获实机许可后，用新目录并加 `--live`。先核对 Pilot 固定房、可响应、非手动暂停、8765 无客户端和[插件哈希](../../artifacts/adr179_single_shot/check02/hashes.json)。脚本会软重置、实测一次受击与一次定向翻滚，最后恢复双红。失败时保留原目录，先看 failure.txt、wire.jsonl 和插件日志，核实是否已恢复双红。断开后确认 `train=False paused=True owned=True`。
+
+旧实验校验指定 DLL。部署新版后直接跑旧全量测试会遇到 `Digest mismatch`。以下命令仅在离线单测进程中指向部署前保留的原件，保留原 SHA-256 检查。不要用它启动实机。
+
+```powershell
+@'
+from pathlib import Path
+import unittest
+import etg_gym.roll_loop as loop
+loop.PLUGIN = Path("artifacts/adr179_single_shot/deploy01/EtgGym.old.dll").resolve()
+loop.check_file(loop.PLUGIN, loop.DLL)
+suite = unittest.defaultTestLoader.discover("tests")
+raise SystemExit(not unittest.TextTestRunner().run(suite).wasSuccessful())
+'@ | .\.venv\Scripts\python.exe -B -
+```
+
+## ADR-176 与 ADR-177 离线复核
+
+只读历史回放，无需启动游戏。先查[现成证据与重查条件](../20-tasks/adr177-curriculum.md#开工前先查这张表)。如输入或计算有变化，使用[ADR-176 命令](../20-tasks/adr176-action-audit.md#命令)或[ADR-177 命令](../20-tasks/adr177-curriculum.md#实施前验收)，输出路径必须另取新名称。
+
+## 按用途找命令
+
+- 环境与操作按章节号查找。§1–5 包含版本、插件部署、游戏、日志与 Python，§7 是存档，§9–10 是排障与自检。
+- 控制台见 §17–18，固定房实机验收见 §19。实机前核对[任务边界](../00-status/NEXT.md)。
+- 以下训练与实验命令按当时的配置保留。按 ADR 编号搜索，只复验对应版本。
+
 ## ADR-135 翻滚观测复验
 
 在项目根目录打开 PowerShell。每个新会话先执行下面的路径设置，保证脚本能导入 `python/etg_gym`。这只影响当前会话，遇到 `ModuleNotFoundError: No module named 'etg_gym'` 时先检查工作目录和这一步。

@@ -83,8 +83,10 @@ namespace EtgGym
             var body = p.specRigidbody;
             var behavior = p.braveBulletScript;
             var b = behavior != null && behavior.isActiveAndEnabled ? behavior.bullet : null;
-            sb.Append("{\"id\":").Append(Id(p))
-              .Append(",\"owner\":\"").Append(owner != null ? owner.EnemyGuid : "").Append('"')
+            sb.Append("{\"id\":").Append(Id(p));
+            if (ProjectileCourse.Wall && ProjectileCourse.Owns(p))
+                sb.Append(",\"course_id\":").Append(p.GetInstanceID());
+            sb.Append(",\"owner\":\"").Append(owner != null ? owner.EnemyGuid : "").Append('"')
               .Append(",\"scripted\":").Append(p.IsBulletScript ? "true" : "false")
               .Append(",\"local\":").Append(Num(owner != null ? owner.LocalTimeScale : 1f))
               .Append(",\"pos\":");
@@ -123,7 +125,8 @@ namespace EtgGym
             for (int i = 0; i < shots.Count; ++i)
             {
                 var p = shots[i];
-                if (incoming == null ? !EtgGymPlugin.IsActiveProjectile(p) || !(p.Owner is AIActor)
+                if (incoming == null ? !EtgGymPlugin.IsActiveProjectile(p)
+                                       || (!(p.Owner is AIActor) && !ProjectileCourse.Owns(p))
                                      : !RollEvidence.Hostile(p) || p.specRigidbody == null
                                        || p.specRigidbody.PrimaryPixelCollider == null) continue;
                 if (!first) sb.Append(',');

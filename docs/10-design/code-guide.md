@@ -1,18 +1,26 @@
-# 代码指南（Code Guide）
+# 代码地图
 
-> 2026-12-24 更新 · 分支 `codex/adr135-move-roll`
-> 用途：一页看懂「现在工程有哪些代码、每个文件干什么、主线怎么跑」，减少逐文件翻找。
-> 状态和决策仍以 `docs/00-status/{STATE,NEXT,DECISIONS}.md` 为准；本文件只做代码地图。
+[项目状态](../00-status/STATE.md) · [下一项任务](../00-status/NEXT.md) · [复验手册](../40-ops/RUNBOOK.md)
 
----
+| 要查的链路 | 从这里开始 |
+|---|---|
+| 固定房与软重置 | [ArenaController.cs](../../game/EtgGym/Arena/ArenaController.cs) |
+| 游戏动作、观测与翻滚回执 | [Plugin.cs](../../game/EtgGym/Plugin.cs) · [RollEvidence.cs](../../game/EtgGym/RollEvidence.cs) |
+| 双红 9×71 与方向锁 | [roll_env.py](../../python/etg_gym/roll_env.py) · [逐列说明](../30-reports/adr176-action-audit.md) |
+| 回放与课程判分 | [ADR-176 审计](../../scripts/adr176_action_audit.py) · [ADR-177 原型](../../scripts/adr177_curriculum.py)，均为离线工具 |
+| 空房课程观测 | [特征](../../python/etg_gym/course_obs.py) · [逐拍复算](../../scripts/adr183_course_obs.py) · [反例](../../tests/test_adr183_course_obs.py) |
+| 单排课程 PPO | [策略](../../python/etg_gym/course_policy.py) · [成本](../../scripts/adr184_train.py) · [对照](../../scripts/adr186_compare.py) · [观测](../../scripts/adr187_row.py) · [混合训练](../../scripts/adr188_mixed.py) · [模拟复验](../../scripts/adr188_eval.py) · [实机](../../scripts/adr184_live.py) · [独立复核](../../scripts/adr188_audit.py) |
+| 无目标双红迁移 | [预测与打分](../../python/etg_gym/course_survival.py) · [单步训练](../../scripts/adr189_survival.py) · [冻结实机与重放](../../scripts/adr189_live.py) · [压力复算](../../scripts/adr189_pressure.py) |
+| 红霰随机布局 | [出生点与重放](../../python/etg_gym/red_layout.py) · [采集](../../scripts/adr190_red.py) · [整局训练](../../scripts/adr190_train.py) · [回执复核](../../scripts/adr190_audit.py) · [时机](../../scripts/adr190_timing.py) |
+| 三红定时弹排 | [离线叠加](../../scripts/adr190_wall_check.py) · [实机核对](../../python/etg_gym/red_trap.py) · [测试](../../tests/test_adr191_trap.py) |
+| 近敌与四向弹排 | [距离统计](../../scripts/adr192_distance.py) · [四向生成](../../game/EtgGym/ProjectileCourse.cs) · [方向与覆盖测试](../../tests/test_adr192_sides.py) |
+| 敌人攻击观测 | [旧轨迹](../../scripts/adr193_legacy.py) · [探针校验](../../python/etg_gym/attack_probe.py) · [采集与复放](../../scripts/adr190_red.py) · [按来源复算](../../scripts/adr193_attack.py) · [测试](../../tests/test_adr193_attack.py) |
+| 枪口与候选动作 | [新版观测与适配器](../../python/etg_gym/attack_obs.py) · [停步对照](../../scripts/adr194_obs.py) · [测试](../../tests/test_adr194_obs.py) |
+| PPO 初始化比较 | [三种初始化和采样概率](../../scripts/adr195_init.py) · [分布、阈值和几何测试](../../tests/test_adr195_init.py) |
+| 四向攻击观测 PPO | [训练与续跑](../../scripts/adr196_ppo.py) · [更新重演与同帧对照](../../scripts/adr196_report.py) · [近敌及奖励复算](../../scripts/adr196_near.py) · [测试](../../tests/test_adr196_ppo.py) |
+| 课程弹幕 | [插件](../../game/EtgGym/ProjectileCourse.cs) · [客户端](../../python/etg_gym/course_ipc.py) · [单弹](../../scripts/adr179_single_shot.py) · [布局](../../scripts/adr180_wall.py) · [整排验证](../../scripts/adr181_wall_probe.py) · [走滚对照](../../scripts/adr182_routes.py) |
 
-## 0. 当前一句话
-
-固定 20×20 房间、3 只 Bullet Kin、上限 60 秒。停步、八方向步行和八方向翻滚共 17 个合法组合。
-**ADR-134** 的 512 局多帧混合采样 PPO 已通过固定房验收：确定性 50/50 无伤，原分布采样 50/50 满时（36 局无伤），两组均无长停受伤。
-**ADR-135** 已接入 [9×68 翻滚预测与八向评分](../30-reports/adr135-landing.md)，完成冻结采样和短程训练对照。后续阵容实验以 [ADR-136](../00-status/DECISIONS.md) 和[状态看板](../00-status/STATE.md)为准。开发步骤见[开发与实验规范](../40-ops/DEVELOPMENT.md)，故障案例见[问题记录](../30-reports/known-issues.md)。
-
----
+> 下方各节是 2026-12-24 的 ADR-134/135 代码快照。章节内的“当前”指当时的版本。9×65 对应步行，9×68 对应早期走滚，旧脚本仅供复验。
 
 ## 1. 目录结构
 

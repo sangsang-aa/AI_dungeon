@@ -12,6 +12,10 @@ namespace UnityEngine
 
 namespace EtgGym
 {
+    public static class ProjectileCourse
+    {
+        public static bool Owns(Projectile p) { return p.TrapOwner != null && p.Owned; }
+    }
     public class AIActor { public float LocalTimeScale = 1; }
     public class Bullet
     {
@@ -26,6 +30,8 @@ namespace EtgGym
     }
     public class Projectile
     {
+        public AIActor TrapOwner;
+        public bool Owned;
         public static float EnemyBulletSpeedMultiplier = 1;
         public AIActor Owner = new AIActor();
         public UnityEngine.Vector2 Direction = new UnityEngine.Vector2(1, 0);
@@ -68,6 +74,12 @@ namespace EtgGym
             Check(mode.Read(p).x == -5 && mode.Valid, "script");
             Check(mode.Read(new Projectile { IsBulletScript = false }).x == 8 && mode.Valid, "ordinary");
             Reject(new Projectile { Owner = null }, "owner");
+            var course = new Projectile { Owner = null, TrapOwner = new AIActor(), IsBulletScript = false };
+            Reject(course, "foreign trap");
+            course.Owned = true;
+            Check(mode.Read(course).x == 8 && mode.Valid, "course");
+            course.TrapOwner.LocalTimeScale = .5f;
+            Reject(course, "course timescale");
             Reject(new Projectile { Owner = new AIActor { LocalTimeScale = .5f } }, "local");
             Reject(new Projectile { Speed = float.PositiveInfinity }, "nominal");
             Reject(new Projectile { Direction = UnityEngine.Vector2.zero }, "direction");

@@ -45,7 +45,8 @@ namespace EtgGym
 
         internal static bool Hostile(Projectile shot)
         {
-            return shot != null && shot.isActiveAndEnabled && shot.Owner is AIActor
+            return shot != null && shot.isActiveAndEnabled
+                && (shot.Owner is AIActor || ProjectileCourse.Owns(shot))
                 && shot.collidesWithPlayer && shot.ModifiedDamage > 0f;
         }
 
@@ -111,6 +112,7 @@ namespace EtgGym
                 || !Hostile(shot) || self.spriteAnimator == null
                 || !self.spriteAnimator.QueryInvulnerabilityFrame()) return;
             _crossed = true;
+            ProjectileCourse.Cross(shot);
             if (_incoming.Contains(shot)) _matched = true;
             Probe.Cross(shot);
         }

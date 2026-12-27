@@ -90,6 +90,7 @@ namespace EtgGym
         private int _lastResetSeq = -1;
         private int _tcpResetAckSeq = -1;
         private bool _tcpResetOk;
+        private bool _attackProbe;
 
         // ADR-065: C#-side human teleop (TCP action.human=1). Default off; when off
         // every training/eval path is unchanged. When on, TickTcp skips
@@ -286,6 +287,7 @@ namespace EtgGym
 
         private void OnDestroy()
         {
+            ProjectileCourse.End();
             _rollEvidence.Reset();
             Camera.onPreCull -= OnPreCullDiagnostic;
             if (_tcp != null) _tcp.Stop();
@@ -499,6 +501,7 @@ namespace EtgGym
             else
             {
                 _rollEvidence.Reset();
+                ProjectileCourse.End(reason == "tcp-disconnect");
                 ResetHumanTeleop("training-off");
                 ArenaController.RedShotgunEnabled = _configuredRedShotgun;
                 ArenaController.RosterMode = -1;
@@ -1687,6 +1690,7 @@ namespace EtgGym
 
             if (!_tcp.HasClient)
             {
+                ProjectileCourse.End(true);
                 ResetHumanTeleop("tcp-disconnect");
                 if (_tcpWasConnected)
                 {
@@ -1770,12 +1774,22 @@ namespace EtgGym
                     }
                     _rollEvidence.Reset(action.ShotProbe, action.ShotVelocityV1);
                     _lastResetSeq = action.Seq;
-                    bool resetOk = ArenaController.IsInDungeon() && ArenaController.SoftReset(player);
+                    ProjectileCourse.End();
+                    bool course = action.SingleShot || action.Wall;
+                    bool resetOk = ArenaController.IsInDungeon() && ArenaController.SoftReset(player, course, action.RedLayout);
+                    if (resetOk && course) resetOk = ProjectileCourse.Begin(player, action.Seq, action.Wall);
+                    if (resetOk && action.RedTrap)
+                        resetOk = ProjectileCourse.BeginTimed(player, action.Seq, Time.time, action.TrapSides);
                     _tcpResetAckSeq = action.Seq;
                     _tcpResetOk = resetOk;
+                    _attackProbe = resetOk && action.AttackProbe;
                     Logger.LogInfo("[S1-D] TCP reset seq=" + action.Seq + " ok=" + resetOk);
                 }
 
+                if (_tcpResetOk && action.Reset == 0)
+                    ProjectileCourse.Tick(action.Seq, Time.time);
+                if ((action.FireCourse || action.FireWall) && _tcpResetOk && !ProjectileCourse.Timed)
+                    ProjectileCourse.Fire(action.Seq, action.FireWall);
                 if (_humanTeleop)
                 {
                     // ADR-065: never call ApplyTcpAction in human mode; the game's
@@ -1893,6 +1907,7 @@ namespace EtgGym
 
         private void ClearTcpAction(PlayerController player)
         {
+            ProjectileCourse.End();
             _rollEvidence.Reset();
             player.usingForcedInput = false;
             player.forcedInput = Vector2.zero;
@@ -1908,6 +1923,7 @@ namespace EtgGym
             _hasLastAction = false;
             _tcpResetAckSeq = -1;
             _tcpResetOk = false;
+            _attackProbe = false;
             Logger.LogInfo("[S1-C] client gone; cleared TCP action overrides");
         }
 
@@ -2064,12 +2080,15 @@ namespace EtgGym
                           .Append(",\"radius\":").Append(F(radius))
                           .Append(",\"hp\":").Append(F(ah != null ? ah.GetCurrentHealth() : -1f))
                           .Append(",\"max_hp\":").Append(F(ah != null ? ah.GetMaxHealth() : -1f))
-                          .Append(",\"guid\":\"").Append(actor.EnemyGuid ?? "").Append("\"}");
+                          .Append(",\"guid\":\"").Append(actor.EnemyGuid ?? "").Append("\"");
+                        if (_attackProbe) AppendGunObservation(sb, actor);
+                        sb.Append('}');
                     }
                 }
             }
             sb.Append("]}");
 
+            if (_attackProbe) sb.Append(",\"attack_version\":1");
             int projectileCount = 0;
             int enemyProjectiles = 0;
             int projectileItems = 0;
@@ -2087,7 +2106,7 @@ namespace EtgGym
             for (int i = 0; i < projectiles.Count; i++)
             {
                 Projectile p = projectiles[i];
-                if (!IsActiveProjectile(p) || !(p.Owner is AIActor)) continue;
+                if (!IsActiveProjectile(p) || (!(p.Owner is AIActor) && !ProjectileCourse.Owns(p))) continue;
                 Vector2 velocity = _rollEvidence.Velocity.Read(p);
                 float radius = p.specRigidbody != null ? p.specRigidbody.UnitDimensions.x * 0.5f : 0.15f;
                 if (projectileItems > 0) sb.Append(',');
@@ -2096,8 +2115,12 @@ namespace EtgGym
                   .Append(",\"y\":").Append(F(p.transform.position.y))
                   .Append(",\"vx\":").Append(F(velocity.x))
                   .Append(",\"vy\":").Append(F(velocity.y))
-                  .Append(",\"radius\":").Append(F(radius))
-                  .Append("}");
+                  .Append(",\"radius\":").Append(F(radius));
+                if (ProjectileCourse.Owns(p)) sb.Append(",\"course_id\":").Append(p.GetInstanceID());
+                else if (_attackProbe && p.Owner is AIActor)
+                    sb.Append(",\"shot_id\":").Append(p.GetInstanceID())
+                      .Append(",\"source_id\":").Append(((AIActor)p.Owner).GetInstanceID());
+                sb.Append("}");
             }
             sb.Append(']');
             if (_rollEvidence.Velocity.Enabled)
@@ -2109,6 +2132,7 @@ namespace EtgGym
             _rollEvidence.Append(sb);
             sb.Append("}");
             _rollEvidence.Probe.Append(sb, player);
+            ProjectileCourse.Append(sb);
 
             // ADR-065: additive human teleop input (opt-in; absent when off so
             // policy/eval payloads stay byte-compatible). move is the Dir8
@@ -2152,6 +2176,42 @@ namespace EtgGym
               .Append(",\"reset_ok\":").Append(_tcpResetOk ? "true" : "false");
             sb.Append("}");
             return sb.ToString();
+        }
+
+        // Diagnostics only. A missing gun or animation must not look like an idle gun.
+        private static void AppendGunObservation(StringBuilder sb, AIActor actor)
+        {
+            AIAnimator animator = actor.aiAnimator;
+            sb.Append(",\"actor_id\":").Append(actor.GetInstanceID())
+              .Append(",\"facing\":").Append(animator != null && FiniteGunValue(animator.FacingDirection)
+                  ? F(animator.FacingDirection) : "null").Append(",\"gun\":");
+            AIShooter shooter = actor.aiShooter;
+            Gun gun = shooter != null ? shooter.CurrentGun : null;
+            if (gun == null || gun.barrelOffset == null)
+            {
+                sb.Append("null");
+                return;
+            }
+            Vector3 barrel = gun.barrelOffset.position;
+            float angle = gun.CurrentAngle;
+            if (!FiniteGunValue(barrel.x) || !FiniteGunValue(barrel.y) || !FiniteGunValue(angle))
+            {
+                sb.Append("null");
+                return;
+            }
+            bool configured = !string.IsNullOrEmpty(gun.enemyPreFireAnimation);
+            bool available = configured && gun.spriteAnimator != null
+                && gun.spriteAnimator.GetClipByName(gun.enemyPreFireAnimation) != null;
+            sb.Append("{\"x\":").Append(F(barrel.x)).Append(",\"y\":").Append(F(barrel.y))
+              .Append(",\"angle\":").Append(F(angle))
+              .Append(",\"configured\":").Append(configured ? "true" : "false")
+              .Append(",\"prefire\":").Append(!available ? "null" : (shooter.IsPreFireComplete ? "false" : "true"))
+              .Append(",\"firing\":").Append(gun.IsFiring ? "true" : "false").Append('}');
+        }
+
+        private static bool FiniteGunValue(float v)
+        {
+            return !float.IsNaN(v) && !float.IsInfinity(v);
         }
 
         internal static bool IsActiveProjectile(Projectile p)

@@ -1,0 +1,59 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>双红回放 · 动作预测核查</title>
+<style>
+*{box-sizing:border-box}body{background:#101720;color:#e4edf8;max-width:1160px;margin:24px auto;padding:0 20px;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif}h1{font-size:25px;margin:8px 0}small,p{color:#abc0d6}select,button{background:#213246;border:1px solid #455a70;color:inherit;padding:8px;border-radius:6px;font:inherit}button{cursor:pointer}nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center}main{display:grid;grid-template-columns:1.2fr 1fr;gap:22px;margin-top:12px}canvas,input{width:100%;display:block;accent-color:#64ddca}canvas{border-radius:12px}section{min-width:0}#actions{display:grid;grid-template-columns:1fr 1fr;gap:5px}#actions button{display:flex;justify-content:space-between;gap:6px;font-size:14px;padding:6px}#actions button:first-child{grid-column:span 2}#actions .pick{outline:2px solid #ebf6ff}b{color:#69dec8}.bad{color:#ffa789}#result{padding:9px 12px;background:#1d2b3c;border-radius:6px;margin:9px 0}#detail{color:#b6cde3}button:disabled{opacity:.45}
+@media(max-width:750px){main{grid-template-columns:1fr}body{padding:0 12px}}
+</style>
+<small>ADR-176　/　固定房双红　/　决策前画面</small>
+<h1>当时还有哪条路可走？</h1>
+<nav><select id="kind" aria-label="类型"><option value="">所有局面</option><option>A 原地无预测接触</option><option>B 可步行避开</option><option selected>C 仅翻滚有候选</option><option>D 穿弹后仍有危险</option><option>E 其余无退路</option></select>
+<select id="mode" aria-label="模式"><option value="">所有模式</option><option value="train">训练</option><option value="det">确定性</option><option value="sample">采样</option></select>
+<button id="back">← 上一帧</button><button id="next">下一帧 →</button><span id="count"></span></nav>
+<main><section><canvas width="720" height="720" id="map"></canvas>
+<input id="seek" type="range" min="0" value="0" aria-label="回放进度">
+<p>白点为玩家，橙点为子弹，红块为敌人。虚线为可见敌弹的匀速外推，实线为所选动作预测。滑条只遍历符合筛选的决策帧，跳帧时请看局号与步号。</p>
+</section><section><b id="frame"></b><div id="result"></div><div id="actions"></div><p id="detail"></p>
+<small>数值为预计最近净间距（格），负数表示预测重叠。仅比较 0.722 秒内可见威胁，翻滚前 0.25 秒忽略子弹。步行显示该首方向最宽裕的后续路径，停步显示持续不动。点击切换只改变预测，实测始终来自原记录。</small></section></main>
+<script>
+const all=__DATA__, el=id=>document.getElementById(id), ctx=el('map').getContext('2d');
+const dirs=['原地','↑','↗','→','↘','↓','↙','←','↖'];
+const title=i=>i===0?'停步':(i<9?'走 ':'滚 ')+dirs[i<9?i:i-8];
+let list=[], index=0;
+function filter(){
+ list=all.filter(f=>(!el('kind').value||el('kind').value[0]===f.group)&&(!el('mode').value||el('mode').value===f.mode));
+ el('seek').max=Math.max(0,list.length-1);show(0)
+}
+function show(i){
+ index=Math.max(0,Math.min(list.length-1,i));el('seek').value=index;
+ el('count').textContent=list.length?(index+1)+' / '+list.length:'无匹配画面';
+ el('back').disabled=!index;el('next').disabled=index>=list.length-1;
+ document.querySelector('main').hidden=!list.length;document.querySelector('main').style.display=list.length?'grid':'none';
+ if(!list.length)return;
+ const f=list[index];
+ el('frame').textContent=f.group+'　'+f.ep+'　#'+f.step+'　'+f.t.toFixed(2)+' s　'+(f.hint?'有穿弹提示':'无穿弹提示');
+ el('result').textContent='实际 '+title(f.act)+'　后续 1 秒 '+(f.damage===null?'窗口不完整':'失血 '+f.damage)+(f.crossed===null?'':(f.crossed?' · 穿弹':' · 未穿弹')+(f.contact?' · 碰敌':' · 未碰敌'));
+ const box=el('actions');box.replaceChildren();
+ for(const n of [0,1,9,2,10,3,11,4,12,5,13,6,14,7,15,8,16]){
+ const btn=document.createElement('button');btn.dataset.n=n;
+ btn.innerHTML='<span>'+title(n)+(n===f.act?' · 实际':'')+'</span><b class="'+(f.clearance[n]<=0?'bad':'')+'">'+f.clearance[n].toFixed(2)+'</b>';
+ btn.onclick=()=>paint(f,n);box.append(btn)}
+ paint(f,f.act)
+}
+function paint(f,n){
+ for(const b of el('actions').children)b.classList.toggle('pick',+b.dataset.n===n);
+ el('detail').textContent=title(n)+(n>8?(f.early[n-9]?' · 早段与弹相交':' · 早段未相交')+(f.collision[n-9]?' · 可能碰敌':''):n?' · 后续 '+dirs[f.follow[n]]:' · 持续停步')+'　预测无接触路线　先走 '+f.walk+'/72　先停再走 '+f.escape+'/8　翻滚 '+f.rolls+'/8';
+ const c=ctx, path=f.paths[n];c.setTransform(36,0,0,-36,0,720);c.fillStyle='#182638';c.fillRect(0,0,20,20);
+ function line(points,col,width){c.strokeStyle=col;c.lineWidth=width;c.beginPath();for(let p of points)c.lineTo(...p);c.stroke()}
+ for(let j=0;j<=20;j++){line([[j,0],[j,20]],'#2b3a4d',.025);line([[0,j],[20,j]],'#2b3a4d',.025)}
+ c.strokeStyle='#697c92';c.lineWidth=.08;c.strokeRect(1.438,2.125,17.125,17.25);
+ function dot([x,y],r,color){c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,7);c.fill()}
+ for(const obj of [f.bullets,f.enemies])for(const [x,y,vx,vy,r] of obj){
+ let enemy=obj===f.enemies,col=enemy?'#ff727d':'#ffc66b';c.setLineDash([.15,.12]);line([[x,y],[x+.722*vx,y+.722*vy]],col,.05);c.setLineDash([]);
+ if(enemy){c.fillStyle=col;c.fillRect(x-r,y-r,2*r,2*r)}else dot([x,y],r,col)}
+ const col=f.clearance[n]>0?'#63ead1':'#ff9577';
+ line(path,col,.12);dot(path.at(-1),.32,col);dot(path[0],.25,'#fff')
+}
+el('mode').onchange=el('kind').onchange=filter;el('back').onclick=()=>show(index-1);el('next').onclick=()=>show(index+1);el('seek').oninput=e=>show(+e.target.value);
+if(!all.some(f=>f.group==='C'))el('kind').selectedIndex=0;filter()
+</script></html>

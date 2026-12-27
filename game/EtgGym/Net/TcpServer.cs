@@ -19,6 +19,10 @@ namespace EtgGym.Net
         public int Reload;
         public int Interact;
         public int Reset;
+        public bool SingleShot;
+        public bool FireCourse;
+        public bool Wall;
+        public bool FireWall;
         // ADR-065: opt-in human teleop negotiation. 0 (default) keeps the exact
         // training/eval injection path; 1 switches the plugin to read the real
         // in-game input and publish it as additive obs fields without injecting.
@@ -30,6 +34,10 @@ namespace EtgGym.Net
         // ADR-136: per-reset roster override. -1 keeps the startup config;
         // 0 = three Bullet Kin; 1 = 3 Kin + 1 Red; 2 = 2 Kin + 2 Red; 3 = 2 Red only.
         public int RedShotgun;
+        public int RedLayout;
+        public bool RedTrap;
+        public int TrapSides;
+        public bool AttackProbe;
         public bool ShotProbe;
         public bool ShotVelocityV1;
         public int Seq;
@@ -156,7 +164,48 @@ namespace EtgGym.Net
             action.Human = Clamp(JsonInt(line, "human", 0), 0, 1); // ADR-065
             action.Takeover = Clamp(JsonInt(line, "takeover", 0), 0, 1); // ADR-070
             action.RedShotgun = Clamp(JsonInt(line, "red_shotgun", -1), -1, 3); // ADR-136/137/139 roster
+            action.SingleShot = action.Reset == 1 && action.RedShotgun == -1
+                && action.Human == 0 && action.Takeover == 0 && action.ShotVelocityV1
+                && JsonInt(line, "single_shot", 0) == 1;
+            action.FireCourse = action.Reset == 0 && action.Human == 0 && action.Takeover == 0
+                && JsonInt(line, "course_fire", 0) == 1;
             action.Seq = JsonInt(line, "seq", 0);
+            action.RedTrap = line.IndexOf("\"red_trap\"", StringComparison.Ordinal) >= 0;
+            action.AttackProbe = line.IndexOf("\"attack_probe\"", StringComparison.Ordinal) >= 0;
+            if (action.AttackProbe && line.IndexOf("\"red_layout\"", StringComparison.Ordinal) < 0) return;
+            if (action.RedTrap && JsonInt(line, "red_layout", 0) < 10000) return;
+            if (action.RedTrap)
+            {
+                int code = JsonInt(line, "red_trap", 0);
+                if (code != 1)
+                {
+                    string digits = code.ToString(CultureInfo.InvariantCulture);
+                    if (digits.Length != 6) return;
+                    int mask = 0;
+                    foreach (char digit in digits)
+                    {
+                        if (digit < '1' || digit > '4') return;
+                        mask |= 1 << (digit - '1');
+                    }
+                    if (mask != 15) return;
+                    action.TrapSides = code;
+                }
+            }
+            if (line.IndexOf("\"red_layout\"", StringComparison.Ordinal) >= 0)
+            {
+                action.RedLayout = JsonInt(line, "red_layout", 0);
+                if (action.RedLayout <= 0 || action.Reset != 1 || action.RedShotgun != 3
+                    || !action.ShotVelocityV1 || !ValidWallCommand(line, action, true)) return;
+            }
+            if (line.IndexOf("\"wall_row\"", StringComparison.Ordinal) >= 0
+                || line.IndexOf("\"wall_fire\"", StringComparison.Ordinal) >= 0)
+            {
+                // Reject mixed requests before publishing an action or changing the roster.
+                bool reset = action.Reset == 1;
+                if (!ValidWallCommand(line, action)) return;
+                action.Wall = reset;
+                action.FireWall = !reset;
+            }
             action.ClientTimeMs = JsonLong(line, "client_time", 0);
             action.ParseMs = (DateTime.UtcNow.Ticks - parseStartTicks) / 10000.0;
             action.RecvTicks = DateTime.UtcNow.Ticks;
@@ -166,6 +215,66 @@ namespace EtgGym.Net
                 _action = action;
                 _hasAction = true;
             }
+        }
+
+        // CourseClient emits a flat integer object. Reject mixed or malformed commands
+        // before the legacy parser's clamping can turn them into valid actions.
+        private static bool ValidWallCommand(string line, TcpAction action, bool layout = false)
+        {
+            string body = line.Trim();
+            if (body[0] != '{' || body[body.Length-1] != '}' || action.Seq <= 0) return false;
+            var seen = new HashSet<string>();
+            foreach (string field in body.Substring(1, body.Length-2).Split(','))
+            {
+                string[] pair = field.Split(':');
+                if (pair.Length != 2) return false;
+                string key = pair[0].Trim(), value = pair[1].Trim();
+                if (!seen.Add(key)) return false;
+                switch (key)
+                {
+                    case "\"seq\"":
+                        if (value != action.Seq.ToString(CultureInfo.InvariantCulture)) return false;
+                        break;
+                    case "\"client_time\"":
+                        long ms;
+                        if (!long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out ms))
+                            return false;
+                        break;
+                    case "\"move\"": case "\"aim\"": case "\"shoot\"": case "\"roll\"":
+                    case "\"reload\"": case "\"interact\"":
+                        if (value != "0") return false;
+                        break;
+                    case "\"reset\"":
+                        if (value != (action.Reset == 1 ? "1" : "0")) return false;
+                        break;
+                    case "\"red_layout\"":
+                        if (!layout || value != action.RedLayout.ToString(CultureInfo.InvariantCulture)) return false;
+                        break;
+                    case "\"red_trap\"":
+                        if (!layout || action.RedLayout < 10000 ||
+                            value != (action.TrapSides == 0 ? "1" : action.TrapSides.ToString(CultureInfo.InvariantCulture))) return false;
+                        break;
+                    case "\"attack_probe\"":
+                        if (!layout || value != "1") return false;
+                        break;
+                    case "\"red_shotgun\"":
+                        if (!layout || value != "3") return false;
+                        break;
+                    case "\"wall_row\"": case "\"shot_probe\"":
+                        if (layout || action.Reset != 1 || value != "1") return false;
+                        break;
+                    case "\"shot_velocity\"":
+                        if (action.Reset != 1 || value != "1") return false;
+                        break;
+                    case "\"wall_fire\"":
+                        if (action.Reset != 0 || value != "1") return false;
+                        break;
+                    default: return false;
+                }
+            }
+            if (layout) return seen.Contains("\"red_layout\"") && seen.Contains("\"red_shotgun\"")
+                && seen.Contains("\"reset\"") && seen.Contains("\"shot_velocity\"");
+            return action.Reset == 0 || (action.ShotProbe && action.ShotVelocityV1);
         }
 
         private void OnClientClosed(ClientSession session)

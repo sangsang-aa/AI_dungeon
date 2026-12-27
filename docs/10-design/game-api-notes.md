@@ -3,6 +3,12 @@
 > 所有结论均来自本机 `EtG_Data\Managed\Assembly-CSharp.dll` 的 ILSpy 反编译，并在游戏内实测验证。
 > 不要用 publicized 版 DLL 编译；运行时加载的是原版 DLL，私有成员必须用反射/Harmony。
 
+## ADR-193 红霰攻击状态
+
+本机 ILSpy 核对 AIAnimator.FacingDirection（身体）、AIShooter.GunAngle 与 Gun.CurrentAngle（枪身）、Gun.barrelOffset.position（世界坐标）。Gun.HandleAimRotation 以 +x 为零度，绕 z 轴旋转。[插件](../../game/EtgGym/Plugin.cs)读取 CurrentAngle。身体与枪身在红霰发弹前一拍非常接近，其他时刻可能不同。
+
+ShootGunBehavior 在 PreFire 中等待 AIShooter.IsPreFireComplete。没有枪或动画也可能返回完成，因此先用 enemyPreFireAnimation、spriteAnimator 和 GetClipByName 检查前摇片段，再把未完成记为播放中。缺枪、枪口或有效角度返回 gun=null，缺动画时 prefire=null。Gun.IsFiring 在[三局采样](../20-tasks/adr177-curriculum.md#红霰开火线索实测)中无有效提前预警。AIActor 和 Projectile 的 GetInstanceID 可为负，按局使用，弹可能回池复用。
+
 ## 0. S0 关键结论（直接影响 S1）
 
 | 发现 | 对 S1 的影响 |

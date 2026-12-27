@@ -31,6 +31,9 @@ namespace EtgGym
         {
             Vector2 nominal = p.Direction * p.Speed;
             if (!Enabled) return nominal;
+            if (ProjectileCourse.Owns(p))
+                return !p.IsBulletScript && p.TrapOwner.LocalTimeScale == 1f
+                    && Finite(nominal.x) && Finite(nominal.y) ? nominal : Invalid();
 
             var owner = p.Owner as AIActor;
             if (owner == null || owner.LocalTimeScale != 1f || Projectile.EnemyBulletSpeedMultiplier != 1f
