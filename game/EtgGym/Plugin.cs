@@ -287,6 +287,8 @@ namespace EtgGym
 
         private void OnDestroy()
         {
+            BodyProbe.End();
+            DamageProbe.End();
             ProjectileCourse.End();
             _rollEvidence.Reset();
             Camera.onPreCull -= OnPreCullDiagnostic;
@@ -340,6 +342,8 @@ namespace EtgGym
             PlayerController player = FindAnyPlayer();
             if (player == null)
             {
+                BodyProbe.End();
+                DamageProbe.End();
                 if (_verbose) LogStatus("no-player");
                 return;
             }
@@ -347,6 +351,8 @@ namespace EtgGym
             // Keep a pending death guarded until resume. Setup would force-unpause.
             if (!GamePaused() && ArenaController.ConsumeDeathReset())
             {
+                BodyProbe.End();
+                DamageProbe.Fail("death_reset");
                 Logger.LogWarning("[S1-B] death guard: executing queued soft reset");
                 bool resetOk = ArenaController.IsInDungeon() && ArenaController.SoftReset(player);
                 Logger.LogInfo("[S1-B] death guard reset ok=" + resetOk);
@@ -501,6 +507,8 @@ namespace EtgGym
             else
             {
                 _rollEvidence.Reset();
+                BodyProbe.End();
+                DamageProbe.End();
                 ProjectileCourse.End(reason == "tcp-disconnect");
                 ResetHumanTeleop("training-off");
                 ArenaController.RedShotgunEnabled = _configuredRedShotgun;
@@ -1747,6 +1755,8 @@ namespace EtgGym
 
                 if (action.Reset != 0 && action.Seq != _lastResetSeq)
                 {
+                    BodyProbe.End();
+                    DamageProbe.End();
                     // ADR-136/137: optional per-reset roster (absent keeps config).
                     // 0 = 3 Kin, 1 = 3 Kin + 1 Red, 2 = 2 Kin + 2 Red, 3 = 2 Red only.
                     if (action.RedShotgun >= 0)
@@ -1777,16 +1787,20 @@ namespace EtgGym
                     ProjectileCourse.End();
                     bool course = action.SingleShot || action.Wall;
                     bool resetOk = ArenaController.IsInDungeon() &&
-                        ArenaController.SoftReset(player, course, action.RedLayout, action.MixedEval);
+                        ArenaController.SoftReset(player, course, action.RedLayout, action.MixedEval, action.MixedExtra);
                     if (resetOk && course) resetOk = ProjectileCourse.Begin(player, action.Seq, action.Wall);
                     if (resetOk && action.RedTrap)
-                        resetOk = ProjectileCourse.BeginTimed(player, action.Seq, Time.time, action.TrapSides);
+                        resetOk = ProjectileCourse.BeginTimed(player, action.Seq, Time.time, action.TrapSides,
+                            action.MixedEval && action.BodyProbe);
                     _tcpResetAckSeq = action.Seq;
                     _tcpResetOk = resetOk;
                     _attackProbe = resetOk && action.AttackProbe;
+                    if (resetOk && action.BodyProbe) BodyProbe.Begin(player);
+                    if (resetOk && action.DamageProbe) DamageProbe.Begin(player, action.Seq, action.BodyProbe);
                     Logger.LogInfo("[S1-D] TCP reset seq=" + action.Seq + " ok=" + resetOk);
                 }
 
+                DamageProbe.ActionSeq = action.Seq;
                 if (_tcpResetOk && action.Reset == 0)
                     ProjectileCourse.Tick(action.Seq, Time.time);
                 if ((action.FireCourse || action.FireWall) && _tcpResetOk && !ProjectileCourse.Timed)
@@ -1908,6 +1922,8 @@ namespace EtgGym
 
         private void ClearTcpAction(PlayerController player)
         {
+            BodyProbe.End();
+            DamageProbe.End();
             ProjectileCourse.End();
             _rollEvidence.Reset();
             player.usingForcedInput = false;
@@ -2022,8 +2038,9 @@ namespace EtgGym
               .Append(",\"invuln\":").Append(hh != null && !hh.IsVulnerable ? "true" : "false")
               .Append(",\"vx\":").Append(F(player.specRigidbody != null ? player.specRigidbody.Velocity.x : 0f))
               .Append(",\"vy\":").Append(F(player.specRigidbody != null ? player.specRigidbody.Velocity.y : 0f))
-              .Append(",\"is_firing\":").Append(player.IsFiring ? "true" : "false")
-              .Append("}");
+              .Append(",\"is_firing\":").Append(player.IsFiring ? "true" : "false");
+            BodyProbe.AppendPlayer(sb, player);
+            sb.Append("}");
 
             RoomHandler room = player.CurrentRoom;
             int roomAll = room != null ? room.GetActiveEnemiesCount(RoomHandler.ActiveEnemyType.All) : -1;
@@ -2082,6 +2099,7 @@ namespace EtgGym
                           .Append(",\"hp\":").Append(F(ah != null ? ah.GetCurrentHealth() : -1f))
                           .Append(",\"max_hp\":").Append(F(ah != null ? ah.GetMaxHealth() : -1f))
                           .Append(",\"guid\":\"").Append(actor.EnemyGuid ?? "").Append("\"");
+                        BodyProbe.AppendEnemy(sb, actor);
                         if (_attackProbe) AppendGunObservation(sb, actor);
                         sb.Append('}');
                     }
@@ -2089,6 +2107,7 @@ namespace EtgGym
             }
             sb.Append("]}");
 
+            BodyProbe.AppendVersion(sb);
             if (_attackProbe) sb.Append(",\"attack_version\":1");
             int projectileCount = 0;
             int enemyProjectiles = 0;
@@ -2108,6 +2127,7 @@ namespace EtgGym
             {
                 Projectile p = projectiles[i];
                 if (!IsActiveProjectile(p) || (!(p.Owner is AIActor) && !ProjectileCourse.Owns(p))) continue;
+                DamageProbe.Visible(p);
                 Vector2 velocity = _rollEvidence.Velocity.Read(p);
                 float radius = p.specRigidbody != null ? p.specRigidbody.UnitDimensions.x * 0.5f : 0.15f;
                 if (projectileItems > 0) sb.Append(',');
@@ -2175,6 +2195,7 @@ namespace EtgGym
             }
             sb.Append(",\"reset_ack_seq\":").Append(_tcpResetAckSeq)
               .Append(",\"reset_ok\":").Append(_tcpResetOk ? "true" : "false");
+            DamageProbe.Append(sb, player, _obsSeq - 1);
             sb.Append("}");
             return sb.ToString();
         }

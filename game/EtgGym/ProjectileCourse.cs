@@ -25,13 +25,15 @@ namespace EtgGym
         internal static bool Timed { get; private set; }
         private static float _start;
         private static int _slot, _skipped;
-        private static int _sides, _side;
+        private static int _sides, _side, _maxSlots;
 
-        internal static bool BeginTimed(PlayerController player, int resetSeq, float now, int sides = 0)
+        internal static bool BeginTimed(PlayerController player, int resetSeq, float now, int sides = 0,
+                                        bool repeat = false)
         {
             if (!Begin(player, resetSeq, true)) return false;
             Timed = true;
             _sides = sides;
+            _maxSlots = repeat ? 360 : 6;
             _start = now;
             _slot = _skipped = 0;
             return true;
@@ -39,7 +41,7 @@ namespace EtgGym
 
         internal static void Tick(int seq, float now)
         {
-            if (!Timed || !Active || _failed || _slot >= 6 || seq <= _episode
+            if (!Timed || !Active || _failed || _slot >= _maxSlots || seq <= _episode
                 || now - _start < 5f + 10f * _slot) return;
             _slot++;
             if (_fireSeq != 0)
@@ -59,7 +61,7 @@ namespace EtgGym
             if (_sides != 0)
             {
                 int code = _sides;
-                for (int i = _slot; i < 6; i++) code /= 10;
+                for (int i = (_slot - 1) % 6 + 1; i < 6; i++) code /= 10;
                 _side = code % 10;
             }
             Vector3 line = Origin();

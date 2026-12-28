@@ -465,8 +465,9 @@ namespace EtgGym.Arena
         /// Safe to call repeatedly; previous tracked enemies are cleared first.
         /// </summary>
         public static bool Setup(PlayerController player, bool emptyCourse = false, int redLayout = 0,
-                                 bool mixedEval = false)
+                                 bool mixedEval = false, int mixedExtra = 0)
         {
+            BodyProbe.End();
             ProjectileCourse.End();
             GameManager gm = GameManager.Instance;
             if (player == null || gm == null)
@@ -662,12 +663,18 @@ namespace EtgGym.Arena
                             Log("[mixed-eval] missing or mismatched prefab " + guids[j]);
                             return false;
                         }
-                    for (int j = 0; j < actors.Length; j++)
+                    int extraCount = mixedExtra == 0 ? 0 : mixedExtra < 1000 ? 1 : 2;
+                    for (int j = 0; j < actors.Length + extraCount; j++)
                     {
-                        AIActor spawned = AIActor.Spawn(actors[j], origin + offsets[j], room, true,
+                        int group = j < 3 ? 0 : (j == 3 && extraCount == 2 ? mixedExtra / 1000 : mixedExtra % 1000);
+                        int kind = j < 3 ? j : group / 100 - 1;
+                        if (j >= 3 && (kind < 0 || kind > 2 || group % 100 < 1 || group % 100 > RedSites.Length))
+                            return false;
+                        Vector2 offset = j < 3 ? offsets[j] : RedSites[group % 100 - 1];
+                        AIActor spawned = AIActor.Spawn(actors[kind], origin + offset, room, true,
                             AIActor.AwakenAnimationType.Awaken, true);
                         if (spawned != null) Spawned.Add(spawned);
-                        if (spawned == null || spawned.EnemyGuid != guids[j]) return false;
+                        if (spawned == null || spawned.EnemyGuid != guids[kind]) return false;
                         Log("[mixed-eval] layout=" + redLayout + " index=" + j + " guid=" + spawned.EnemyGuid);
                     }
                     LogCounts(player, "after-spawn");
@@ -887,7 +894,7 @@ namespace EtgGym.Arena
         /// Never uses QuickRestart.
         /// </summary>
         public static bool SoftReset(PlayerController player, bool emptyCourse = false, int redLayout = 0,
-                                     bool mixedEval = false)
+                                     bool mixedEval = false, int mixedExtra = 0)
         {
             if (mixedEval && redLayout < 10000) return false;
             if (redLayout != 0 && (emptyCourse || RosterMode != 3 || RedOffsets(redLayout) == null)) return false;
@@ -918,7 +925,7 @@ namespace EtgGym.Arena
                 player.healthHaver.ForceSetCurrentHealth(player.healthHaver.GetMaxHealth());
             }
 
-            bool ok = Setup(player, emptyCourse, redLayout, mixedEval);
+            bool ok = Setup(player, emptyCourse, redLayout, mixedEval, mixedExtra);
             if (ok) SoftResetCount++;
             if (player.healthHaver != null)
             {

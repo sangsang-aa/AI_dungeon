@@ -49,3 +49,25 @@
 | ADR-198 | [移动与翻滚阶段收口和遗留问题](../20-tasks/adr198-polish.md) |
 | ADR-199 | [逐敌直接观测与受伤来源回执](../10-design/code-guide.md#观测与回执框架) |
 | ADR-200 | [确认多帧预测、共享 PPO 和统一训练场，修正 ADR-175 训练顺序](../10-design/branch-framework.md) |
+| ADR-201 | [逐敌直接观测与同源间距离线核验](../20-tasks/adr201-enemy-state.md) |
+| ADR-202 | [实际受伤来源、扣血顺序与旧录像对账](../20-tasks/adr202-damage.md) |
+| ADR-203 | [单局受伤诊断采集与跨语言离线验证](../20-tasks/adr203-damage-probe.md) |
+| ADR-204 | [六局冻结实测、碰敌漏报和近枪口停步](../20-tasks/adr204-damage-live.md) |
+| ADR-205 | [第 3469 拍的身体框、圆形扫掠和无伤对照](../20-tasks/adr205-body.md) |
+| ADR-206 | [近枪口前摇、停步时长与剩余退路](../20-tasks/adr206-prefire.md) |
+| ADR-207 | [仅优化身体碰撞，通用框采集与连续矩形扫掠](../20-tasks/adr207-collision.md) |
+| ADR-208 | [冻结 12 局碰撞实测与贴边误报](../20-tasks/adr208-body-live.md) |
+| ADR-209 | [逐敌距离、候选后果与共享 PPO](../20-tasks/adr209-body-ppo.md) |
+| ADR-210 | [同帧停步与三组 PPO 初始化对照](../20-tasks/adr210-init.md) |
+| ADR-211 | [增强探索与状态势差奖励对照](../20-tasks/adr211-explore.md) |
+| ADR-212 | [两格近敌判断与失血覆盖](../20-tasks/adr212-proximity.md) |
+| ADR-213 | [候选动作途中和终点的近敌预测](../20-tasks/adr213-action-proximity.md) |
+| ADR-214 | [按实际来源加重三格内失血](../20-tasks/adr214-distance.md) |
+| ADR-215 | [距离系数 PPO 与穿弹净分](../20-tasks/adr215-distance-ppo.md) |
+| ADR-216 | [区分贴敌停步与低压力观察](../20-tasks/adr216-stop-context.md) |
+| ADR-217 | [距离加罚与停步优势复算](../20-tasks/adr217-stop-credit.md) |
+| ADR-218 | [ADR-218 单步撤离原型](../20-tasks/adr218-retreat.md) |
+| ADR-219 | [ADR-219 撤离对照](../20-tasks/adr219-retreat-live.md) |
+| ADR-220 | [封存 A16、混合阵容随机布局和最大连续生存](../20-tasks/adr220-endurance.md) |
+| ADR-221 | [转向真实房间，特征按行为目的重写](../20-tasks/adr221-real-rooms.md) |
+| ADR-222 | [Demo A 收口，进入 Demo B](../00-status/DECISIONS.md#adr-222-demo-a-收口进入-demo-b) |

@@ -434,3 +434,33 @@ public void OnApplicationFocus(bool focusStatus)
 ## ADR-153 逐弹速度实机复核
 
 沿用上节 API 和碰撞时刻，[ShotVelocity.Read](../../game/EtgGym/ShotVelocity.cs) 在起滚和观测构建时读取同一组字段。实机单位局部、脚本和敌弹倍率下，普通弹沿用名义向量，红弹使用脚本向量并在 15 个弹帧用正标量和名义方向回退。游戏运行倍率为 2，位置预测使用游戏时钟差，不能再乘一次运行倍率。计时、数值精度与有效范围见[实机报告](https://github.com/sangsang-aa/AI_dungeon/blob/6901133a0557a7c73aebfd0fb01a89148ae5538d/docs/30-reports/adr153-velocity.md)。
+
+## ADR-201 敌距和接触
+
+2026-12-27 本机 ILSpy 核查。[插件快照](../../game/EtgGym/Plugin.cs#L2074)的位置取 GameActor.CenterPosition（本机 GameActor.cs 148–160），通常来自 HitboxPixelCollider.UnitCenter，缺失时回退到精灵或变换中心。SpeculativeRigidbody.HitboxPixelCollider 优先取有效的玩家或敌人受击框，UnitDimensions 则取 PrimaryPixelCollider 即 PixelColliders[0] 的尺寸。因此中心和半宽可能来自不同的框，原始 JSON 没有给出两个框的完整偏移与尺寸。敌人半径缺刚体时回退 0.5，速度回退零。玩家的 0.35 是 Python 近似。
+
+AIActor.OnCollision（本机 AIActor.cs 1709–1757）在刚体碰撞下还检查目标、受击资格和其他条件，可能调用 ApplyDamage 与击退。PlayerController.ReceivesTouchDamage（808–824）也受角色状态影响。仅凭中心距或相邻回执不能判断某次掉血由接触造成。需要将实际碰撞双方、具体碰撞框、扣血事件与弹源分开记录。
+
+## ADR-202 伤害调用顺序
+
+2026-12-27 本机 ILSpy 静态核对，Assembly-CSharp.dll SHA256 为 `C6C0ECA9747651BBE3EEACEAB5E9F391C89E2A7DFB22A0D20F7034A42A9845C3`。以下为基类路径，尚未实测诊断补丁。
+
+- **碰敌**　AIActor.OnCollision 1709–1757 在翻滚中可先对敌人 ApplyRollDamage，再判断玩家是否受接触伤害。对玩家 ApplyDamage 返回后还会击退。常规身体伤害为 Collision，黑化敌人用 BlackBullet，黑弹也能用相同类别。敌人掉血、玩家位移和类别均不能单独定源。[现有接触标记](../../game/EtgGym/RollEvidence.cs#L100)有两个写入点，预碰撞和 OnRolledIntoEnemy 共用一位。
+- **弹**　Projectile.OnPreCollision 1790–1816 可以跳过动画无敌帧。OnRigidbodyCollision 1833–1842 传入玩家刚体和受击框。HandleDamage 2369–2437 普通分支在 ApplyDamage 返回后才调用玩家 OnHitByProjectile，即使扣血被拒也可能命中。s_delayPlayerDamage 可将处理移至 HandlePostCollisionPersistence 2318–2333，另有 HandleDelayedDamage 2486–2496 路径不发相同命中回调。按实际扣血调用编号关联，禁止拼接相邻事件。未确认这些延迟分支在当前房间启用。
+- **扣血**　HealthHaver.ApplyDamage → ApplyDamageDirectional 550、597–734、804–825。无敌、无效受击框、零伤等可提前返回。护甲可吸收伤害并先触发血量变更通知。扣血、量化与限幅后 OnDamaged 给出剩余血、上限、伤害类型、类别、方向，没有弹或敌人编号。随后 OnHealthChanged，可能 Die。记录调用前血量和 OnDamaged 的剩余血，护甲另记。不能只在函数返回后读血，[死亡保护](../../game/EtgGym/Plugin.cs#L2370)可在此之前回填 1 心。死亡、回血、重置另行分段。
+- **框和身份**　CollisionData 有池，GetInverse 会交换 My/Other 的刚体和 PixelCollider，立即按玩家侧复制 Contact、Normal、双方 CollisionLayer、UnitBottomLeft 和 UnitDimensions（格），不留对象引用。Projectile 1485–1492、2840–2896、2985–2987 显示销毁通知、回池、复用及 Owner 和 TrapOwner 清空路径。OnSpawned 内可能再调用 Start，不能双计。课程弹生成后才设 [TrapOwner](../../game/EtgGym/ProjectileCourse.cs#L214)，用 Owns 核实，普通敌弹当场取 AIActor 的实例号。首见缺少生命周期证据时不要补猜。
+
+核验顺序与 [Python 离线契约](../20-tasks/adr202-damage.md)对应。本机可用 `ilspycmd --disable-updatecheck -t CollisionData $dll` 复查，替换类型名核对 PixelCollider 等字段。
+
+## ADR-207 当前身体框和有效碰撞对
+
+2026-12-27 本机 ILSpy，程序集散列同 ADR-202。用上面的命令替换类型名复查。
+
+- CollisionLayer 0–3 依次为 PlayerHitBox、PlayerCollider、EnemyHitBox、EnemyCollider。CollisionLayerMatrix 的默认表允许玩家前两层与敌人后两层交叉。3469 的真实接触是 **1 对 2**。不能只取标为 Collider 的层，也不能默认每个框都可接触。
+- SpeculativeRigidbody 299–370 的 PrimaryPixelCollider、HitboxPixelCollider、GroundPixelCollider 各自只选一个框。用 PixelColliders 全列表，并记录 HitboxPixelCollider 在其中的索引。GameActor.CenterPosition 148–160 的回退见 ADR-201。PixelCollider.UnitBottomLeft、UnitDimensions 为左下角和外框尺寸，按 16 像素一格。左下角加尺寸给几何上界，不能直接拿最后一个像素作上界。
+- SpeculativeRigidbody.CanCollideWith 902–929 检查双方启用、CollideWithOthers、特定与临时例外。PixelCollider.CanCollideWith(PixelCollider) 332–371 另查启用、层矩阵、覆盖掩码与当前帧例外。PhysicsEngine 1547、1592、2658 起另有触发、幽灵例外和 LinearCast 等处理。采集端按当前刚体状态、双方幽灵例外和逐对检查筛选，排除触发框。只读调用，不触发物理运算。
+- 外框近似不等价于像素级形状。PlayerController.OnPreRigidbodyCollision 3764–3828 还可能在闪现、幽灵、翻滚碰到可击杀敌人等情形跳过碰撞。未来禁用、例外到期、动画改框、敌人转向与伤害资格不由当前框保证。新敌人优先走 [通用接口](../20-tasks/adr207-collision.md)，额外机制必须有实测证据。
+
+## ADR-209 引擎检测与候选预测的边界
+
+本机程序集散列同 ADR-202。ILSpy 核对 PhysicsEngine.SingleCollision、PixelCollider.Overlaps、LinearCast。前者先排除移动范围内矩形不相交及双方不允许碰撞的情形，再按像素重叠或位移步进处理。Overlaps 可传相对整像素偏移，查 m_bestPixels。LinearCast 需给定 pixelsToMove，简化重载使用静态 m_stepList，结果来自对象池。它没有提供未来敌人轨迹、临时例外或受伤资格。当前采集复用引擎的有效框及配对，实际接触取 OnCollision 回执，未对实时对象调用候选 LinearCast。策略所见为框的连续运动近似。

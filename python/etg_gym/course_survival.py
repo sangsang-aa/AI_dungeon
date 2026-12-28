@@ -20,7 +20,7 @@ def project(raw, *, red_count=2):
     check_shot_velocity(raw,1)
     p,room = raw["player"],raw["room"]
     shots, enemies = raw["projectiles"]["items"],room["enemies"]
-    if (not room["fixed"] or red_count not in (2,3) or len(enemies)!=red_count
+    if (not room["fixed"] or red_count not in (2,3,4,5) or len(enemies)!=red_count
             or room["dims_x"]!=20 or room["dims_y"]!=20
             or len(shots)!=raw["projectiles"]["count"]):
         raise ValueError("expected selected enemy count and complete shot list")

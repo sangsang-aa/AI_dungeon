@@ -38,7 +38,10 @@ namespace EtgGym.Net
         public bool RedTrap;
         public int TrapSides;
         public bool AttackProbe;
+        public bool DamageProbe;
+        public bool BodyProbe;
         public bool MixedEval;
+        public int MixedExtra;
         public bool ShotProbe;
         public bool ShotVelocityV1;
         public int Seq;
@@ -174,7 +177,22 @@ namespace EtgGym.Net
             action.RedTrap = line.IndexOf("\"red_trap\"", StringComparison.Ordinal) >= 0;
             action.AttackProbe = line.IndexOf("\"attack_probe\"", StringComparison.Ordinal) >= 0;
             action.MixedEval = line.IndexOf("\"mixed_eval\"", StringComparison.Ordinal) >= 0;
-            if (action.MixedEval && (!action.AttackProbe || !action.RedTrap)) return;
+            action.DamageProbe = line.IndexOf("\"damage_probe\"", StringComparison.Ordinal) >= 0;
+            action.BodyProbe = line.IndexOf("\"body_probe\"", StringComparison.Ordinal) >= 0;
+            if (line.IndexOf("\"mixed_extra\"", StringComparison.Ordinal) >= 0)
+            {
+                action.MixedExtra = JsonInt(line, "mixed_extra", 0);
+                if (!action.MixedEval || !action.BodyProbe || !action.RedTrap ||
+                    !ValidExtras(JsonInt(line, "red_layout", 0), action.MixedExtra)) return;
+            }
+            if (action.BodyProbe && (action.Reset != 1 ||
+                (line.IndexOf("\"red_layout\"", StringComparison.Ordinal) < 0 &&
+                 !ValidWallCommand(line, action)))) return;
+            if (action.DamageProbe && (!action.AttackProbe
+                || JsonInt(line, "red_layout", 0) < 10000 || (action.RedTrap && JsonInt(line, "red_trap", 0) == 1))) return;
+            // Mixed diagnostics require both probes. Legacy mixed evaluation still requires a wave plan.
+            if (action.MixedEval && (!action.AttackProbe || action.BodyProbe != action.DamageProbe
+                || (!action.BodyProbe && !action.RedTrap))) return;
             if (action.AttackProbe && line.IndexOf("\"red_layout\"", StringComparison.Ordinal) < 0) return;
             if (action.RedTrap && JsonInt(line, "red_layout", 0) < 10000) return;
             if (action.RedTrap)
@@ -220,6 +238,28 @@ namespace EtgGym.Net
             }
         }
 
+        // One or two 3-digit groups: type (1..3) followed by spawn site (01..12).
+        private static bool ValidExtras(int layout, int extra)
+        {
+            if (layout < 10000 || layout > 121212 || extra < 101 || extra > 312312) return false;
+            int mask = 0;
+            for (int i = 0; i < 3; ++i)
+            {
+                int s = layout % 100;
+                if (s < 1 || s > 12 || (mask & (1 << s)) != 0) return false;
+                mask |= 1 << s;
+                layout /= 100;
+            }
+            while (extra > 0)
+            {
+                int kind = (extra % 1000) / 100, s = extra % 100;
+                if (kind < 1 || kind > 3 || s < 1 || s > 12 || (mask & (1 << s)) != 0) return false;
+                mask |= 1 << s;
+                extra /= 1000;
+            }
+            return true;
+        }
+
         // CourseClient emits a flat integer object. Reject mixed or malformed commands
         // before the legacy parser's clamping can turn them into valid actions.
         private static bool ValidWallCommand(string line, TcpAction action, bool layout = false)
@@ -250,6 +290,9 @@ namespace EtgGym.Net
                     case "\"reset\"":
                         if (value != (action.Reset == 1 ? "1" : "0")) return false;
                         break;
+                    case "\"body_probe\"":
+                        if (!action.BodyProbe || action.Reset != 1 || value != "1") return false;
+                        break;
                     case "\"red_layout\"":
                         if (!layout || value != action.RedLayout.ToString(CultureInfo.InvariantCulture)) return false;
                         break;
@@ -258,17 +301,26 @@ namespace EtgGym.Net
                             value != (action.TrapSides == 0 ? "1" : action.TrapSides.ToString(CultureInfo.InvariantCulture))) return false;
                         break;
                     case "\"attack_probe\"":
+                    case "\"damage_probe\"":
                         if (!layout || value != "1") return false;
                         break;
+                    case "\"mixed_extra\"":
+                        if (!layout || !action.MixedEval || action.MixedExtra == 0 ||
+                            value != action.MixedExtra.ToString(CultureInfo.InvariantCulture)) return false;
+                        break;
                     case "\"mixed_eval\"":
-                        if (!layout || value != "1" || action.TrapSides == 0 ||
+                        if (!layout || value != "1" || (action.RedTrap && action.TrapSides == 0) ||
                             action.RedLayout < 10000 || !action.AttackProbe) return false;
                         break;
                     case "\"red_shotgun\"":
-                        if (!layout || value != "3") return false;
+                        if (action.BodyProbe && !layout)
+                        {
+                            if (value.Length != 1 || value[0] < '0' || value[0] > '3') return false;
+                        }
+                        else if (!layout || value != "3") return false;
                         break;
                     case "\"wall_row\"": case "\"shot_probe\"":
-                        if (layout || action.Reset != 1 || value != "1") return false;
+                        if (layout || action.BodyProbe || action.Reset != 1 || value != "1") return false;
                         break;
                     case "\"shot_velocity\"":
                         if (action.Reset != 1 || value != "1") return false;
@@ -279,6 +331,7 @@ namespace EtgGym.Net
                     default: return false;
                 }
             }
+            if (action.BodyProbe && !layout) return seen.Contains("\"reset\"") && seen.Contains("\"body_probe\"");
             if (layout) return seen.Contains("\"red_layout\"") && seen.Contains("\"red_shotgun\"")
                 && seen.Contains("\"reset\"") && seen.Contains("\"shot_velocity\"");
             return action.Reset == 0 || (action.ShotProbe && action.ShotVelocityV1);

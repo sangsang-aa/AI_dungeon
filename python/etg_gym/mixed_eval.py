@@ -70,49 +70,54 @@ def arena(sites,sides,path=None):
     return env
 
 
-def identity(raw):
+def identity(raw, roster=ROSTER):
     room = raw["room"]
     enemies = room["enemies"]
-    if (not room["fixed"] or room["escape_count"] or room["all"]!=3 or room["clear"]!=3
-            or Counter(e["guid"] for e in enemies)!=Counter(ROSTER)
+    if (not room["fixed"] or room["escape_count"] or room["all"]!=len(roster) or room["clear"]!=len(roster)
+            or Counter(e["guid"] for e in enemies)!=Counter(roster)
             or type(raw.get("attack_version")) is not int or raw["attack_version"]!=1):
         raise ValueError("wrong mixed arena")
     actors = {e["actor_id"]:NAMES[e["guid"]] for e in enemies}
-    if len(actors)!=3 or any(type(k) is not int or not k for k in actors):
+    if len(actors)!=len(roster) or any(type(k) is not int or not k for k in actors):
         raise ValueError("invalid actor identifiers")
     return actors
 
 
-def validate(raw,sites):
-    encode(sites)
-    identity(raw)
+def validate(raw,sites,roster=ROSTER):
+    encode(sites[:3])
+    if len(set(sites)) != len(sites) or any(type(s) is not int or not 1<=s<=12 for s in sites):
+        raise ValueError("invalid mixed sites")
+    identity(raw,roster)
     room,p = raw["room"],raw["player"]
     pos = (p["x"]-room["base_x"],p["y"]-room["base_y"])
     if math.dist(pos,(11.25,11.125))>.12 or raw["projectiles"]["count"]:
         raise ValueError("dirty mixed reset")
-    by_guid = {e["guid"]:e for e in room["enemies"]}
+    remaining = list(room["enemies"])
     offsets = {}
-    for guid,site in zip(ROSTER,sites,strict=True):
-        e = by_guid[guid]
+    for guid,site in zip(roster,sites,strict=True):
+        e = min((a for a in remaining if a["guid"]==guid),
+                key=lambda a:math.dist((a["x"]-p["x"],a["y"]-p["y"]),SITES[site-1]))
+        remaining.remove(e)
         xy = [round(e["x"]-p["x"],3),round(e["y"]-p["y"],3)]
         if (not math.dist(xy,SITES[site-1])<=1.1 or math.hypot(*xy)<5
                 or not e["hp"]==e["max_hp"]>0
                 or any(math.dist(xy,v)<2.5 for v in offsets.values())):
             raise ValueError(f"invalid mixed placement or HP {guid} {site} {xy}")
-        offsets[NAMES[guid]] = xy
+        offsets[NAMES[guid] if len(roster)==3 else str(site)] = xy
     return offsets
 
 
 class Exposure:
-    def __init__(self,raw):
-        self.actors = identity(raw)
+    def __init__(self,raw,roster=ROSTER):
+        self.roster = roster
+        self.actors = identity(raw,roster)
         self.previous = {}
         self.counts = {name:dict(pellets=0,groups=0,gun_frames=0,prefire_frames=0)
                        for name in NAMES.values()}
         self.observe(raw)
 
     def observe(self,raw):
-        if self.actors!=identity(raw):
+        if self.actors!=identity(raw,self.roster):
             raise ValueError("changed mixed roster")
         for e in raw["room"]["enemies"]:
             g = e["gun"]

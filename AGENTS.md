@@ -7,7 +7,7 @@
 
 ## 项目一句话
 
-用强化学习训练一个 AI，在《Enter the Gungeon》的单个固定房间里，只靠**移动 + 翻滚**存活 60 秒（Demo A）。
+用强化学习训练一个 AI，在《Enter the Gungeon》里闯关。Demo A（固定房 20×20，只靠**移动 + 翻滚**存活 60 秒）已于 2026-12-28 收口。当前是 Demo B：先在游戏原生房间里迁移生存能力，再加入射击与互动。
 
 ---
 
@@ -18,10 +18,10 @@
 1. `START_HERE.md` — 当前唯一路径
 2. `docs/00-status/STATE.md` — 现在在哪
 3. `docs/00-status/NEXT.md` — 下一步做什么
-4. `docs/00-status/ADR-INDEX.md` — 175 条 ADR 的导航（先看当前停点与分组）
+4. `docs/00-status/ADR-INDEX.md` — 全部 ADR 的导航（先看当前停点与分组）
 5. `docs/00-status/DECISIONS.md` — 为什么这么做（按索引读具体 ADR，不必通读）
 6. `docs/00-status/GLOSSARY.md` — 术语
-7. 当前阶段相关：`docs/20-tasks/S2.5-console.md` §7（P4）、`docs/20-tasks/S3-fixed-arena.md`；`docs/20-tasks/S3-ppo.md` 仅作历史
+7. 当前阶段相关：`docs/20-tasks/adr221-real-rooms.md`（Demo B 首项任务）、`docs/10-design/branch-framework.md`（ADR-200 主线）；`docs/20-tasks/S2.5-console.md` §7、`docs/20-tasks/S3-fixed-arena.md` 与 `docs/20-tasks/S3-ppo.md` 仅作历史
 
 然后用 **5 句话**复述：
 
@@ -99,7 +99,7 @@ Get-Content "D:\steam\steamapps\common\Enter the Gungeon\BepInEx\LogOutput.log" 
 - ❌ 不要用纯像素输入替代结构化观测（除非 `DECISIONS.md` 记录原因）。
 - ❌ 不要引入 ViGEmBus / vgamepad。
 - ❌ 不要提交游戏 DLL、`.venv`、`decompiled/`、`backup/`。
-- ❌ Demo A 阶段不做射击/清房/导航/商店/换层。
+- ❌ Demo B 在 [ADR-221](docs/20-tasks/adr221-real-rooms.md) 第一步、第二步通过前不训练、不开放射击；射击头的设计、奖励和验收须先记入 `docs/00-status/DECISIONS.md`。导航、商店和换层尚未设计，不要自行开始。
 - ❌ 不要把 F 键当训练接口（F12 与 Steam 截图冲突）。
 - ❌ 不要在失焦/暂停状态下判断“注入失败”。
 

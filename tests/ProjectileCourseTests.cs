@@ -170,17 +170,73 @@ namespace EtgGym
                 tcp.OnActionLine(timed.Replace("red_trap\":1","red_trap\":"+bad));
             Check(!tcp.TryGetAction(out action), "invalid trap configuration");
             string mixed = attack.Replace("10203","10203,\"red_trap\":123412,\"mixed_eval\":1");
+            string probe = attack.Replace("10203","10203,\"damage_probe\":1");
+            foreach (string bad in new[] {probe.Replace("10203","102"),probe.Replace("reset\":1","reset\":0"),
+                probe.Replace("damage_probe\":1","damage_probe\":0"),probe.Replace("10203","10203,\"damage_probe\":1"),
+                probe.Replace("\"attack_probe\":1","\"move\":0"),probe.Replace("10203","10203,\"red_trap\":1"),
+                mixed.Replace("10203","10203,\"damage_probe\":1"),"{\"seq\":2,\"damage_probe\":1}"})
+                tcp.OnActionLine(bad);
+            Check(!tcp.TryGetAction(out action), "invalid damage probe");
             foreach (string bad in new[] {mixed.Replace("123412","1"), mixed.Replace("10203","102"),
                     mixed.Replace("\"attack_probe\":1","\"move\":0"), mixed.Replace("mixed_eval\":1","mixed_eval\":2"),
                     mixed.Replace("mixed_eval\":1","mixed_eval\":1,\"mixed_eval\":1"),
                     mixed.Replace("\"red_trap\":123412,","")})
                 tcp.OnActionLine(bad);
             Check(!tcp.TryGetAction(out action), "unqualified mixed roster");
+            string diagnostic = mixed.Replace("10203", "10203,\"body_probe\":1,\"damage_probe\":1");
+            string plainMixed = diagnostic.Replace("\"red_trap\":123412,", "");
+            foreach (string invalid in new[] {diagnostic.Replace("123412", "1"),
+                plainMixed.Replace("10203", "102"), plainMixed.Replace("\"body_probe\":1,", ""),
+                plainMixed.Replace("\"damage_probe\":1,", ""), plainMixed.Replace("reset\":1", "reset\":0"),
+                plainMixed.Replace("attack_probe\":1", "attack_probe\":0")})
+                tcp.OnActionLine(invalid);
+            Check(!tcp.TryGetAction(out action), "invalid mixed diagnostics");
+            foreach (string extra in new[] {"0","101","113","104104","204002","404","104.0","104,\"mixed_extra\":205"})
+                tcp.OnActionLine(diagnostic.Replace("10203", "10203,\"mixed_extra\":" + extra));
+            tcp.OnActionLine(mixed.Replace("10203", "10203,\"mixed_extra\":104"));
+            Check(!tcp.TryGetAction(out action), "invalid extra roster");
+            string body = "{\"seq\":2,\"reset\":1,\"body_probe\":1}";
+            foreach (string bad in new[] {body.Replace("reset\":1","reset\":0"),
+                body.Replace("probe\":1","probe\":0"),body.Replace("probe\":1","probe\":1.0"),
+                body.Replace("probe\":1","probe\":1,\"body_probe\":1"),
+                body.Replace("seq\":2","seq\":2,\"roll\":1"),
+                body.Replace("seq\":2","seq\":2,\"red_shotgun\":4"),
+                reset.Replace("seq\":1","seq\":1,\"body_probe\":1"),
+                mixed.Replace("10203","10203,\"body_probe\":1")})
+                tcp.OnActionLine(bad);
+            Check(!tcp.TryGetAction(out action), "invalid body probe");
+            foreach (int code in new[] {104, 204312})
+            {
+                tcp.OnActionLine(diagnostic.Replace("10203", "10203,\"mixed_extra\":" + code));
+                Check(tcp.TryGetAction(out action) && action.MixedExtra == code, "extra roster");
+            }
+            foreach (string validMixed in new[] {diagnostic, plainMixed})
+            {
+                tcp.OnActionLine(validMixed);
+                Check(tcp.TryGetAction(out action) && action.MixedEval && action.BodyProbe
+                    && action.DamageProbe && action.AttackProbe && action.RedLayout == 10203
+                    && action.TrapSides == (validMixed == diagnostic ? 123412 : 0), "mixed diagnostics");
+            }
+            foreach (string valid in new[] {body,body.Replace("seq\":2","seq\":2,\"red_shotgun\":0"),
+                    layout.Replace("10203","10203,\"body_probe\":1"), probe.Replace("10203","10203,\"body_probe\":1")})
+            {
+                tcp.OnActionLine(valid);
+                Check(tcp.TryGetAction(out action) && action.BodyProbe &&
+                    action.AttackProbe == valid.Contains("attack_probe") &&
+                    action.DamageProbe == valid.Contains("damage_probe") &&
+                    (action.RedLayout != 0) == valid.Contains("red_layout"), "body probe");
+            }
+            foreach (string valid in new[] {probe,probe.Replace("10203","10203,\"red_trap\":123412")})
+            {
+                tcp.OnActionLine(valid);
+                Check(tcp.TryGetAction(out action) && action.DamageProbe && !action.BodyProbe && action.AttackProbe &&
+                    action.RedTrap == valid.Contains("red_trap"), "damage probe");
+            }
             tcp.OnActionLine(mixed);
             Check(tcp.TryGetAction(out action) && action.MixedEval && action.AttackProbe
                 && action.TrapSides==123412 && action.RedLayout==10203, "mixed evaluation");
             tcp.OnActionLine(attack);
-            Check(tcp.TryGetAction(out action) && action.AttackProbe && !action.RedTrap && !action.MixedEval, "attack probe");
+            Check(tcp.TryGetAction(out action) && action.AttackProbe && !action.RedTrap && !action.MixedEval && !action.DamageProbe, "attack probe");
             tcp.OnActionLine(timed.Replace("red_trap\":1","red_trap\":123412"));
             Check(tcp.TryGetAction(out action) && action.RedTrap && action.TrapSides==123412,"four sides parser");
             tcp.OnActionLine(timed);
@@ -280,6 +336,14 @@ namespace EtgGym
             Check(ProjectileCourse.BeginTimed(player,40,0f),"legacy after sides");
             ProjectileCourse.Tick(41,5);
             Check(list.Count==27 && list[0].Angle==-90 && !Status().Contains("\"side\":"),"legacy restored");
+            ProjectileCourse.End(true);
+            Check(ProjectileCourse.BeginTimed(player,50,0f,123412,true), "repeat setup");
+            for (int i=0; i<31; ++i)
+            {
+                ProjectileCourse.Tick(51+i,5+10*i);
+                Check(list.Count==27 && Status().Contains("\"slot\":"+(i+1)+",") &&
+                      Status().Contains("\"side\":"+"123412"[i%6]), "repeat through five minutes");
+            }
             ProjectileCourse.End(true);
         }
     }

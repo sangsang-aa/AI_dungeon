@@ -29,10 +29,11 @@ VELOCITY = {1:(0,-5),2:(-5,0),3:(0,5),4:(5,0)}
 
 
 class TimedRows:
-    def __init__(self,raw,mode=True):
+    def __init__(self,raw,mode=True, *, repeat=False):
         if not trap_code(mode):
             raise ValueError("expected trap mode")
         self.plan = mode if isinstance(mode,str) else None
+        self.max_slots = 360 if repeat else 6
         self.reset = raw["reset_ack_seq"]
         self.origin = raw["time"]
         self.slot = self.skips = 0
@@ -55,9 +56,9 @@ class TimedRows:
         if c.get("version")!=2 or c["failed"] or c["reset"]!=self.reset:
             raise ValueError("missing or failed row source")
         slot,skip,fire = c["slot"],c["skipped"],c["fire"]
-        if not 0<=slot<=6:
+        if not 0<=slot<=self.max_slots:
             raise ValueError("invalid slot")
-        side = int(self.plan[slot-1]) if self.plan and slot else 0
+        side = int(self.plan[(slot-1)%6]) if self.plan and slot else 0
         if c.get("side")!=(side if self.plan else None):
             raise ValueError("unexpected trap side")
         vx,vy = VELOCITY[side or 1]
@@ -94,7 +95,7 @@ class TimedRows:
             self.waves[-1]["visible_seq"] = raw["seq"]
         if slot!=self.slot:
             elapsed = raw["time"]-self.origin
-            if (slot!=self.slot+1 or slot>6 or abs(elapsed-(5+10*self.slot))>.3
+            if (slot!=self.slot+1 or slot>self.max_slots or abs(elapsed-(5+10*self.slot))>.3
                     or skip-self.skips not in (0,1)):
                 raise ValueError("wave timing mismatch")
             if self.fire:

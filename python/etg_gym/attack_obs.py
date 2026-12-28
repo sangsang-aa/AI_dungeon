@@ -33,18 +33,18 @@ def _gun(enemy, player):
             math.cos(theta), math.sin(theta))
 
 
-def gun_features(raw):
+def gun_features(raw, *, slots=SLOTS):
     """[action, source, field]. No history, IDs, shot labels or learned thresholds."""
     room, player = raw["room"], raw["player"]
     enemies = room["enemies"]
     if (type(raw.get("attack_version")) is not int or raw["attack_version"] != 1
             or not room["fixed"] or (room["dims_x"],room["dims_y"]) != (20,20)
-            or len(enemies) not in (2,3)):
+            or slots not in (3,4,5) or not 2 <= len(enemies) <= slots):
         raise ValueError("expected attack v1 in the fixed arena")
     pos = np.array([player["x"]-room["base_x"],player["y"]-room["base_y"]])
     # Sort solely for reproducible reductions. The scorer shares parameters across sources.
     rows = sorted(_gun(e,player) for e in enemies)
-    features = np.zeros((17,SLOTS,len(FIELDS)),np.float64)
+    features = np.zeros((17,slots,len(FIELDS)),np.float64)
     features[:,:len(rows),:7] = rows
     travel = (np.clip(pos+OFFSETS[:,SAMPLES],PILOT_LOW,PILOT_HIGH)-pos)/SCALE
     delta = travel[:,None,:,:] - features[:,:,None,3:5]
