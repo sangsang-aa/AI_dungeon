@@ -300,3 +300,7 @@ codex/adr175-action-modules，基于 6d8fe32，延续未提交工作区。用户
 本次只改文档：`AGENTS.md`、`START_HERE.md`、`STATE.md`、`NEXT.md`、`GLOSSARY.md`、`ADR-INDEX.md`、`DECISIONS.md` 和 ADR-221 任务单。代码、插件和权重未改，游戏未启动。只读核对发现特征管线写死 20×20（`mpc.py` 的可达范围常量和 9 处入口的尺寸检查），插件已随观测发送当前房间的墙格。
 
 提交前运行全部 Python 测试：829 项中 816 项通过，13 项报 `Digest mismatch: EtgGym.dll`。这 13 项属于 ADR-166、167、171、173、174，它们写死了各自当时部署的插件哈希，而插件已在 ADR-220 换版，与本次文档改动无关，未修改。此前未提交的 ADR-201 至 220 工作随本次一并提交。
+
+### 2026-12-28 ADR-221 第一步 1a 离线审计完成
+
+新增只读脚本 `scripts/adr221_audit.py`，生成 [审计文件](../../artifacts/adr221_real_rooms/audit.md)。17×148 列按房间依赖分为三类：与房间无关 81 列、依赖矩形裁剪 61 列、依赖 20×20 常量 6 列，合计 148。每列附代码行号，脚本核对了 `mpc.py`、`course_survival.py`、`attack_obs.py`、`body_collision.py`、`body_obs.py` 中 15 处被引用的行仍然存在，列布局或这些行变化时脚本会报错。只读代码，未连接游戏，未改 `python/etg_gym` 下的任何模块。结果写入 [任务单](../20-tasks/adr221-real-rooms.md)，`NEXT.md` 改为 1b 新列定义。

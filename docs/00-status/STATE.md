@@ -2,7 +2,7 @@
 
 2026-12-28 · [待办与验收](NEXT.md) · [决策索引](ADR-INDEX.md)
 
-**[ADR-222 Demo A 收口，进入 Demo B](../00-status/DECISIONS.md#adr-222-demo-a-收口进入-demo-b)。** 用户于 2026-12-28 决定结束 Demo A。Demo B 指在游戏原生房间里先迁移生存能力，再加入射击与互动。首项任务 [ADR-221](../20-tasks/adr221-real-rooms.md) 已写好任务单，未开始执行，未改代码、插件和权重。
+**[ADR-222 Demo A 收口，进入 Demo B](../00-status/DECISIONS.md#adr-222-demo-a-收口进入-demo-b)。** 用户于 2026-12-28 决定结束 Demo A。Demo B 指在游戏原生房间里先迁移生存能力，再加入射击与互动。首项任务 [ADR-221](../20-tasks/adr221-real-rooms.md) 的 1a 离线审计已完成：17×148 列中 81 列与房间无关、61 列依赖矩形裁剪、6 列依赖 20×20 常量，见[审计文件](../../artifacts/adr221_real_rooms/audit.md)。下一步是 1b 新列定义和 1c 实现与回归。未改代码、插件和权重。
 
 **Demo A 最终成绩。** 固定房 60 秒考核以 ADR-189 为正式基线，ADR-220 封存 A16 在三类敌人混合加四向陷阱中 8/8 满 60 秒，失血 5.5 心。长时间生存不稳定：单次 5 敌长局 247.899 秒，[三次复测](../00-status/SESSION_LOG.md)为 67.921、63.966、37.867 秒，均死亡。
 
