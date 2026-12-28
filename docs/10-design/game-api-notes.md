@@ -480,4 +480,11 @@ AIActor.OnCollision（本机 AIActor.cs 1709–1757）在刚体碰撞下还检�
 - **与现有的身体框采集同理。** 框的位置和大小用 `PixelCollider.UnitBottomLeft` 与 `UnitDimensions`，按 16 像素一格换算，与 `BodyProbe.cs` 读取身体框的方式一致。
 - **坑按格子类型判断。** `DungeonData.isPit(int x, int y)` 与 `isWall` 同样按格子类型返回，插件可照 `GetWallCells` 的做法发送坑格。坑是否也阻挡翻滚、是否影响子弹，尚未核实。
 
-读取方式有两种，均未实现：用 Harmony 的反射调用私有方法 `GetTile`，逐格取框；或在插件里按上述规则自行生成框。前者与引擎完全一致，推荐前者。`PixelCollider` 与 `SpeculativeRigidbody` 的源码中没有任何对 Unity `Collider2D` 的引用，TK2D 为图块生成的 `EdgeCollider2D` 不参与角色碰撞。
+### 角色撞墙用的是哪个碰撞框（2026-12-28 实机核实）
+
+- 角色有两个启用的非触发碰撞框：`PlayerHitBox`（层 0，子弹命中用）和 `PlayerCollider`（层 1，移动撞墙用）。`TerrainProbe` 按 `CanCollideWith(CollisionLayer.PlayerCollider)` 筛选墙框，对应的是层 1 的框。
+- 飞行员层 1 的框尺寸为 **0.875×0.25** 格，相对 `player.x, player.y` 的中心偏移为 **(0, −0.5)**，也就是玩家中心位置的可占范围是 `dx ∈ [−0.4375, +0.4375]`、`dy ∈ [−0.625, −0.375]`。层 0 的命中框为 0.5×0.625，中心偏移 (0, 0)，**不参与撞墙**。
+- 由实测墙框（固定房左内壁 x=1.0、右内壁 x=19.0、下墙顶 y=1.5、上墙底 y=19.0）推出角色位置的四边可达范围：1.4375 / 18.5625 / 2.125 / 19.375，与 `mpc.PILOT_LOW/HIGH` 的 1.438 / 18.563 / 2.125 / 19.375 最大相差 **0.0005 格**。
+- 上下不对称的原因：碰撞框中心在角色位置下方 0.5 格，因此角色中心（`player.y`）可以进入上墙内沿以上 0.375 格，而头顶视觉伸进墙面不影响通行。路径预测不能用“以 `player` 位置为中心、半径 0.35 的圆”去判墙，必须按上述偏移矩形做碰撞（把墙框向外扩 `dx`/`dy` 区间后判断点是否落入）。证据见 `artifacts/adr221_real_rooms/terrain03/`（不进 Git）。
+
+读取方式有两种，未实现的另一种是在插件里自行生成：用 Harmony 的反射调用私有方法 `GetTile`，逐格取框；或在插件里按上述规则自行生成框。前者与引擎完全一致，推荐前者。`PixelCollider` 与 `SpeculativeRigidbody` 的源码中没有任何对 Unity `Collider2D` 的引用，TK2D 为图块生成的 `EdgeCollider2D` 不参与角色碰撞。

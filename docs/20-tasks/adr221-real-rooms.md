@@ -152,4 +152,4 @@
 - **测试**：[C# 替身测试](../../tests/TerrainProbeTests.cs) 12 项通过，由 [Python 入口](../../tests/test_adr221_terrain_probe.py) 调用，覆盖格式、缓存、空房间、引擎失败后恢复和五种筛选情形。[实机核对脚本的离线测试](../../tests/test_adr221_terrain_live.py) 3 项通过。
 - **构建**：`dotnet build` Release，0 个警告 0 个错误。
 - **部署**：游戏未运行。旧插件备份在 `artifacts/adr221_real_rooms/deploy01/`。DLL 的 SHA-256 由 `364b3284…5029` 变为 `2da60aaa…8cbe`，前后哈希见同目录的 `before.json` 和 `after.json`。
-- **待做**：启动游戏后运行 `python -m scripts.adr221_terrain_live --live`，核对固定房里由碰撞框换算的角色可达范围与实测值，四边相差不超过 0.1 格。
+- **实机核对（2026-12-28，已通过）**：游戏运行中执行 `scripts/adr221_terrain_live.py --live`，固定房识别为 `fixed=True`，返回 270 个墙框、0 个坑格，四边可达范围 `1.4375 / 18.5625 / 2.125 / 19.375` 对实测 `1.438 / 18.563 / 2.125 / 19.375` 的最大原始差为 **0.0005 格**（阈值 0.1）。首次运行曾把左右限位算成 4.35/15.65，原因是核对脚本只按 x 筛墙框漏了 y 轴，且误用了圆形半径 0.35；改用观测中的 `PlayerCollider` 框偏移后通过。离线测试更新为 5 项通过。证据在 `artifacts/adr221_real_rooms/terrain03/`（不进 Git）。
