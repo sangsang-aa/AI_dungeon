@@ -464,3 +464,20 @@ AIActor.OnCollision（本机 AIActor.cs 1709–1757）在刚体碰撞下还检�
 ## ADR-209 引擎检测与候选预测的边界
 
 本机程序集散列同 ADR-202。ILSpy 核对 PhysicsEngine.SingleCollision、PixelCollider.Overlaps、LinearCast。前者先排除移动范围内矩形不相交及双方不允许碰撞的情形，再按像素重叠或位移步进处理。Overlaps 可传相对整像素偏移，查 m_bestPixels。LinearCast 需给定 pixelsToMove，简化重载使用静态 m_stepList，结果来自对象池。它没有提供未来敌人轨迹、临时例外或受伤资格。当前采集复用引擎的有效框及配对，实际接触取 OnCollision 回执，未对实时对象调用候选 LinearCast。策略所见为框的连续运动近似。
+
+## ADR-221 墙体碰撞的来源（2026-12-28 反编译核实）
+
+用 `ilspycmd -t PhysicsEngine` 反编译 `EtG_Data/Managed/Assembly-CSharp.dll` 核实。行号指该次反编译输出的行号，换版本可能变化。
+
+- **墙不是按格子直接阻挡角色。** `PhysicsEngine.GetTile(int x, int y, tk2dTileMap tileMap, int layer, string layerName, DungeonData dungeonData)` 是私有方法（约 2846 行起）。它为每个地牢格子生成一个 `PhysicsEngine.Tile`，内含 `List<PixelCollider> PixelColliders`。角色的像素碰撞体与这些框碰撞，碰撞类型记为 `CollisionData.CollisionType.TileMap`。
+- **图层名固定为 `Collision Layer`。** 物理引擎用 `BraveUtility.GetTileMapLayerByName("Collision Layer", TileMap)` 取图层（约 84、1220 行）。图块位置取自 `cellData.positionInTilemap`，不是格子坐标。
+- **碰撞框由图块的精灵定义决定**，这是墙的范围与格子边界不重合的原因：
+  - 图块 `IsTileSquare` 时生成一个 16×16 像素的框。
+  - 否则由 `RegenerateFrom3dCollider(spriteDefinitions[id].colliderVertices, ...)` 按精灵的碰撞顶点生成，墙可以在格子外多出一截。
+  - `cellVisualData.precludeAllTileDrawing` 的墙生成 16×16 的 `HighObstacle` 框。
+- **顶部遮挡墙另有附加框。** 格子 `isOccludedByTopWall` 且斜墙类型为 `SOUTHEAST` 或 `SOUTHWEST` 时，额外生成 16×28 像素的 `EnemyBlocker` 框，`SOUTHEAST` 再加一条 `EnemyBulletBlocker` 线段。墙格上方的格子被顶部墙遮挡时，`GetTile` 改取上方格子的图块。
+- **要按碰撞层筛选。** 同一个格子的框可能分属 `HighObstacle`、`EnemyBlocker`、`EnemyBulletBlocker` 等层。玩家只与层矩阵允许的层碰撞，见上文“ADR-209 引擎检测”。读取时用 `PixelCollider.CanCollideWith(CollisionLayer)` 逐个筛选，不能把全部框都当作墙。
+- **与现有的身体框采集同理。** 框的位置和大小用 `PixelCollider.UnitBottomLeft` 与 `UnitDimensions`，按 16 像素一格换算，与 `BodyProbe.cs` 读取身体框的方式一致。
+- **坑按格子类型判断。** `DungeonData.isPit(int x, int y)` 与 `isWall` 同样按格子类型返回，插件可照 `GetWallCells` 的做法发送坑格。坑是否也阻挡翻滚、是否影响子弹，尚未核实。
+
+读取方式有两种，均未实现：用 Harmony 的反射调用私有方法 `GetTile`，逐格取框；或在插件里按上述规则自行生成框。前者与引擎完全一致，推荐前者。`PixelCollider` 与 `SpeculativeRigidbody` 的源码中没有任何对 Unity `Collider2D` 的引用，TK2D 为图块生成的 `EdgeCollider2D` 不参与角色碰撞。
