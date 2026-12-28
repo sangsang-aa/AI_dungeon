@@ -63,9 +63,9 @@
 
 墙格碰撞边距是从固定房的实测常量反推的，只在直墙上核对过，真实房间需要在 2a 用角色撞墙实测。
 
-### 插件改动方案（待确认，未实施）
+### 插件改动（已实现，待实机核对）
 
-2026-12-28 用户同意改为直接读取引擎的墙体碰撞框，取代反推的墙边距。依据见 [游戏 API 笔记](../10-design/game-api-notes.md#adr-221-墙体碰撞的来源2026-12-28-反编译核实)。
+2026-12-28 用户确认以下方案并已实施。用户同意改为直接读取引擎的墙体碰撞框，取代反推的墙边距。依据见 [游戏 API 笔记](../10-design/game-api-notes.md#adr-221-墙体碰撞的来源2026-12-28-反编译核实)。
 
 - **新增文件**：`game/EtgGym/TerrainProbe.cs`，按房间缓存，进入新房间时重新采集，做法与 `GetWallCells` 相同。
 - **采集范围**：房间格子向外 2 格，与墙格一致。
@@ -145,3 +145,11 @@
 1. 1c 以保持 148 列及原有顺序为前提。
 2. 2a 使用房间原生敌人，不设数量上限，不做筛选。
 3. `AGENTS.md` 的 Demo A 范围条目已随 ADR-222 修订。
+
+### 插件实现结果（2026-12-28）
+
+- **文件**：新增 `game/EtgGym/TerrainProbe.cs`（筛选、格式化、按房间缓存）和 `game/EtgGym/TerrainProbeEngine.cs`（反射调用引擎取框和坑格）。`Plugin.cs` 在带 `terrain_probe=1` 的重置之后，于观测的 `room` 里附加 `wall_boxes` 和 `pits`。`TcpServer.cs` 接受该字段，只允许与重置同时出现。
+- **测试**：[C# 替身测试](../../tests/TerrainProbeTests.cs) 12 项通过，由 [Python 入口](../../tests/test_adr221_terrain_probe.py) 调用，覆盖格式、缓存、空房间、引擎失败后恢复和五种筛选情形。[实机核对脚本的离线测试](../../tests/test_adr221_terrain_live.py) 3 项通过。
+- **构建**：`dotnet build` Release，0 个警告 0 个错误。
+- **部署**：游戏未运行。旧插件备份在 `artifacts/adr221_real_rooms/deploy01/`。DLL 的 SHA-256 由 `364b3284…5029` 变为 `2da60aaa…8cbe`，前后哈希见同目录的 `before.json` 和 `after.json`。
+- **待做**：启动游戏后运行 `python -m scripts.adr221_terrain_live --live`，核对固定房里由碰撞框换算的角色可达范围与实测值，四边相差不超过 0.1 格。

@@ -40,6 +40,8 @@ namespace EtgGym.Net
         public bool AttackProbe;
         public bool DamageProbe;
         public bool BodyProbe;
+        // ADR-221: opt-in static terrain (engine wall boxes and pit cells) in the room observation.
+        public bool TerrainProbe;
         public bool MixedEval;
         public int MixedExtra;
         public bool ShotProbe;
@@ -179,6 +181,8 @@ namespace EtgGym.Net
             action.MixedEval = line.IndexOf("\"mixed_eval\"", StringComparison.Ordinal) >= 0;
             action.DamageProbe = line.IndexOf("\"damage_probe\"", StringComparison.Ordinal) >= 0;
             action.BodyProbe = line.IndexOf("\"body_probe\"", StringComparison.Ordinal) >= 0;
+            action.TerrainProbe = line.IndexOf("\"terrain_probe\"", StringComparison.Ordinal) >= 0;
+            if (action.TerrainProbe && action.Reset != 1) return;
             if (line.IndexOf("\"mixed_extra\"", StringComparison.Ordinal) >= 0)
             {
                 action.MixedExtra = JsonInt(line, "mixed_extra", 0);
@@ -292,6 +296,9 @@ namespace EtgGym.Net
                         break;
                     case "\"body_probe\"":
                         if (!action.BodyProbe || action.Reset != 1 || value != "1") return false;
+                        break;
+                    case "\"terrain_probe\"":
+                        if (!action.TerrainProbe || action.Reset != 1 || value != "1") return false;
                         break;
                     case "\"red_layout\"":
                         if (!layout || value != action.RedLayout.ToString(CultureInfo.InvariantCulture)) return false;

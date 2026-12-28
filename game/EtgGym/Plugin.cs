@@ -91,6 +91,8 @@ namespace EtgGym
         private int _tcpResetAckSeq = -1;
         private bool _tcpResetOk;
         private bool _attackProbe;
+        // ADR-221: adds wall_boxes and pits to the room observation after a reset that asked for terrain_probe.
+        private bool _terrainProbe;
 
         // ADR-065: C#-side human teleop (TCP action.human=1). Default off; when off
         // every training/eval path is unchanged. When on, TickTcp skips
@@ -1795,6 +1797,8 @@ namespace EtgGym
                     _tcpResetAckSeq = action.Seq;
                     _tcpResetOk = resetOk;
                     _attackProbe = resetOk && action.AttackProbe;
+                    // Terrain is a read-only property of the room, so it does not depend on the reset succeeding.
+                    _terrainProbe = action.TerrainProbe;
                     if (resetOk && action.BodyProbe) BodyProbe.Begin(player);
                     if (resetOk && action.DamageProbe) DamageProbe.Begin(player, action.Seq, action.BodyProbe);
                     Logger.LogInfo("[S1-D] TCP reset seq=" + action.Seq + " ok=" + resetOk);
@@ -1941,6 +1945,7 @@ namespace EtgGym
             _tcpResetAckSeq = -1;
             _tcpResetOk = false;
             _attackProbe = false;
+            _terrainProbe = false;
             Logger.LogInfo("[S1-C] client gone; cleared TCP action overrides");
         }
 
@@ -2074,7 +2079,14 @@ namespace EtgGym
                     sb.Append('[').Append(walls[i].x).Append(',').Append(walls[i].y).Append(']');
                 }
             }
-            sb.Append("],\"enemies\":[");
+            sb.Append(']');
+            if (_terrainProbe)
+            {
+                IntVector2 terrainBase = room != null && room.area != null ? room.area.basePosition : IntVector2.Zero;
+                IntVector2 terrainDims = room != null && room.area != null ? room.area.dimensions : IntVector2.Zero;
+                TerrainProbe.AppendCurrent(sb, room, terrainBase, terrainDims);
+            }
+            sb.Append(",\"enemies\":[");
 
             if (room != null)
             {
