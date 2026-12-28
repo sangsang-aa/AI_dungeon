@@ -74,6 +74,6 @@
 | 停步偏好与初始化对照（ADR-210、211） | [三组初始化](../../scripts/adr210_init.py) · [同帧复算](../../scripts/adr210_compare.py) · [探索与势差](../../scripts/adr211_explore.py) · [对照分析](../../scripts/adr211_compare.py) |
 | 近敌诊断与距离加罚（ADR-212 至 217） | [近敌强度](../../python/etg_gym/proximity.py) · [候选动作近敌](../../python/etg_gym/action_proximity.py) · [失血距离系数](../../python/etg_gym/distance_penalty.py) · [两格近敌](../../scripts/adr212_proximity.py) · [动作近敌](../../scripts/adr213_action_proximity.py) · [距离试算](../../scripts/adr214_distance.py) · [三组 PPO](../../scripts/adr215_distance_ppo.py) · [贴敌与低压分组](../../scripts/adr216_stop_context.py) · [优势复算](../../scripts/adr217_stop_credit.py) |
 | 撤离、封存与耐久（ADR-218 至 220） | [撤离原型](../../scripts/adr218_retreat.py) · [撤离实测](../../scripts/adr219_retreat_live.py) · [重复测量](../../scripts/adr219_repeat.py) · [混合评测重置](../../python/etg_gym/mixed_eval.py) · [耐久测试](../../scripts/adr220_endurance.py) · [长局录屏](../../scripts/adr220_demo_view.py) · [倍率对照](../../scripts/adr220_timescale_survival.py) |
-| 真实房间迁移（ADR-221） | [148 列审计](../../scripts/adr221_audit.py) |
+| 真实房间迁移（ADR-221） | [列审计（修正版 132/30+34n）](../../scripts/adr221_audit.py) · [地形几何](../../python/etg_gym/terrain.py) · [地形观测](../../python/etg_gym/terrain_obs.py) · [离线回归](../../scripts/adr221_regression.py) · [地形单测](../../tests/test_adr221_terrain.py) · [地形特征设计](terrain-features.md) · [引擎物理机制笔记](engine-physics-notes.md) |
 
 [清理前完整代码地图与旧版说明](https://github.com/sangsang-aa/AI_dungeon/blob/6901133a0557a7c73aebfd0fb01a89148ae5538d/docs/10-design/code-guide.md) · [归档和取回方法](../README.md#历史存档)

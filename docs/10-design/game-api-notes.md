@@ -467,6 +467,8 @@ AIActor.OnCollision（本机 AIActor.cs 1709–1757）在刚体碰撞下还检�
 
 ## ADR-221 墙体碰撞的来源（2026-12-28 反编译核实）
 
+> 本节及相关的物理引擎、碰撞层、墙框形状和角色碰撞框结论已汇总到专档 [引擎物理机制笔记](engine-physics-notes.md)，查找时优先看专档。
+
 用 `ilspycmd -t PhysicsEngine` 反编译 `EtG_Data/Managed/Assembly-CSharp.dll` 核实。行号指该次反编译输出的行号，换版本可能变化。
 
 - **墙不是按格子直接阻挡角色。** `PhysicsEngine.GetTile(int x, int y, tk2dTileMap tileMap, int layer, string layerName, DungeonData dungeonData)` 是私有方法（约 2846 行起）。它为每个地牢格子生成一个 `PhysicsEngine.Tile`，内含 `List<PixelCollider> PixelColliders`。角色的像素碰撞体与这些框碰撞，碰撞类型记为 `CollisionData.CollisionType.TileMap`。

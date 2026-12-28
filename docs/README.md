@@ -5,7 +5,7 @@
 | 用途 | 本地文档 |
 |---|---|
 | 查分支决议 | [索引](00-status/ADR-INDEX.md) · [原文](00-status/DECISIONS.md) · [术语](00-status/GLOSSARY.md) · [会话日志](00-status/SESSION_LOG.md) |
-| 查实现与复验 | [代码地图](10-design/code-guide.md) · [游戏接口](10-design/game-api-notes.md) · [开发规范](40-ops/DEVELOPMENT.md) · [操作手册](40-ops/RUNBOOK.md) |
+| 查实现与复验 | [代码地图](10-design/code-guide.md) · [游戏接口](10-design/game-api-notes.md) · [引擎物理机制](10-design/engine-physics-notes.md) · [开发规范](40-ops/DEVELOPMENT.md) · [操作手册](40-ops/RUNBOOK.md) |
 | 查当前任务依据 | [资产决议](20-tasks/refactor-stage0-inventory.md) · [动作审计](30-reports/adr176-action-audit.md) · [课程](20-tasks/adr177-curriculum.md) · [近敌复核](20-tasks/adr198-near.md) · [已知问题](30-reports/known-issues.md) |
 | 查固定房入口 | [控制台](20-tasks/S2.5-console.md) · [固定房](20-tasks/S3-fixed-arena.md) |
 

@@ -7,6 +7,7 @@
 | 先读已确认的主线与分支原决议 | [ADR-200 多帧预测、共享 PPO 与统一课程](docs/10-design/branch-framework.md) |
 | 做到哪里，证据在哪 | [当前状态](docs/00-status/STATE.md) |
 | 当前 PPO 能看到什么，计划补什么 | [观测与回执框架](docs/10-design/code-guide.md#观测与回执框架) |
+| 游戏引擎底层物理、碰撞层、墙体碰撞框怎么读 | [游戏底层引擎与碰撞机制笔记](docs/10-design/engine-physics-notes.md) |
 | 接下来做什么，何时停下 | [下一项任务](docs/00-status/NEXT.md) |
 | Demo B 怎样从固定房走向真实房间 | [ADR-221 任务单](docs/20-tasks/adr221-real-rooms.md) · [范围变更](docs/00-status/DECISIONS.md#adr-222-demo-a-收口进入-demo-b) |
 | 相同问题以前查过吗 | [决策索引](docs/00-status/ADR-INDEX.md) · [已知问题](docs/30-reports/known-issues.md) |
