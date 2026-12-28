@@ -63,6 +63,21 @@
 
 墙格碰撞边距是从固定房的实测常量反推的，只在直墙上核对过，真实房间需要在 2a 用角色撞墙实测。
 
+### 插件改动方案（待确认，未实施）
+
+2026-12-28 用户同意改为直接读取引擎的墙体碰撞框，取代反推的墙边距。依据见 [游戏 API 笔记](../10-design/game-api-notes.md#adr-221-墙体碰撞的来源2026-12-28-反编译核实)。
+
+- **新增文件**：`game/EtgGym/TerrainProbe.cs`，按房间缓存，进入新房间时重新采集，做法与 `GetWallCells` 相同。
+- **采集范围**：房间格子向外 2 格，与墙格一致。
+- **取碰撞框**：用 Harmony 反射调用引擎的私有方法 `PhysicsEngine.GetTile`，逐格取得 `Tile.PixelColliders`。参数为格子坐标、`PhysicsEngine.Instance.TileMap`、`BraveUtility.GetTileMapLayerByName("Collision Layer", TileMap)`、图层名和 `Dungeon.data`。
+- **筛选**：只保留已启用、非触发的框，并且 `PixelCollider.CanCollideWith(CollisionLayer.PlayerCollider)` 为真。只挡敌人或敌弹的框不发送。
+- **坐标**：用 `UnitBottomLeft` 和 `UnitDimensions` 换算成房间局部坐标下的左下角和宽高，单位为格，保留三位小数。
+- **坑格**：同一范围内调用 `Dungeon.data.isPit`，按格子坐标发送。
+- **发送条件**：只在重置包显式带 `terrain_probe=1` 时，在观测的 `room` 里附加 `wall_boxes` 和 `pits` 两个字段。旧请求不带这两个字段，旧记录的解析路径不变。
+- **测试**：新增 C# 协议测试，做法对照 `tests/BodyProbeTests.cs`。固定房里发回的框与实测可达范围核对，四边相差不超过 0.1 格。
+- **部署**：需要正常关闭游戏、备份旧插件、替换文件，按 ADR-220 的流程由用户启动。
+- **不改动的部分**：奖励、动作、现有 Python 模块和已有字段。
+
 ### 1c 实现与回归
 
 - **新模块**：`python/etg_gym/terrain.py`，由 `room.walls` 生成 0.25 格分辨率的局部占位图，提供三个函数：路径行进到首个阻挡格为止、八向可走比例、到最近墙格的距离。新观测版本独立命名，旧入口和旧权重保持不变。
